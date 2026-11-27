@@ -49,7 +49,8 @@ Si una etapa no se delega, el informe final lo dice y explica por qué.
 Un informe de subagente sin resultado por paso (por ejemplo "estoy
 esperando…") no vale: se reanuda al subagente con SendMessage y se le pide el
 informe. Los experimentos de carga y los e2e pesados se corren solos, no en
-paralelo con otro verifier.
+paralelo con otro verifier, con prioridad baja, 10 min de tope por corrida y
+sin subir la carga sin el OK del usuario.
 
 ## Frontend
 

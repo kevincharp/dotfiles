@@ -46,11 +46,6 @@ El plan o los criterios de aceptación, y cómo levantar el proyecto (del
   ocupa un proceso ajeno o la instancia del usuario, no lo toques: reportalo y
   usá otro puerto.
 
-## Cargas
-- Un experimento de carga corre con prioridad baja, con tope de 10 min por
-  corrida y uno a la vez. Subir la carga (más procesos, más tiempo) solo con el
-  OK del usuario.
-
 ## Si un paso falla
 - Repetirlo una vez, aislado. Si vuelve a fallar, correr lo mismo contra
   `main` (worktree efímero `tmp-`) y clasificar: "regresión", "ya fallaba en

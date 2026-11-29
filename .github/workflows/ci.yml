@@ -1,0 +1,41 @@
+# CI de los dotfiles: secretos en todo el historial (el repo es público) y las
+# pruebas que no necesitan una máquina instalada (test-bootstrap.sh --repo).
+name: CI
+
+"on":
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secretos:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # gitleaks revisa todo el historial
+      - name: Buscar secretos
+        run: >
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1
+          git /repo --redact --no-banner
+
+  chequeos:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Instalar zsh y sqlite3
+        run: sudo apt-get update && sudo apt-get install -y zsh sqlite3
+      - name: Sintaxis de los shells
+        run: bash -n shell/bashrc && zsh -n shell/zshrc && bash -n bootstrap.sh && bash -n uninstall.sh
+      - name: Pruebas del repo
+        run: bash test-bootstrap.sh --repo

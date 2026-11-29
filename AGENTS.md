@@ -98,5 +98,8 @@ regla nueva de área va a su archivo, no acá.
 
 - Sintaxis: `bash -n shell/bashrc`, `zsh -n shell/zshrc`.
 - `bash test-bootstrap.sh` tras cambios en shells/symlinks (verifica paridad).
+- CI (`.github/workflows/ci.yml`): en cada push corre `gitleaks` sobre todo el
+  historial (el repo es público) y `test-bootstrap.sh --repo`, que salta las
+  secciones que necesitan la máquina instalada. Avisa después del push, no lo frena.
 - Tras tocar `nvim/`: prueba headless contra un fixture (ver
   `.claude/rules/neovim.md`) y `:checkhealth` para las dependencias externas.

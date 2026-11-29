@@ -4,23 +4,38 @@
 # trabajar con el error a la vista. Con 1 la tarea quedaría como completa.
 # Opt-in: sin .claude/verify.sh versionado en el repo, no hace nada.
 input=$(cat)
-command -v jq >/dev/null 2>&1 || exit 0
+if ! command -v jq >/dev/null 2>&1; then
+    # Sin jq no se puede leer el evento: avisar solo si este repo pide validar.
+    if [ -f "$(git rev-parse --show-toplevel 2>/dev/null)/.claude/verify.sh" ]; then
+        printf '{"systemMessage":"verify-on-stop: falta jq en el PATH del hook; no se corrió .claude/verify.sh."}\n'
+    fi
+    exit 0
+fi
 cwd=$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)
 retry=$(printf '%s' "$input" | jq -r '.stop_hook_active // false' 2>/dev/null)
 [ -n "$cwd" ] || exit 0
 
+# Ruta en forma POSIX: en Git Bash, git devuelve C:/Users/... y $HOME vale
+# /c/Users/..., y sin normalizar nunca coinciden.
+posix_path() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"; }
+
 root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || exit 0
+root=$(posix_path "$root")
 verify=".claude/verify.sh"
 [ -f "$root/$verify" ] || exit 0
 git -C "$root" ls-files --error-unmatch "$verify" >/dev/null 2>&1 || exit 0
 
 # Solo repos dentro de las carpetas de trabajo; ojo: un repo ajeno clonado ahí
-# también corre su verify.sh.
+# también corre su verify.sh. CLAUDE_VERIFY_ROOTS se separa con ";" si lo
+# tiene (rutas de Windows con letra de unidad) y si no con ":".
 roots=${CLAUDE_VERIFY_ROOTS:-"$HOME/repositorios:$HOME/.dotfiles"}
+sep=:
+case "$roots" in *";"*) sep=";" ;; esac
 allowed=false
-IFS=: read -ra dirs <<<"$roots"
+IFS=$sep read -ra dirs <<<"$roots"
 for d in "${dirs[@]}"; do
     [ -n "$d" ] || continue
+    d=$(posix_path "$d")
     case "$root/" in "$d"/*) allowed=true ;; esac
 done
 $allowed || exit 0

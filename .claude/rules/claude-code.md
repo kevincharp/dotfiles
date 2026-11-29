@@ -59,7 +59,9 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   también corre el suyo); no repite si el repo no cambió desde la última corrida,
   así que una pregunta suelta no dispara tests y un repo ya roto no bloquea cada
   turno; en el reintento avisa y deja terminar para no entrar en bucle; sin `jq`
-  no hace nada. El de este repo corre `test-bootstrap.sh`) y
+  avisa con un `systemMessage` en vez de callar. Normaliza las rutas antes de
+  comparar (en Git Bash `git` da `C:/...` y `$HOME` `/c/...`), y
+  `CLAUDE_VERIFY_ROOTS` acepta `;` como separador para rutas con letra de unidad. El de este repo corre `test-bootstrap.sh`) y
   `format.sh` (`PostToolUse` en Edit/Write; corre Prettier, ruff o rustfmt sobre
   el archivo recién tocado solo si el proyecto ya exige ese formato — el
   comando aparece en su CI, `scripts/`, hooks de git o `package.json`; tenerlo

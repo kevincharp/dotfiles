@@ -880,12 +880,23 @@ if has_cmd jq && [[ -f "$_stop" ]]; then
     _expect "$(_stop_run false)" rc=0 "sin cambios en el repo no debía volver a correr"
     mv "$_sd/nuevo" "$_sd/renombrado"
     _expect "$(_stop_run false)" rc=2 "un archivo renombrado debía contar como cambio"
+    # Rutas que difieren solo en la forma (como C:/ y /c/ en Git Bash) y el
+    # separador ";" de Windows.
+    echo c >"$_sd/forma"
+    _sl=$(mktemp -u); ln -s "$_sd" "$_sl"
+    _expect "$(_stop_run false "/no/existe;$_sl")" rc=2 "una carpeta permitida con otra forma de ruta debía coincidir"
+    rm -f "$_sl"
+    # Sin jq en el PATH: avisa en vez de callar.
+    _nb=$(mktemp -d); ln -s "$(command -v git)" "$_nb/git"; ln -s "$(command -v cat)" "$_nb/cat"
+    _nojq=$(cd "$_sd" && printf '{}' | PATH="$_nb" "$BASH" "$_stop" 2>/dev/null)
+    _expect "$_nojq" systemMessage "sin jq debía avisar al usuario"
+    rm -rf "$_nb"
     (cd "$_sd" && git rm -q --cached .claude/verify.sh && echo b >"$_sd/otro")
     _expect "$(_stop_run false)" rc=0 "sin verify.sh versionado no debía correr"
     [[ $_stop_fail -eq 0 ]] && test_ok "hook Stop: devuelve 2 si verify.sh falla, sin bucle ni repeticiones"
     rm -rf "$_sd" "$_st"
     unset -f _stop_run _expect
-    unset _sd _st _stop_fail
+    unset _sd _st _sl _nb _nojq _stop_fail
 else
     test_warn "hook Stop" "sin jq: no se probó el comportamiento"
 fi

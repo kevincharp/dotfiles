@@ -276,6 +276,14 @@ if (Get-Command fzf -ErrorAction SilentlyContinue) {
 $env:EDITOR = 'nvim'
 $env:VISUAL = 'nvim'
 
+# Sin telemetria de las CLI de desarrollo (cada una documenta su variable).
+# DO_NOT_TRACK no va: en Claude Code tambien apaga los feature flags.
+$env:WRANGLER_SEND_METRICS     = 'false'
+$env:GH_TELEMETRY              = 'false'
+$env:NEXT_TELEMETRY_DISABLED   = '1'
+$env:ASTRO_TELEMETRY_DISABLED  = '1'
+$env:VERCEL_TELEMETRY_DISABLED = '1'
+
 Set-Alias vi   nvim
 Set-Alias vim  nvim
 Set-Alias nano nvim

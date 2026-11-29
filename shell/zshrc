@@ -103,6 +103,14 @@ compinit -i   # -i: ignora dirs inseguros sin colgarse
 
 export EDITOR=nvim
 export VISUAL=nvim
+
+# Sin telemetría de las CLI de desarrollo (cada una documenta su variable).
+# DO_NOT_TRACK no va: en Claude Code también apaga los feature flags.
+export WRANGLER_SEND_METRICS=false
+export GH_TELEMETRY=false
+export NEXT_TELEMETRY_DISABLED=1
+export ASTRO_TELEMETRY_DISABLED=1
+export VERCEL_TELEMETRY_DISABLED=1
 alias vi='nvim'
 alias vim='nvim'
 alias nano='nvim'

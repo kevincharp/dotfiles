@@ -56,8 +56,18 @@ Un ticket está terminado cuando se cumplen estos pasos, en orden:
 3. El orquestador commitea y, si el proyecto ya tiene remoto, pushea la rama y
    abre el PR (ver "Git"). El merge lo hace el usuario.
 4. El informe final termina con el enlace al PR (o el nombre de la rama
-   pusheada si no hay PR) y nombra lo que no se pudo verificar o correr: un
-   paso omitido o fallido no se informa como conforme.
+   pusheada si no hay PR), el nivel de riesgo y qué le toca mirar al usuario
+   antes de mergear (tabla de abajo), y nombra lo que no se pudo verificar o
+   correr: un paso omitido o fallido no se informa como conforme.
+
+| Riesgo | Cambios | Qué mira el usuario antes de mergear |
+|---|---|---|
+| Bajo | Documentación, textos, estilos | Los chequeos en verde |
+| Normal | Una funcionalidad | El resumen y los pasos de "Cómo probarlo" del verifier |
+| Alto | Login, permisos, pagos, datos, infraestructura, borrados | El diff completo y el informe de `security` |
+
+Ante la duda entre dos niveles, el más alto. El merge siempre lo hace el
+usuario, en cualquier nivel.
 
 Lo que aparezca además va al backlog, no a este ticket. Y además:
 

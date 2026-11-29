@@ -264,11 +264,9 @@ nueva", "sin refactor".
 
 ## Revisión según el riesgo
 
-| El cambio es… | Pasa por… |
-|---|---|
-| Un botón, texto, estilo | Builder, tests, simplificar, mirarlo en el navegador y Reviewer (siempre, también en documentación) |
-| Una funcionalidad normal | Lo anterior y Verifier si hay código, con checklist |
-| Login, pagos, permisos, algo expuesto | Lo anterior y Security |
+Qué revisión lleva cada cambio (agentes) y qué miro yo antes de mergear según
+el riesgo (bajo, normal, alto): sección "Cierre de ticket" de
+`~/.dotfiles/global/AGENTS.md`. El merge lo hago siempre yo.
 
 Lo repetible va con código (linter, tests, hooks) antes que con un agente: da
 siempre el mismo resultado. La experiencia de usuario la juzgo yo, con capturas

@@ -38,18 +38,13 @@ de memoria.
 | Catálogo abierto (skills.sh) | Solo si lo anterior no tiene nada que sirva | `npx skills find <consulta>` |
 
 Las estrellas se leen **en vivo** (cambian seguido) y completas, no por lista.
-Esto arma un archivo con un repo por línea; después se filtra con `grep`, sin
-leerlo entero:
+El script `scripts/library.sh`, que está junto a este archivo (la carpeta base de
+la skill figura al comienzo de este texto), arma un archivo con un repo por
+línea e imprime la carpeta temporal donde lo deja. Después se filtra con `grep`,
+sin leerlo entero:
 
 ```bash
-T=$(mktemp -d)
-gh api graphql --paginate -f query='query($endCursor:String){viewer{starredRepositories(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{nameWithOwner description pushedAt isArchived primaryLanguage{name} repositoryTopics(first:5){nodes{topic{name}}}}}}}' \
-  --jq '.data.viewer.starredRepositories.nodes[]|[.nameWithOwner,(.primaryLanguage.name//"-"),.pushedAt[:10],(if .isArchived then "archivado" else "-" end),([.repositoryTopics.nodes[].topic.name]|join(",")),((.description//"-")|gsub("[\\t\\n\\r]";" ")|.[:140])]|@tsv' \
-  | LC_ALL=C sort > "$T/stars.tsv"
-gh api graphql -f query='{viewer{lists(first:50){nodes{name items(first:100){totalCount nodes{... on Repository{nameWithOwner}}}}}}}' \
-  --jq '.data.viewer.lists.nodes[]|.name as $l|.items.nodes[]|[.nameWithOwner,$l]|@tsv' > "$T/lists.tsv"
-awk -F'\t' '{a[$1]=a[$1] (a[$1]?"; ":"") $2} END{for(k in a) print k"\t"a[k]}' "$T/lists.tsv" | LC_ALL=C sort > "$T/by-repo.tsv"
-LC_ALL=C join -t$'\t' -a1 "$T/stars.tsv" "$T/by-repo.tsv" | awk -F'\t' 'NF<7 || $7 !~ /Descartados/' > "$T/library.tsv"
+T=$(bash <carpeta-base-de-la-skill>/scripts/library.sh)
 grep -iE '<palabra1>|<palabra2>|<palabra3>' "$T/library.tsv"
 ```
 
@@ -59,7 +54,10 @@ listas: si su `totalCount` lo supera, pedir esa lista aparte con `after:`.
 Si `gh` no está autenticado, decirlo y seguir con las otras fuentes.
 
 Lo que está en la lista **Descartados** ya fue rechazado por el usuario: no se
-recomienda (el `awk` de arriba lo saca).
+recomienda (el script lo saca). Los comandos están en un script y no en este
+texto porque Claude Code reemplaza los marcadores de argumento posicional (el
+signo de pesos seguido de un número) por los argumentos con que se invoca la
+skill, y eso rompería el `awk`.
 
 ## 3. Filtrar y evaluar
 

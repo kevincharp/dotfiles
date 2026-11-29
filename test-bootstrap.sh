@@ -764,6 +764,12 @@ for _f in "$_repo_root"/claude-skills/*/SKILL.md; do
     else
         test_fail "skill $_skill" "falta 'name:' o 'description:' en el frontmatter"
     fi
+    # Claude Code reemplaza $1, $2... del texto de la skill por sus argumentos.
+    if grep -qE '\$[0-9]' "$_f"; then
+        test_fail "skill $_skill" "SKILL.md tiene marcadores posicionales (dolar+numero): moverlos a un script"
+    else
+        test_ok "skill $_skill: sin marcadores posicionales"
+    fi
 done
 
 _mp="$_repo_root/.claude-plugin/marketplace.json"

@@ -263,8 +263,8 @@ nueva", "sin refactor".
 
 | El cambio es… | Pasa por… |
 |---|---|
-| Un botón, texto, estilo | Builder, tests, simplificar, mirarlo en el navegador |
-| Una funcionalidad normal | Lo anterior y Reviewer con checklist |
+| Un botón, texto, estilo | Builder, tests, simplificar, mirarlo en el navegador y Reviewer (siempre, también en documentación) |
+| Una funcionalidad normal | Lo anterior y Verifier si hay código, con checklist |
 | Login, pagos, permisos, algo expuesto | Lo anterior y Security |
 
 Lo repetible va con código (linter, tests, hooks) antes que con un agente: da

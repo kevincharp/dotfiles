@@ -1,10 +1,23 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #   test-bootstrap.sh — Validacion post-bootstrap (Linux / bash)
-#   Uso:   bash test-bootstrap.sh
+#   Uso:   bash test-bootstrap.sh [--repo]
+#          --repo: solo lo que se prueba sin instalar (secciones 12 a 17); lo
+#          usa el CI, que corre en una máquina limpia.
 # ==============================================================================
 
 set -uo pipefail
+
+REPO_ONLY=false
+[[ "${1:-}" == "--repo" ]] && REPO_ONLY=true
+# Shells a revisar: los instalados, o los del repo en modo --repo.
+BASHRC="$HOME/.bashrc"
+ZSHRC="$HOME/.zshrc"
+if $REPO_ONLY; then
+    _here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    BASHRC="$_here/shell/bashrc"
+    ZSHRC="$_here/shell/zshrc"
+fi
 
 # ==============================================================================
 # CONFIG
@@ -63,6 +76,9 @@ declare -gA GIT_IDENTITIES_NAME GIT_IDENTITIES_EMAIL GIT_SSH_ALIASES
 VAULT_LOADED=$([[ ${#GIT_IDENTITIES_EMAIL[@]} -gt 0 ]] && echo true || echo false)
 # ~/.gitconfig-<sufijo> pertenece a <perfil>.
 declare -A GIT_IDENTITY_FILES=([personal]=kevincharp [work]=work [cei_walle]=cei_walle)
+
+# Las secciones 1 a 11 revisan la máquina instalada; --repo las salta.
+if ! $REPO_ONLY; then
 
 # ==============================================================================
 # 1. DIRECTORIOS REQUERIDOS
@@ -402,6 +418,8 @@ else
     fi
 fi
 
+fi # fin de las secciones que necesitan la instalación
+
 # ==============================================================================
 # 11. FUNCIONES SHELL DISPONIBLES
 # ==============================================================================
@@ -419,12 +437,13 @@ fn_in_file() {
 }
 
 for fn in "${SHELL_FUNCTIONS[@]}"; do
-    if fn_in_file "$fn" "$HOME/.bashrc"; then
+    if fn_in_file "$fn" "$BASHRC"; then
         test_ok "Funcion $fn definida en .bashrc"
     else
         test_fail "Funcion $fn" "no encontrada en .bashrc"
     fi
 done
+
 
 # ==============================================================================
 # 12. PARIDAD BASH <-> ZSH
@@ -434,12 +453,12 @@ section "12. Paridad bash <-> zsh"
 
 if ! has_cmd zsh; then
     test_warn "Paridad zsh" "zsh no instalado — saltando"
-elif [[ ! -f "$HOME/.zshrc" ]]; then
+elif [[ ! -f "$ZSHRC" ]]; then
     test_fail "Paridad zsh" "~/.zshrc no existe pese a tener zsh instalado"
 else
     # Cada funcion del set compartido debe estar tambien en .zshrc (espejo del bashrc)
     for fn in "${SHELL_FUNCTIONS[@]}"; do
-        if fn_in_file "$fn" "$HOME/.zshrc"; then
+        if fn_in_file "$fn" "$ZSHRC"; then
             test_ok "Funcion $fn definida en .zshrc"
         else
             test_fail "Funcion $fn" "falta en .zshrc (paridad rota con .bashrc)"
@@ -447,12 +466,14 @@ else
     done
 
     # El .zshrc debe cargar sin errores de sintaxis ni en ejecucion interactiva.
-    if zsh -n "$HOME/.zshrc" 2>/dev/null; then
+    if zsh -n "$ZSHRC" 2>/dev/null; then
         test_ok ".zshrc pasa chequeo de sintaxis (zsh -n)"
     else
         test_fail ".zshrc sintaxis" "zsh -n reporta errores"
     fi
-    if zsh -ic 'exit' </dev/null &>/dev/null; then
+    if $REPO_ONLY; then
+        :  # sin instalar no hay .zshrc que cargar
+    elif zsh -ic 'exit' </dev/null &>/dev/null; then
         test_ok ".zshrc carga limpia (zsh -ic exit)"
     else
         test_warn ".zshrc carga" "zsh -ic salio con error (revisar plugins/paths)"
@@ -783,6 +804,7 @@ _settings="$_repo_root/.claude/settings.json"
 while IFS= read -r _hook; do
     [[ -z "$_hook" ]] && continue
     _script="${_hook#bash }"
+    _script="${_script/#\~\/.dotfiles/$_repo_root}"
     _script="${_script/#\~/$HOME}"
     if [[ ! -f "$_script" ]]; then
         test_fail "hook $_hook" "el script no existe"

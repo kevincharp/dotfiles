@@ -112,4 +112,9 @@ if matches "${start}(pip3?|python3? -m pip3?) install( |\$)" && [ -z "${VIRTUAL_
     ! matches "venv[/\\\\](bin|Scripts)|activate|${start}uv( |\$)"; then
     block "pip fuera de un entorno virtual; usá python3 -m venv .venv y .venv/bin/pip install."
 fi
+
+# Un intérprete que lee el programa de stdin (`python -`, heredoc) puede quedar colgado esperando
+# entrada y escribir de más al seguir: pasó en subagentes. `-m` y `-c` siguen permitidos.
+matches "${start}(python[0-9.]*|py|node|ruby|perl)(\.exe)?${sp}+-(${sp}|;|\$)|${start}(python[0-9.]*|py|node|ruby|perl)(\.exe)?${sp}[^|;&]*<<" &&
+    block "no le pases el programa por stdin al intérprete: escribí el script en un archivo tmp- y corrélo por su ruta."
 exit 0

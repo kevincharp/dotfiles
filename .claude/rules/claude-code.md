@@ -42,7 +42,8 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   frena `git remote add|set-url`, alias de git, `gh pr merge|review`,
   `gh repo edit|delete`, `gh release`, `gh secret`, `gh api` sobre merges,
   refs o rulesets, claves en el texto de un PR, `sh -c`/`eval`/`xargs` con un
-  push, y las librerías fuera del
+  push, un intérprete que lee el programa de stdin (`python -`, `node -`, heredoc
+  a `python`/`node`: queda colgado esperando entrada; `-m` y `-c` pasan), y las librerías fuera del
   proyecto: `npm`/`pnpm -g` y `pip` sin la ruta de un entorno virtual en el
   mismo comando. Necesita `jq` para ignorar el texto entre comillas; sin él, un
   mensaje de commit que diga "push" se bloquea. Es una red de seguridad, no un

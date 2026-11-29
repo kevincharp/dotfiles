@@ -829,7 +829,9 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'echo "git push"' 'gh pr create --title x --base main' 'gh api graphql -f query=x' 'git pushx' \
               $'git push -u origin feat/x\ngh pr create --fill' 'git stash push -m wip' \
               'git config --get remote.origin.url' 'grep -rn "git push" docs/' \
-              'gh api repos/o/r/contents/README.md' 'gh api repos/o/r/branches/main'; do
+              'gh api repos/o/r/contents/README.md' 'gh api repos/o/r/branches/main' \
+              'python -m pytest' 'python3 -c x' 'node tmp-x.js' 'python3 tmp-x.py' 'cat <<EOF' \
+              'git commit -F - <<EOF' 'npx -y x'; do
         [[ "$(_guard_rc "$_c")" == 0 ]] || { test_fail "hook de push" "debía permitir: $_c"; _guard_fail=1; }
     done
     for _c in 'git push' 'git push origin' 'git push origin main' 'git push -u origin master' \
@@ -841,7 +843,8 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'gh api -X PUT repos/o/r/pulls/3/merge' 'gh repo delete o/r' \
               'git push origin feat/x "main"' 'git push -u origin feat/x "--force"' 'git "push" origin main' \
               'gh pr "merge" 3' 'git config remote.origin.url x' 'git -c core.sshCommand=x push origin feat/x' \
-              'gh api graphql -f query="mutation{mergePullRequest(input:{}){x}}"'; do
+              'gh api graphql -f query="mutation{mergePullRequest(input:{}){x}}"' \
+              'python3 - <<PY' 'python -' 'node -' 'py -' 'python3 <<EOF' 'node <<EOF' 'cd x && python -'; do
         [[ "$(_guard_rc "$_c")" == 2 ]] || { test_fail "hook de push" "debía bloquear: $_c"; _guard_fail=1; }
     done
     [[ $_guard_fail -eq 0 ]] && test_ok "hook de push: solo pasa la rama del ticket; frena main, fuerza y gh pr merge"

@@ -24,6 +24,7 @@ secciones de frontend o backend).
 - Agregar lo que no está en el ticket, aunque parezca razonable.
 - Cambiar, saltear o borrar un test para que pase.
 - Mezclar un refactor con una funcionalidad.
+- Commitear: lo hace el orquestador después de la revisión.
 - Escribir documentación nueva; solo tocás el README si cambia cómo se corre o
   se prueba.
 - Seguir si un paso supera ~50 líneas o 3 archivos, o tras dos intentos sin

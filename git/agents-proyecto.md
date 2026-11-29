@@ -29,11 +29,8 @@ proyecto no tiene interfaz.>
 
 ## Definición de hecho
 
-1. Cumple los criterios de aceptación del ticket.
-2. Los tests pasan.
-3. El cambio quedó simplificado.
-4. Está commiteado y, si el proyecto ya tiene remoto, pusheado en su rama con
-   el PR abierto.
+El cierre de cada ticket (qué es terminado, orden de revisión, quién commitea)
+sigue la sección "Cierre de ticket" de `~/.dotfiles/global/AGENTS.md`.
 
 ## Contrato de cada ticket
 

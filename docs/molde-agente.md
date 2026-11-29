@@ -4,7 +4,8 @@ Cómo se define un agente y qué equipo uso. Es **proceso, no herramienta**: val
 igual con Claude Code, Codex u opencode. El archivo concreto de cada
 herramienta es un adaptador fino que copia estos campos (ver al final).
 
-**Estado:** diseñado, sin probar todavía en un proyecto real.
+**Estado:** en uso desde noviembre de 2026 (portal y knivchit); se ajusta con lo
+que pase en los proyectos.
 
 ## Cuándo vale la pena un agente aparte
 

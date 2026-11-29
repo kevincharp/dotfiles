@@ -10,17 +10,14 @@ Cada proyecto lleva su `AGENTS.md`, copiado de
 `.claude/agents/`; se usan pidiéndole a la sesión que delegue en ellos por
 nombre.
 
-**Estado:** armado leyendo la documentación de las skills, sin probar todavía
-en un proyecto real. Ajustar las filas con el uso.
+**Estado:** en uso desde noviembre de 2026 (portal y knivchit). Ajustar las
+filas con lo que pase en los proyectos.
 
 ## Definición de hecho
 
-Un ticket está terminado cuando se cumplen estas cuatro cosas, y nada más:
-
-1. Cumple sus criterios de aceptación.
-2. Los tests pasan.
-3. Pasó la simplificación del cambio.
-4. Está commiteado.
+El cierre de cada ticket (qué es terminado, orden de revisión, quién commitea)
+sigue la sección "Cierre de ticket" de `~/.dotfiles/global/AGENTS.md`: es la
+única fuente, para que no haya versiones distintas.
 
 Cada ticket trae además su **contrato**: una condición de terminado que el
 agente pueda comprobar solo y un tope de turnos (plantilla del `AGENTS.md` de

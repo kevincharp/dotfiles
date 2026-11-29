@@ -43,15 +43,26 @@ crea el bootstrap). Editar acá rige para todos.
 
 ## Cierre de ticket
 
-- Antes del commit, el ticket pasa por subagentes con contexto limpio:
-  `reviewer` siempre (también en tickets de documentación), `verifier` si
-  hay código y `security` si toca login, permisos, pagos o algo expuesto. Un
-  informe sin resultado por paso (por ejemplo "estoy esperando…") no vale: se
-  reanuda al subagente con SendMessage y se le pide el informe.
-- El informe final termina con el enlace al PR (o el nombre de la rama
-  pusheada si no hay PR): cuándo se mergea lo decide el usuario. Lo que se
-  pueda decidir con estas reglas ya viene decidido y contado, no preguntado. Nombra lo que no se pudo
-  verificar o correr: un paso omitido o fallido no se informa como conforme.
+Un ticket está terminado cuando se cumplen estos pasos, en orden:
+
+1. El builder deja el cambio listo: cumple los criterios de aceptación y la
+   condición de terminado del contrato del ticket, los tests pasan y el cambio
+   quedó simplificado (`/simplify`, ver la regla en "Código"). No commitea.
+2. Pasa la revisión con contexto limpio: primero `verifier` si hay código,
+   después `reviewer` siempre (también en tickets de documentación), y
+   `security` si toca login, permisos, pagos o algo expuesto. Un informe sin
+   resultado por paso (por ejemplo "estoy esperando…") no vale: se reanuda al
+   subagente con SendMessage y se le pide el informe.
+3. El orquestador commitea y, si el proyecto ya tiene remoto, pushea la rama y
+   abre el PR (ver "Git"). El merge lo hace el usuario.
+4. El informe final termina con el enlace al PR (o el nombre de la rama
+   pusheada si no hay PR) y nombra lo que no se pudo verificar o correr: un
+   paso omitido o fallido no se informa como conforme.
+
+Lo que aparezca además va al backlog, no a este ticket. Y además:
+
+- Lo que se pueda decidir con estas reglas ya viene decidido y contado, no
+  preguntado.
 - Se decide solo:
   - Observaciones de la revisión fuera del alcance: se suman a un ticket
     pendiente si encajan en él; si no, van como ticket nuevo al final de la

@@ -44,7 +44,7 @@ fingerprint() {
 # Si el repo no cambió desde la última corrida, no se repite: una pregunta
 # suelta no dispara los tests, y un repo ya roto no bloquea cada turno.
 cache="$(git -C "$root" rev-parse --absolute-git-dir)/claude-verify-last"
-read -r last_fp last_result <"$cache" 2>/dev/null
+[ -f "$cache" ] && read -r last_fp last_result <"$cache"
 if [ "$last_fp" = "$(fingerprint)" ]; then
     if [ "$last_result" = "fail" ] && [ "$retry" = "true" ]; then
         jq -n --arg m "La validación ($verify) sigue fallando y no hubo cambios. Revisala antes de dar el trabajo por hecho." \

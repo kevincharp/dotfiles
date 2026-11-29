@@ -2,6 +2,7 @@
 name: reviewer
 description: Revisa un cambio ya hecho contra los criterios del ticket, con contexto limpio y sin editar. Usarlo antes de commitear o mergear; como subagente ya arranca con contexto limpio, nunca en el contexto que escribió el código.
 model: inherit
+effort: high
 tools: Read, Grep, Glob, Bash
 ---
 

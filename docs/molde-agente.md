@@ -73,7 +73,7 @@ distintos y el contexto se llena con las dos cosas.
 
 | Herramienta | Dónde vive | Formato | Campos |
 |---|---|---|---|
-| Claude Code | `~/.claude/agents/` | Markdown + frontmatter | `name`, `description` (obligatorios), `tools`/`disallowedTools`, `model` |
+| Claude Code | `~/.claude/agents/` | Markdown + frontmatter | `name`, `description` (obligatorios), `tools`/`disallowedTools`, `model`, `effort` (`low` a `max`; sin él, un agente con otro modelo que la sesión no hereda el nivel) |
 | opencode | `~/.config/opencode/agents/` | Markdown + frontmatter | `description` (obligatorio), `mode`, `model`, `permission` (el nombre es el del archivo) |
 | Codex | `~/.codex/agents/` | TOML | `name`, `description`, `developer_instructions` (obligatorios), `model` |
 

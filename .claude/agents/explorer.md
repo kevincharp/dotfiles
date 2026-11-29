@@ -2,6 +2,7 @@
 name: explorer
 description: Investiga el código o el repo y devuelve un resumen corto. Usarlo para entender cómo funciona algo, dónde está, quién lo usa, antes de implementar. No edita nada. Sus hallazgos son pistas, no veredictos: lo de seguridad lo confirma security o una prueba.
 model: haiku
+effort: low
 tools: Read, Grep, Glob
 ---
 

@@ -830,6 +830,45 @@ else
 fi
 unset _guard
 
+# Comportamiento del hook Stop: corre .claude/verify.sh, devuelve 2 si falla,
+# no repite si nada cambió y no entra en bucle en el reintento.
+_stop="$_repo_root/.claude/hooks/verify-on-stop.sh"
+if has_cmd jq && [[ -f "$_stop" ]]; then
+    _sd=$(mktemp -d)
+    _st=$(mktemp)
+    (cd "$_sd" && git init -q && mkdir .claude && printf 'exit "$(cat "$VERIFY_STATE")"\n' >.claude/verify.sh &&
+        git add .claude/verify.sh && git -c user.name=t -c user.email=t@t commit -qm init)
+    # $1: stop_hook_active; $2: carpetas permitidas. Imprime el código y, si hay, la salida.
+    _stop_run() {
+        printf '{"cwd":"%s","stop_hook_active":%s}' "$_sd" "$1" |
+            VERIFY_STATE="$_st" CLAUDE_VERIFY_ROOTS="${2:-$_sd}" bash "$_stop" 2>/dev/null
+        echo "rc=$?"
+    }
+    _stop_fail=0
+    _expect() { [[ "$1" == *"$2"* ]] || { test_fail "hook Stop" "$3"; _stop_fail=1; }; }
+    echo 1 >"$_st"
+    _expect "$(_stop_run false "${_sd%?}")" rc=0 "con un prefijo parecido no debía correr"
+    _expect "$(_stop_run false)" rc=2 "verify.sh que falla debía devolver 2"
+    _expect "$(_stop_run true)" systemMessage "en el reintento sin cambios debía avisar al usuario"
+    _expect "$(_stop_run true)" rc=0 "en el reintento debía dejar terminar"
+    _expect "$(_stop_run false)" rc=0 "un repo roto sin cambios no debía bloquear cada turno"
+    echo 0 >"$_st"; echo a >"$_sd/nuevo"
+    _expect "$(_stop_run false)" rc=0 "verify.sh que pasa debía devolver 0"
+    echo 1 >"$_st"
+    _expect "$(_stop_run false)" rc=0 "sin cambios en el repo no debía volver a correr"
+    mv "$_sd/nuevo" "$_sd/renombrado"
+    _expect "$(_stop_run false)" rc=2 "un archivo renombrado debía contar como cambio"
+    (cd "$_sd" && git rm -q --cached .claude/verify.sh && echo b >"$_sd/otro")
+    _expect "$(_stop_run false)" rc=0 "sin verify.sh versionado no debía correr"
+    [[ $_stop_fail -eq 0 ]] && test_ok "hook Stop: devuelve 2 si verify.sh falla, sin bucle ni repeticiones"
+    rm -rf "$_sd" "$_st"
+    unset -f _stop_run _expect
+    unset _sd _st _stop_fail
+else
+    test_warn "hook Stop" "sin jq: no se probó el comportamiento"
+fi
+unset _stop
+
 unset _repo_root
 
 # ==============================================================================

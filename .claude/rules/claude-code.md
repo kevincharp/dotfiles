@@ -49,7 +49,15 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   texto completo del comando: un heredoc que nombre un push o un merge se
   bloquea, así que esos archivos se escriben con la herramienta de edición. El `deny` de `permissions` repite una parte como
   segunda capa),
-  `read-status.sh` (`SessionStart`; imprime el `STATUS.local.md` del proyecto) y
+  `read-status.sh` (`SessionStart`; imprime el `STATUS.local.md` del proyecto),
+  `verify-on-stop.sh` (`Stop`; si el repo versiona un `.claude/verify.sh`, lo
+  corre al terminar cada turno y sale con 2 si falla, para que Claude lo
+  arregle antes de terminar; con 1 la tarea quedaría como completa. Solo en
+  repos bajo `~/repositorios` o `~/.dotfiles` (un repo ajeno clonado ahí
+  también corre el suyo); no repite si el repo no cambió desde la última corrida,
+  así que una pregunta suelta no dispara tests y un repo ya roto no bloquea cada
+  turno; en el reintento avisa y deja terminar para no entrar en bucle; sin `jq`
+  no hace nada. El de este repo corre `test-bootstrap.sh`) y
   `format.sh` (`PostToolUse` en Edit/Write; corre Prettier, ruff o rustfmt sobre
   el archivo recién tocado solo si el proyecto ya exige ese formato — el
   comando aparece en su CI, `scripts/`, hooks de git o `package.json`; tenerlo

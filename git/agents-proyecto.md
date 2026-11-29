@@ -8,6 +8,9 @@
 - Correr: `<comando>`
 - Tests: `<comando>`
 - Linter o chequeos: `<comando>` (si hay)
+- Validación al cerrar cada turno: `.claude/verify.sh` (versionado; corre los
+  tests y el linter rápidos y sale distinto de 0 si algo falla). El hook `Stop`
+  de los dotfiles lo ejecuta y devuelve a Claude a trabajar si falla.
 
 ## Stack
 

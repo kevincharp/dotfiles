@@ -18,7 +18,11 @@
       "Bash(gh repo delete*)",
       "Bash(gh repo edit*)",
       "Bash(git remote set-url*)",
-      "Artifact"
+      "Artifact",
+      "Read(~/.ssh/**)",
+      "Read(~/.env)",
+      "Read(~/.dotfiles-vault/**)",
+      "Read(~/.aws/**)"
     ]
   },
   "model": "sonnet",

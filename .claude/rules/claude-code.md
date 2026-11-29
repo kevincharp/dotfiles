@@ -58,7 +58,12 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   `attribution` vacío (`commit`, `pr`) y `sessionUrl: false` quitan la coautoría
   y el tráiler `Claude-Session:` de commits y PR.
   `permissions.deny` también incluye `Artifact`: los informes visuales se escriben como
-  archivo local y nunca se publican en claude.ai. Solo rigen en Claude Code; en Codex y opencode las mismas reglas son texto. En
+  archivo local y nunca se publican en claude.ai. Y bloquea leer secretos
+  (`~/.ssh`, `~/.env`, `~/.dotfiles-vault`, `~/.aws`): deny se evalúa antes que
+  allow y que el clasificador de auto mode, así que es la única garantía. Cubre
+  la herramienta Read y comandos simples (`cat`), no lo que abre un script por
+  dentro (para eso, el sandbox). Los `settings.local.json` se vaciaron el
+  29/11/2026: no acumular `allow` amplios (`git *`, `node *`, `Read` del home). Solo rigen en Claude Code; en Codex y opencode las mismas reglas son texto. En
   Windows necesitan bash (sin verificar). `skillOverrides` apaga
   `/auto-mode-setup`: guarda su resultado en `~/.claude/settings.json`, que acá
   es este archivo versionado y público; `autoMode` no se lee de

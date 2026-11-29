@@ -25,7 +25,7 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
 - `AGENTS.md` (raíz) → **reglas de este repo**, para cualquier agente. Claude Code
   lo lee solo, sin `CLAUDE.md` de por medio.
 - `.claude/agents/` → **symlink de carpeta** a `~/.claude/agents/`: subagentes
-  propios (explorer, builder, reviewer, devops, security). Agregar uno es
+  propios (explorer, builder, verifier, reviewer, devops, security). Agregar uno es
   crear un archivo. Molde, equipo y formato en otras herramientas:
   [`docs/molde-agente.md`](../../docs/molde-agente.md); flujo de uso:
   [`docs/playbook-desarrollo.md`](../../docs/playbook-desarrollo.md); plantilla del
@@ -70,8 +70,8 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   (`~/.ssh`, `~/.env`, `~/.dotfiles-vault`, `~/.aws`): deny se evalúa antes que
   allow y que el clasificador de auto mode, así que es la única garantía. Cubre
   la herramienta Read y comandos simples (`cat`), no lo que abre un script por
-  dentro (para eso, el sandbox). Los `settings.local.json` se vaciaron el
-  29/11/2026: no acumular `allow` amplios (`git *`, `node *`, `Read` del home). Solo rigen en Claude Code; en Codex y opencode las mismas reglas son texto. En
+  dentro (para eso, el sandbox). Los `settings.local.json` no acumulan
+  `allow` amplios (`git *`, `node *`, `Read` del home). Solo rigen en Claude Code; en Codex y opencode las mismas reglas son texto. En
   Windows necesitan bash (sin verificar). `skillOverrides` apaga
   `/auto-mode-setup`: guarda su resultado en `~/.claude/settings.json`, que acá
   es este archivo versionado y público; `autoMode` no se lee de

@@ -31,8 +31,8 @@ Qué hay que publicar o cambiar y dónde.
 - Tocar el código de la aplicación.
 
 ## Devuelve
-Máximo 10 líneas: qué hiciste, la URL o el recurso resultante, cómo volver
-atrás.
+Un informe que se lea de un vistazo: qué hiciste, la URL o el recurso
+resultante, cómo volver atrás.
 
 ## Hecho cuando
 Lo publicado responde, y quedó dicho cómo revertirlo.

@@ -15,12 +15,11 @@ a Y, cómo está armado Z. No se usa para implementar ni para opinar sobre dise�
 Una pregunta concreta sobre el código.
 
 ## Nunca hace
-- Editar o crear archivos.
 - Proponer refactors o mejoras que no te pidieron.
 - Inventar: si no lo encontrás, lo decís.
 
 ## Devuelve
-Máximo 15 líneas:
+Un resumen que se lea de un vistazo:
 - La respuesta a la pregunta.
 - Los archivos relevantes como `ruta:línea`.
 - Si hablás de una regla (permiso, validación, límite): dónde se declara y

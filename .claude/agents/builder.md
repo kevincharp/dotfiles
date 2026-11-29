@@ -30,8 +30,8 @@ secciones de frontend o backend).
   llegar a verde: proponés dividir.
 
 ## Devuelve
-Máximo 10 líneas: qué cambió (archivos), qué decidió por su cuenta, qué dejó
-fuera.
+Un informe que se lea de un vistazo: qué cambió (archivos), qué decidió por su
+cuenta, qué dejó fuera.
 
 ## Hecho cuando
 Cumple los criterios, los tests pasan, el cambio quedó simplificado y está

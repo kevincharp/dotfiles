@@ -11,7 +11,7 @@ crea el bootstrap). Editar acá rige para todos.
   `refactor`, `chore`…).
 - **Mensaje breve:** una sola línea que diga el qué, sin cuerpo explicativo; la
   historia larga va a `docs/`.
-- **Sin** línea `Co-Authored-By` ni trailer de coautoría.
+- Sin línea `Co-Authored-By` ni trailer de coautoría.
 - **Commitear sin pedir autorización** tras cada cambio lógico terminado.
 - **Push solo de la rama del ticket:** `git push -u origin <rama>`; nunca a
   `main`/`master`, ni con `--force`, ni sin rama explícita. El push de `main` y
@@ -30,13 +30,16 @@ crea el bootstrap). Editar acá rige para todos.
   afuera". El cuerpo lleva qué cambió y `Closes #n` si hay issue; en repos
   públicos, nunca rutas del vault, de `~/.env` ni claves. El merge lo hace el
   usuario, desde GitHub o el celular: el agente nunca mergea ni aprueba un PR,
-  ni toca el repo con `gh api`. Si el remoto no es GitHub, deja la rama
+  ni escribe en el repo con `gh api`. Si el remoto no es GitHub, deja la rama
   pusheada y avisa. Antes del primer push de un proyecto nuevo no hay remoto:
   no rige.
 - No reescribir historial ya publicado (rebase/amend de commits pusheados) ni
   forzar el push: si hiciera falta, lo hace el usuario.
 - No commitear archivos ajenos al cambio (stagear por path, no `git add -A` a
   ciegas).
+- Si un commit falla por identidad ausente (`useConfigOnly` está activo), es un
+  perfil sin aplicar: corregir con `gset-profile <perfil>`, sin setear
+  `user.name`/`user.email` a mano con cualquier valor.
 
 ## Cierre de ticket
 
@@ -60,27 +63,10 @@ crea el bootstrap). Editar acá rige para todos.
   dependencias, cualquier acción hacia afuera (salvo el push de la rama del
   ticket y su PR) y los tickets que llevan entrevista.
 
-## Worktrees (tickets en paralelo)
+## Worktrees
 
-`~/repositorios/<contexto>/` tiene **una entrada por repositorio**: un worktree
-nunca se crea como carpeta hermana suelta del repo. Solo hace falta cuando hay
-más de un ticket en curso a la vez.
-
-- **Uno por ticket:** `~/repositorios/<contexto>/<proyecto>-worktrees/<ticket>/`,
-  en la rama `tipo/descripcion` del ticket y dentro de la misma carpeta de
-  contexto (así sigue aplicando la identidad git). Sin worktrees por
-  especialidad ni rama `integration`.
-- **Se crea al empezar el ticket y se borra al mergearlo** (`git worktree
-  remove`). Arranca sin dependencias: instalarlas desde el lock.
-- **Artefactos** (AppImage, zips, binarios de prueba) en
-  `<proyecto>-worktrees/artefactos/`, **nunca en `/tmp`** (es tmpfs: se vacía al
-  reiniciar).
-- **Efímeros** (diagnóstico, verificación): prefijo `tmp-` en la misma carpeta, y
-  `git worktree remove` al terminar.
-- **No mover ni borrar un worktree con una sesión de agente abierta adentro.**
-- **Peso:** cada worktree trae su propio `node_modules` y `target/`. Con muchos
-  de Rust, considerar un `CARGO_TARGET_DIR` compartido. Al revisar el proyecto,
-  mirar `git worktree list` y los tamaños.
+Al crear, mover o borrar un worktree (también los efímeros `tmp-`), seguir
+`~/.dotfiles/docs/worktrees.md` (dónde va cada uno, artefactos, limpieza).
 
 ## Código
 
@@ -116,45 +102,16 @@ más de un ticket en curso a la vez.
 
 ## Proyectos nuevos
 
-- Crearlos bajo la **carpeta de contexto** que corresponda en `~/repositorios/`
-  (la carpeta define qué identidad git aplica). Si el contexto no se deduce del
-  pedido, **preguntar antes de crear nada**.
-- **Stack:** primero una entrevista corta (quién lo usa, dónde se publica, si
-  guarda datos, si hay login y de quién); el stack sale de
-  `~/.dotfiles/docs/stacks.md` y, si no encaja, se proponen dos opciones con su
-  motivo. Nada que el usuario no conozca entra sin explicárselo antes. Antes de
-  diseñar, la entrevista de contenido y de 3 a 5 sitios de referencia
-  (`~/.dotfiles/docs/playbook-desarrollo.md`).
+Al crear, clonar o publicar por primera vez un proyecto, seguir
+`~/.dotfiles/docs/proyecto-nuevo.md` (carpeta de contexto, stack, `ginit` y
+`gclone`, remotes, primer push, tests y CI).
+
+## Planes y especificaciones
+
 - **Especificaciones y planes de trabajo** (también los que generan las skills de
   planificación): archivos `*.local.md` en la raíz, nunca en `docs/` ni
   commiteados. Un proyecto chico (landing, script) va en una sesión, sin plan por
   tareas ni scripts de prueba que nadie pidió.
-- Inicializar con **`ginit <perfil>`** — nunca `git init` pelado: aplica la
-  identidad del vault y deja un `.gitignore` base (plantilla
-  `git/gitignore-proyecto` de los dotfiles). Al clonar: `gclone <url> [dir]`
-  (deduce el perfil; `-p <perfil>` lo fuerza).
-  Si el shell no tiene esas funciones, los perfiles están en
-  `~/.config/git-identities.sh` (o `.ps1`) para aplicar con
-  `git config --local`.
-- **Primer push:** el proyecto vive en local hasta el MVP y se publica con el
-  historial aplanado en un solo commit, cuando cumple la lista de "Antes del
-  primer push" de `~/.dotfiles/docs/playbook-desarrollo.md`. El respaldo lo
-  hace el usuario a mano (`backup-repos` en Windows): no va en el informe
-  final.
-- Si un commit falla por identidad ausente (`useConfigOnly` está activo), es un
-  perfil sin aplicar: corregir con `gset-profile <perfil>` — **no** setear
-  `user.name`/`user.email` a mano con cualquier valor.
-- Los remotes se dan de alta con el **host alias SSH** del perfil
-  (`gremote <alias> <namespace/repo>`), nunca `github.com`/`gitlab.com`
-  pelados (no enganchan la clave correcta).
-- Completar el `.gitignore` con lo específico del stack y crear un README
-  mínimo (qué es, cómo correr, cómo probar): corto y concreto, sin emojis ni
-  listas de "características" infladas.
-- Si el proyecto tiene lógica, llevar **tests y un workflow de CI** que los corra
-  desde el primer commit; no darlo por terminado si fallan. El CI parte de la
-  plantilla de dotfiles: `~/.dotfiles/git/ci-github.yml` o `ci-gitlab.yml`. Una
-  landing sin lógica propia no lleva pruebas, solo el trabajo de secretos
-  (`~/.dotfiles/docs/stacks.md`).
 
 ## Secretos
 
@@ -171,7 +128,7 @@ más de un ticket en curso a la vez.
 
 ## Preferencias
 
-- **Responder siempre en español.**
+- Responder en español.
 - **Dudas sobre cómo trabajar con Claude Code o con agentes:** se resuelven con
   fuentes primarias de Anthropic (documentación, blog de ingeniería), citadas,
   no con opinión; si contradicen al harness, se propone el cambio.

@@ -21,7 +21,9 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   Claude Code dejaría de leer el `AGENTS.md` de este repo (solo lo lee si no hay
   ningún `CLAUDE.md` en el working dir o arriba; el `~/.claude/CLAUDE.md` global
   no cuenta). No crear `CLAUDE.md` ni `CLAUDE.local.md` en proyectos que usan
-  `AGENTS.md`: bloquean su lectura nativa.
+  `AGENTS.md`: bloquean su lectura nativa. Lo que solo aplica a veces vive en
+  `docs/` y el global lo nombra con un puntero (`docs/worktrees.md`,
+  `docs/proyecto-nuevo.md`): así no pesa en cada sesión.
 - `AGENTS.md` (raíz) → **reglas de este repo**, para cualquier agente. Claude Code
   lo lee solo, sin `CLAUDE.md` de por medio.
 - `.claude/agents/` → **symlink de carpeta** a `~/.claude/agents/`: subagentes

@@ -35,6 +35,21 @@ proyecto no tiene interfaz.>
 4. Está commiteado y, si el proyecto ya tiene remoto, pusheado en su rama con
    el PR abierto.
 
+## Contrato de cada ticket
+
+Además de los criterios de aceptación, cada ticket lleva:
+
+- **Condición de terminado:** algo que el agente pueda comprobar solo, con un
+  comando o una prueba (no "que funcione bien" ni una decisión del usuario).
+  Ejemplo: "los tests de `tests/auth` pasan y `npm run lint` da 0 errores".
+- **Cuándo parar:** tope de turnos (30 por defecto) y "dos intentos fallidos
+  del mismo paso: frenar y preguntar".
+
+Al arrancar el ticket, el orquestador propone el `/goal` con esa condición y el
+tope (`/goal <condición>, sin <lo que no se toca>; o parar tras 30 turnos`) y el
+usuario lo aprueba. Lo que dependa del usuario (merge, prueba manual) queda
+fuera de la condición: si no, el agente queda esperando y avisando.
+
 ## Delegación
 
 Cada etapa de un ticket va a su subagente (`.claude/agents/`):

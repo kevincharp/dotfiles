@@ -22,6 +22,12 @@ Un ticket está terminado cuando se cumplen estas cuatro cosas, y nada más:
 3. Pasó la simplificación del cambio.
 4. Está commiteado.
 
+Cada ticket trae además su **contrato**: una condición de terminado que el
+agente pueda comprobar solo y un tope de turnos (plantilla del `AGENTS.md` de
+cada proyecto, sección "Contrato de cada ticket"). Esa condición se carga en
+`/goal`, que no deja cerrar el turno hasta cumplirla; las corridas sin pantalla
+(`claude -p`) usan `--max-turns` y `--max-budget-usd` como tope.
+
 Lo que se me ocurra además va al **backlog**, no a este ticket. Error
 cero no existe: lo que sí existe es esta línea, y sin ella el pulido no para.
 

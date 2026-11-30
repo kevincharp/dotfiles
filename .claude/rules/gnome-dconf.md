@@ -24,7 +24,8 @@ no cambia de workspace — parece que el atajo no hace nada. Por qué:
 **Abrir una carpeta en pestaña:** el "Abrir en terminal" de Nautilus usa el
 mismo `.desktop` y abre ventana nueva. Para sumar una pestaña a la terminal
 abierta está el script `gnome/nautilus-scripts/Abrir en pestaña` (clic derecho
-→ Scripts, o `F4` vía `gnome/nautilus-scripts-accels`). Usa `ptyxis --tab`: si
+→ Scripts, o `F4` vía `gnome/nautilus-scripts-accels`). En Nautilus 51 el
+submenú Scripts sale solo con algo seleccionado, no en el fondo de la carpeta. Usa `ptyxis --tab`: si
 la terminal está en otro escritorio, la pestaña aparece allá. Tras cambiar los
 atajos, `nautilus -q`.
 

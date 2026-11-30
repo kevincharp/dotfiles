@@ -42,5 +42,10 @@ Flags y detalle: [docs/instalacion.md](docs/instalacion.md).
 ## Desinstalar
 
 ```bash
-bash ~/.dotfiles/uninstall.sh      # pwsh -File ~/.dotfiles/uninstall.ps1 en Windows
+# Linux
+bash ~/.dotfiles/uninstall.sh
+```
+```powershell
+# Windows
+pwsh -File ~/.dotfiles/uninstall.ps1
 ```

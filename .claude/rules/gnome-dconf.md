@@ -33,3 +33,11 @@ atajos, `nautilus -q`.
 **`Super+E` abre Archivos con `nautilus --new-window`** (`custom5`; la clave `home`
 quedó vacía para no pisarlo): Nautilus es de instancia única y, sin eso, reutiliza
 su ventana de otro escritorio.
+
+**Cumpleaños de los contactos de Google en Calendario:** GNOME crea la libreta
+de cada cuenta en línea sin la marca `[Contacts Backend] IncludeMe=true` (vive
+en `~/.cache/evolution/sources/<cuenta>/<hash>.source`, nombre distinto por
+cuenta), y sin ella el calendario "Cumpleaños y aniversarios" queda vacío.
+`gnome/birthdays-calendar.sh` la agrega y reinicia los servicios de
+evolution-data-server; lo corre el bootstrap. Tras conectar una cuenta nueva,
+correrlo a mano.

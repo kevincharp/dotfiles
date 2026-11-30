@@ -1673,6 +1673,9 @@ if has_cmd dconf && [[ -d "$REPO_ROOT/gnome" ]] && [[ "${XDG_CURRENT_DESKTOP:-}"
         log "GNOME restaurado: ${_gnome_total} ajustes dconf   (detalle en el log)" "INFO"
     fi
     unset _gnome_map _entry _path _file _gnome_total _gnome_i _gnome_ext_new
+
+    # Contactos de las cuentas en línea al calendario de cumpleaños (sin cuentas, no hace nada).
+    run_step "Contactos al calendario de cumpleaños" bash "$REPO_ROOT/gnome/birthdays-calendar.sh"
 fi
 
 # ==============================================================================

@@ -909,7 +909,7 @@ unset _stop
 # 18. SCRIPTS DE NAUTILUS
 # ==============================================================================
 
-section "18. Scripts de Nautilus"
+section "18. Scripts de GNOME (Nautilus, cumpleaños)"
 
 for _ns in "$_repo_root"/gnome/nautilus-scripts/*; do
     if [[ -x "$_ns" ]] && bash -n "$_ns" 2>/dev/null; then
@@ -928,6 +928,26 @@ while read -r _key _name; do
     fi
 done <"$_repo_root/gnome/nautilus-scripts-accels"
 unset _ns _key _name
+
+# Calendario de cumpleaños: marca las libretas sin la marca o con false, no
+# toca calendarios y es idempotente. Sobre fuentes de mentira, sin reiniciar EDS.
+_bd=$(mktemp -d)
+mkdir -p "$_bd/evolution/sources/col"
+printf '[Data Source]\n[Address Book]\nBackendName=carddav\n' >"$_bd/evolution/sources/col/sin.source"
+printf '[Address Book]\n[Contacts Backend]\nIncludeMe=false\n' >"$_bd/evolution/sources/col/false.source"
+printf '[Calendar]\nBackendName=caldav\n' >"$_bd/evolution/sources/col/cal.source"
+_bd_first=$(XDG_CACHE_HOME=$_bd bash "$_repo_root/gnome/birthdays-calendar.sh" --no-restart)
+_bd_second=$(XDG_CACHE_HOME=$_bd bash "$_repo_root/gnome/birthdays-calendar.sh" --no-restart)
+if [[ "$_bd_first" == *": 2" && "$_bd_second" == *": 0" ]] &&
+    grep -q '^IncludeMe=true' "$_bd/evolution/sources/col/sin.source" &&
+    grep -q '^IncludeMe=true' "$_bd/evolution/sources/col/false.source" &&
+    ! grep -q 'Contacts Backend' "$_bd/evolution/sources/col/cal.source"; then
+    test_ok "birthdays-calendar.sh marca las libretas, no toca calendarios y es idempotente"
+else
+    test_fail "birthdays-calendar.sh" "primera corrida '$_bd_first', segunda '$_bd_second'"
+fi
+rm -rf "$_bd"
+unset _bd _bd_first _bd_second
 
 unset _repo_root
 

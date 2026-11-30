@@ -905,6 +905,30 @@ else
 fi
 unset _stop
 
+# ==============================================================================
+# 18. SCRIPTS DE NAUTILUS
+# ==============================================================================
+
+section "18. Scripts de Nautilus"
+
+for _ns in "$_repo_root"/gnome/nautilus-scripts/*; do
+    if [[ -x "$_ns" ]] && bash -n "$_ns" 2>/dev/null; then
+        test_ok "script de Nautilus ejecutable y sin errores de sintaxis: $(basename "$_ns")"
+    else
+        test_fail "Script de Nautilus" "$(basename "$_ns") no es ejecutable o no parsea (Nautilus no lo mostraría)"
+    fi
+done
+# Cada atajo tiene que nombrar un script existente: si no, Nautilus lo ignora en silencio.
+while read -r _key _name; do
+    [[ -z "$_key" || "$_key" == \#* ]] && continue
+    if [[ -f "$_repo_root/gnome/nautilus-scripts/$_name" ]]; then
+        test_ok "atajo $_key apunta a un script existente ($_name)"
+    else
+        test_fail "Atajo de Nautilus" "$_key apunta a '$_name', que no está en gnome/nautilus-scripts/"
+    fi
+done <"$_repo_root/gnome/nautilus-scripts-accels"
+unset _ns _key _name
+
 unset _repo_root
 
 # ==============================================================================

@@ -21,6 +21,13 @@ sin eso, la activación D-Bus reutiliza una ventana en otro escritorio y GNOME
 no cambia de workspace — parece que el atajo no hace nada. Por qué:
 [`docs/notas-tecnicas.md`](../../docs/notas-tecnicas.md#ptyxis-por-qué---new-window-es-obligatorio).
 
+**Abrir una carpeta en pestaña:** el "Abrir en terminal" de Nautilus usa el
+mismo `.desktop` y abre ventana nueva. Para sumar una pestaña a la terminal
+abierta está el script `gnome/nautilus-scripts/Abrir en pestaña` (clic derecho
+→ Scripts, o `F4` vía `gnome/nautilus-scripts-accels`). Usa `ptyxis --tab`: si
+la terminal está en otro escritorio, la pestaña aparece allá. Tras cambiar los
+atajos, `nautilus -q`.
+
 **`Super+E` abre Archivos con `nautilus --new-window`** (`custom5`; la clave `home`
 quedó vacía para no pisarlo): Nautilus es de instancia única y, sin eso, reutiliza
 su ventana de otro escritorio.

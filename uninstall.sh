@@ -63,6 +63,8 @@ DOTFILES_TARGETS=(
     # Override generado (no symlink) para que los lanzadores abran Ptyxis en
     # ventana nueva; sin el, vuelve a regir el .desktop del sistema.
     "$HOME/.local/share/applications/org.gnome.Ptyxis.desktop"
+    "$HOME/.local/share/nautilus/scripts"
+    "$HOME/.config/nautilus/scripts-accels"
     "$HOME/.config/yazi/yazi.toml"
     "$HOME/.config/nvim"
     "$HOME/.codex/AGENTS.md"

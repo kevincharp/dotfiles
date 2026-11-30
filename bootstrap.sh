@@ -1594,6 +1594,13 @@ if has_cmd ptyxis && [[ -f "$_ptyxis_sys_desktop" ]]; then
 fi
 unset _ptyxis_sys_desktop _ptyxis_override
 
+# Script de Nautilus "Abrir en pestaña" (F4): suma una pestaña a la terminal
+# abierta, sin tocar el --new-window de los lanzadores.
+if has_cmd ptyxis && has_cmd nautilus; then
+    link_dir "gnome/nautilus-scripts" "$HOME/.local/share/nautilus/scripts"
+    copy_dotfile "gnome/nautilus-scripts-accels" "$HOME/.config/nautilus/scripts-accels" "link"
+fi
+
 _QUIET_STEPS=0
 gb_sub 75 "configs aplicadas"
 log "${_QUIET_OK} archivos aplicados (symlinks/configs/dconf)   (detalle en el log)" "INFO"

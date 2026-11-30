@@ -37,6 +37,13 @@ El plan o los criterios de aceptación, y cómo levantar el proyecto (del
   espera no disponible" en vez de cerrar el turno.
 - Si un paso lleva más de 10 min en total, dejá de esperar: cortalo, marcalo
   "no concluido: <motivo>" con lo que alcanzó a mostrar y seguí con el resto.
+  Todo bucle de espera lleva ese tope (`timeout 600 bash -c 'until …; do sleep
+  10; done'`), nunca uno sin límite.
+- Si un comando terminó y cómo lo dice su código de salida o el aviso de fin
+  del comando en segundo plano, no una palabra buscada en su salida: la salida
+  guardada puede estar recortada y la palabra no aparecer nunca.
+- Antes del informe, ningún shell tuyo en segundo plano sigue vivo: esperalo
+  hasta el final o cortalo.
 
 ## Comandos
 - Nada que lea stdin: ni heredocs (`python - <<EOF`, `node -`) ni pipes

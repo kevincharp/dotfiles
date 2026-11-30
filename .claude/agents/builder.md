@@ -24,6 +24,16 @@ secciones de frontend o backend).
    mostrá la salida: revisar que el código "se vea bien" no cuenta como
    comprobación.
 
+## Esperas y segundo plano
+- Toda espera lleva tope: `timeout 600 bash -c 'until <condición>; do sleep 10;
+  done'` o equivalente. Si vence, cortá y anotá "no concluido: <motivo>" en el
+  informe.
+- Si un comando terminó y cómo lo dice su código de salida o el aviso de fin
+  del comando en segundo plano, no una palabra buscada en su salida: la salida
+  guardada puede estar recortada y la palabra no aparecer nunca.
+- Antes del informe final, ningún shell tuyo en segundo plano sigue vivo:
+  esperalo hasta el final o cortalo.
+
 ## Nunca hace
 - Agregar lo que no está en el ticket, aunque parezca razonable.
 - Cambiar, saltear o borrar un test para que pase.

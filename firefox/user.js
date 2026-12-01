@@ -32,9 +32,10 @@ user_pref("browser.urlbar.suggest.trending", false);
 user_pref("browser.urlbar.suggest.topsites", false);   // atajos al enfocar la barra (p. ej. la pagina de inicio de Fedora)
 
 // --- Barra lateral (pestañas verticales): siempre visible y retraida, sin expandir al pasar el mouse ---
-// "Retraida" es un estado interno de Firefox (sidebar.backupState); aca solo se fija que no se oculte ni se expanda sola.
 user_pref("sidebar.visibility", "always-show");
 user_pref("sidebar.expandOnHover", false);
+// Estado interno de la barra: se fija retraida en cada arranque (expandirla a mano dura hasta cerrar Firefox).
+user_pref("sidebar.backupState", "{\"command\":\"\",\"panelOpen\":false,\"launcherWidth\":50,\"launcherExpanded\":false,\"userLauncherVisible\":true}");
 
 // --- Otros ajustes que estaban solo en Personal (espejo) ---
 user_pref("privacy.trackingprotection.allow_list.convenience.enabled", false);   // sin lista de "conveniencia" en ETP estricto

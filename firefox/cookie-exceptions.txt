@@ -1,6 +1,8 @@
 # Origenes con cookies siempre permitidas (no se borran al cerrar Firefox).
 # Una por linea; las lineas con # se ignoran. Se cargan con firefox/apply-profiles.sh
 https://accounts.google.com
+https://atlassian.com
+https://atlassian.net
 https://cloud.microsoft
 https://github.com
 https://gitlab.com

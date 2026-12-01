@@ -48,5 +48,13 @@ perfil predeterminado que se mueve, borrado al cerrar):
 - **Sqlite solo con Firefox cerrado** (excepciones de cookies, zoom): el script
   lo detecta y lo saltea con aviso.
 - **Pendiente a propósito:** `network.trr.excluded-domains` vacío (dominios
-  internos de la VPN); extensiones (uBlock Origin, Proton Pass; en `Personal`, Multi-Account Containers con el contenedor Trabajo, cuyas reglas no se versionan porque llevan dominios de la empresa) a mano; Firefox
-  Sync intacto.
+  internos de la VPN); extensiones (uBlock Origin, Proton Pass,
+  Multi-Account Containers) a mano; Firefox Sync intacto.
+- **Contenedores (Trabajo, Redes sociales, Compras) en los dos perfiles**, con
+  reglas de Multi-Account Containers "siempre en este contenedor" también en
+  `Aplicaciones`: los enlaces abiertos desde una PWA se quedan en ese perfil. Cada
+  PWA va creada desde una pestaña de su contenedor (no se puede cambiar
+  después). Las reglas no se versionan (llevan dominios de la empresa): se
+  cargan pegando un script en la consola de la extensión (`about:debugging` →
+  Inspeccionar) que llama a `assignManager.storageArea.set`. Con PWA sin
+  contenedor, las reglas les rompen el login: primero las PWA, o quitarlas.

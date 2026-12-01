@@ -48,5 +48,5 @@ perfil predeterminado que se mueve, borrado al cerrar):
 - **Sqlite solo con Firefox cerrado** (excepciones de cookies, zoom): el script
   lo detecta y lo saltea con aviso.
 - **Pendiente a propósito:** `network.trr.excluded-domains` vacío (dominios
-  internos de la VPN); extensiones (uBlock Origin, Proton Pass) a mano; Firefox
+  internos de la VPN); extensiones (uBlock Origin, Proton Pass; en `Personal`, Multi-Account Containers con el contenedor Trabajo, cuyas reglas no se versionan porque llevan dominios de la empresa) a mano; Firefox
   Sync intacto.

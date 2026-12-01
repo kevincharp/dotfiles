@@ -1,13 +1,19 @@
 # Origenes con cookies siempre permitidas (no se borran al cerrar Firefox).
 # Una por linea; las lineas con # se ignoran. Se cargan con firefox/apply-profiles.sh
 https://accounts.google.com
+https://cloud.microsoft
 https://github.com
 https://gitlab.com
 https://google.com
 https://login.microsoftonline.com
 https://mail.google.com
+https://microsoft.com
+https://microsoftonline.com
+https://office365.com
+https://office.com
 https://outlook.cloud.microsoft
 https://outlook.office.com
+https://sharepoint.com
 https://teams.cloud.microsoft
 https://teams.microsoft.com
 https://web.whatsapp.com

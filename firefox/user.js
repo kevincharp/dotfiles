@@ -40,6 +40,8 @@ user_pref("sidebar.backupState", "{\"command\":\"\",\"panelOpen\":false,\"launch
 // --- Otros ajustes que estaban solo en Personal (espejo) ---
 user_pref("privacy.trackingprotection.allow_list.convenience.enabled", false);   // sin lista de "conveniencia" en ETP estricto
 user_pref("general.autoScroll", true);
+// Ctrl+T abre la pestaña al lado de la actual: dentro de un grupo, queda en ese grupo.
+user_pref("browser.tabs.insertAfterCurrent", true);
 
 // --- Contenido patrocinado ---
 user_pref("browser.newtabpage.activity-stream.showSponsored", false);

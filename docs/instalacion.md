@@ -99,6 +99,8 @@ bootstrap y se los reenvía:
 **Modo no interactivo:** sin terminal (pipe/CI) y sin `--tools`/`--all-tools`,
 el selector **no instala nada** y lo avisa — coherente con el opt-in.
 
+Ejemplo de herramienta opcional: `subversion` (cliente `svn`, grupo `dev`, solo Linux). Se instala con `--tools=subversion` o marcándola en el selector.
+
 ---
 
 ## Cómo se rompe el huevo-y-gallina del SSH

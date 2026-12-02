@@ -28,6 +28,7 @@ TOOLS_CATALOG=(
     "claude|dev|claude||Claude Code CLI"
     "opencode|dev|opencode||opencode (SST)"
     "gitleaks|dev|gitleaks|gitleaks|Detector de secretos (pre-commit que activa ginit)"
+    "subversion|dev|svn|subversion|Cliente SVN (checkout/commit contra repos SVN corporativos)"
     "aws|cloud|aws||AWS CLI (Bedrock)"
     "lazyssh|shell|lazyssh||TUI para gestionar conexiones SSH (estilo lazygit)"
     "lazysql|shell|lazysql||TUI para administrar bases de datos (MySQL/PostgreSQL/MSSQL/SQLite)"

@@ -37,7 +37,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.dotfiles/.claude/hooks/block-commands.sh"
+            "command": "bash ~/.dotfiles/.claude/hooks/block-commands.sh",
+            "onFailure": "block"
           }
         ]
       }

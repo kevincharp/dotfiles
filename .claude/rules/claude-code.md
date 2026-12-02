@@ -50,7 +50,11 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   muro: no ve variables, alias ni scripts propios (ni `bash script.sh`, ni
   `python -c`); el respaldo real es la protección de rama en GitHub. Analiza el
   texto completo del comando: un heredoc que nombre un push o un merge se
-  bloquea, así que esos archivos se escriben con la herramienta de edición. El `deny` de `permissions` repite una parte como
+  bloquea, así que esos archivos se escriben con la herramienta de edición.
+  Lleva `"onFailure": "block"`: si el hook no llega a correr (Git Bash que muere
+  al arrancar con la máquina cargada), el comando se bloquea en vez de pasar sin
+  revisar; el agente reintenta. Si `jq` o el script se rompen, se frena todo
+  Bash. El `deny` de `permissions` repite una parte como
   segunda capa),
   `read-status.sh` (`SessionStart`; imprime el `STATUS.local.md` del proyecto),
   `verify-on-stop.sh` (`Stop`; si el repo versiona un `.claude/verify.sh`, lo

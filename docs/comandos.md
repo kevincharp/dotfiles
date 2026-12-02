@@ -72,6 +72,7 @@ Requieren el vault (ahí viven los nombres y emails).
 | `backup-repos` *(Windows)* | Espeja `~/repositorios` en el OneDrive de la empresa (`Respaldos\repositorios`), sin lo regenerable (`node_modules`, `.venv`, `target`, artefactos…); a mano, cada tanto |
 | `update-all` | Actualiza lo que el gestor de paquetes no cubre (Linux: dnf+flatpak+npm+openlogi+Claude Code, y al final avisa —sin actualizar— si ya salió la próxima Fedora con el comando para migrar · Windows: winget+npm+Claude Code) |
 | `battery-limit [status\|on\|off]` *(Linux)* | Tope de carga ~80 % en Lenovo (conservation mode) |
+| `rdp [texto]` *(Linux)* | Conecta por Remmina al perfil cuyo nombre contiene el texto; sin texto, lista los perfiles |
 
 ## Navegación / archivos
 

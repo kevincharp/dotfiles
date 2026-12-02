@@ -1547,6 +1547,28 @@ battery-limit() {
     esac
 }
 
+# --- [sistema] rdp: conecta por Remmina al perfil cuyo nombre contiene el texto | uso: rdp <texto> ---
+# Busca en los perfiles guardados de Remmina (campo name=); sin texto, los lista.
+rdp() {
+    local dir="${XDG_DATA_HOME:-$HOME/.local/share}/remmina" profile
+    if [[ -z "${1:-}" ]]; then
+        echo "Uso: rdp <parte del nombre>. Perfiles:"
+        find "$dir" -maxdepth 1 -name '*.remmina' -exec grep -h '^name=' {} + 2>/dev/null | sed 's/^name=/  /'
+        return 1
+    fi
+    profile=$(find "$dir" -maxdepth 1 -name '*.remmina' -exec grep -il "^name=.*$1" {} + 2>/dev/null)
+    if [[ -z "$profile" ]]; then
+        echo "Ningun perfil de Remmina coincide con '$1'"
+        return 1
+    fi
+    if [[ "$profile" == *$'\n'* ]]; then
+        echo "Coinciden varios perfiles; usa un texto mas preciso:"
+        printf '%s\n' "$profile" | xargs grep -h '^name=' | sed 's/^name=/  /'
+        return 1
+    fi
+    (remmina -c "$profile" >/dev/null 2>&1 &)
+}
+
 # --- [sistema] _new_fedora_notice: avisa (sin actualizar) si ya salio la proxima Fedora ---
 # La proxima version esta publicada cuando su repo de releases responde 200.
 _new_fedora_notice() {

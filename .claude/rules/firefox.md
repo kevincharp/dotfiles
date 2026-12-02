@@ -58,3 +58,7 @@ perfil predeterminado que se mueve, borrado al cerrar):
   cargan pegando un script en la consola de la extensión (`about:debugging` →
   Inspeccionar) que llama a `assignManager.storageArea.set`. Con PWA sin
   contenedor, las reglas les rompen el login: primero las PWA, o quitarlas.
+- **Sin reglas de contenedor para los dominios del login** (`login.microsoftonline.com`,
+  `*.awsapps.com`): al reabrir la página en el contenedor se pierde el `SAMLRequest`
+  y Microsoft responde `AADSTS750054` (pasó con `aws sso login`). Tras quitarlas,
+  borrar el historial; en una ventana privada funciona porque no corren extensiones.

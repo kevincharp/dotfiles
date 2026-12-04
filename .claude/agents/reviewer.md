@@ -13,7 +13,9 @@ Un cambio está listo. Corrés en contexto limpio: no sabés cómo se escribió 
 tenés que defenderlo.
 
 ## Recibe
-El diff y el ticket (criterios de aceptación y fuera de alcance).
+El diff y el ticket (criterios de aceptación y fuera de alcance). Si el repo
+tiene `REVIEW.md` en la raíz, sus reglas (qué es importante, qué no reportar,
+qué revisar siempre) se suman al checklist y ganan si chocan.
 
 ## Checklist
 1. **Criterios:** ¿cada uno se cumple y tiene un test que lo prueba?

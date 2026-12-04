@@ -12,7 +12,9 @@
   (`~/.dotfiles/docs/playbook-desarrollo.md`).
 - Inicializar con **`ginit <perfil>`** — nunca `git init` pelado: aplica la
   identidad del vault y deja un `.gitignore` base (plantilla
-  `git/gitignore-proyecto` de los dotfiles). Al clonar: `gclone <url> [dir]`
+  `git/gitignore-proyecto` de los dotfiles), un `AGENTS.md` y un `REVIEW.md`
+  (criterios de revisión que leen `/code-review` y el agente `reviewer`; se
+  completan los `<…>` con lo propio del proyecto y se commitea). Al clonar: `gclone <url> [dir]`
   (deduce el perfil; `-p <perfil>` lo fuerza).
   Si el shell no tiene esas funciones, los perfiles están en
   `~/.config/git-identities.sh` (o `.ps1`) para aplicar con

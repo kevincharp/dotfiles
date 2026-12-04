@@ -1,0 +1,28 @@
+# Instrucciones de revisión
+
+Solo lo que cambia cómo se revisa este proyecto; el contexto general va en
+`AGENTS.md`. Lo leen `/code-review` y el agente `reviewer`.
+
+## Qué es importante acá
+
+- Un error que rompe un criterio de aceptación, pierde o expone datos, o deja
+  sin probar un camino nuevo.
+- Secretos, URLs internas o datos personales en el código o en los logs.
+- <Lo propio del proyecto: por ejemplo, "cualquier cambio en pagos o login".>
+
+## Detalles menores
+
+Como mucho cinco por revisión; si hay más, decir cuántos quedaron afuera.
+
+## No reportar
+
+- Archivos generados, `*.lock`, `dist/`, `build/` y los `*.local.md`.
+- Estilo que ya corrige el formateador del proyecto.
+- <Rutas o categorías propias que no valen la pena.>
+
+## Revisar siempre
+
+- Que lo nuevo tenga su test y que los tests existentes sigan pasando.
+- Que el cambio no se salga del alcance del ticket.
+- <Chequeos propios: por ejemplo, "cada ruta nueva de la API tiene un test de
+  integración" o "los textos de la interfaz están en español".>

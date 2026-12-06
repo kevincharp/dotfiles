@@ -34,7 +34,6 @@
     "anthropic-skills:computer-use": "off",
     "anthropic-skills:docs": "off",
     "anthropic-skills:docx": "off",
-    "anthropic-skills:git-gitlab-troubleshooting": "off",
     "anthropic-skills:google-workspace": "off",
     "anthropic-skills:import-memory": "off",
     "anthropic-skills:morning": "off",

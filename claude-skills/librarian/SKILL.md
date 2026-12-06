@@ -33,6 +33,7 @@ de memoria.
 | Fuente | Qué da | Cómo |
 |---|---|---|
 | Instalado | Qué hay activo, en **todos** los alcances (usuario y proyecto) | `claude plugin list` |
+| Uso | Contexto por turno de cada skill cargada, usos y último uso en esta máquina | `claude -p "/skill-doctor"` desde la raíz del proyecto (tarda ~30 s) |
 | Marketplaces | Qué se instala con un comando | `~/.claude/plugins/marketplaces/*/.claude-plugin/marketplace.json` |
 | Estrellas de GitHub | **Todos** los repos guardados, con su lista | consulta de abajo |
 | Catálogo abierto (skills.sh) | Solo si lo anterior no tiene nada que sirva | `npx skills find <consulta>` |
@@ -66,6 +67,10 @@ skill, y eso rompería el `awk`.
   relevantes; alcances user, project y local). Si algo instalado ya cubre lo
   mismo que un candidato, el candidato no va en ninguna tabla: se nombra solo en
   "Ya activo acá", con una frase de qué cubre.
+- Con la salida de `/skill-doctor`, juntar lo cargado que no se usa: plugins
+  de la sección "not used recently" y skills con `0` usos. Solo se informa;
+  el costo de los hooks no aparece ahí, así que un plugin con hooks no se da
+  por gratis.
 - Quedarse con **3 a 5 finalistas** por tabla; si dos hacen lo mismo,
   recomendar una y nombrar la otra como alternativa. Si no hay nada que sirva,
   escribir "Nada en la biblioteca para esto" en vez de rellenar.
@@ -94,6 +99,7 @@ skill, y eso rompería el `awk`.
 ```markdown
 **Necesidad:** <una línea>
 **Ya activo acá:** <plugins activos que cubren parte, con qué cubren, o "nada específico">
+**Cargado sin uso:** <plugin o skill, contexto por turno y último uso; o "nada">
 
 ### Plugins y skills instalables
 | Plugin | Qué aporta a este proyecto | Skills que trae | Fuente | Recomendación |
@@ -130,6 +136,13 @@ claude plugin install <plugin>@<marketplace> --scope local
   código en la máquina.
 - Después, pedirle al usuario que corra `/reload-plugins` y confirmar con
   `claude plugin list` que quedó en este proyecto.
+
+**Desactivar lo que no se usa** (solo lo que el usuario elija de "Cargado sin
+uso"): un plugin, en este proyecto con
+`claude plugin disable <plugin>@<marketplace> --scope local`. Lo global
+(alcance user o skills sincronizadas desde claude.ai) no se toca: se propone el
+cambio en `~/.dotfiles/.claude/settings.json` y lo hace la sesión de los
+dotfiles.
 
 **Analizar un repo**: leer su README y resumir qué es, cómo se usaría acá, qué
 pide instalar y qué riesgo tiene. No clonar ni ejecutar nada sin que el usuario
@@ -177,7 +190,8 @@ leyendo las listas del repo.
 
 ## Lo que no hace
 
-- No instala nada global ni desinstala nada.
+- No instala nada global ni desinstala nada; desactiva solo en alcance local y
+  con confirmación.
 - No edita archivos del repo del usuario ni la documentación de los dotfiles.
 - No publica nada en GitHub (comentarios en tickets, issues nuevos, listas) sin
   que el usuario lo pida; lo que concluya lo propone y espera el OK. La única

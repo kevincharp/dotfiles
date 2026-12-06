@@ -28,7 +28,20 @@
   },
   "model": "sonnet",
   "skillOverrides": {
-    "auto-mode-setup": "off"
+    "auto-mode-setup": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:git-gitlab-troubleshooting": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:skill-creator": "off",
+    "anthropic-skills:xlsx": "off"
   },
   "hooks": {
     "PreToolUse": [
@@ -81,11 +94,8 @@
     "command": "bash ~/.dotfiles/.claude/statusline.sh"
   },
   "enabledPlugins": {
-    "superpowers@claude-plugins-official": true,
-    "code-review@claude-plugins-official": true,
     "mattpocock-skills@claude-plugins-official": true,
     "security-guidance@claude-plugins-official": true,
-    "claude-security@claude-plugins-official": true,
     "watch@claude-video": true,
     "librarian@kevincharp-dotfiles": true
   },

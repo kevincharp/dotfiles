@@ -26,16 +26,21 @@ se versiona. Detalle del mecanismo completo:
 
 ## Globales (activos en todo proyecto)
 
-Solo lo que sirve en cualquier proyecto; el resto se instala donde haga falta.
-Costo fijo medido con `claude plugin details`: ~2.600 tokens por sesión (eran
-~10.100 con los 22 plugins en alcance user).
+Solo lo que sirve en cualquier proyecto; el resto lo recomienda `librarian`
+para cada proyecto. Costo fijo medido con `claude plugin details` (6/12):
+~1.960 tokens por sesión (eran ~10.100 con los 22 plugins en alcance user).
+`mattpocock-skills` es la metodología global porque el playbook la usa
+(`/to-spec`, `/to-tickets`, `/triage`); `superpowers` se solapa con ella y pasó
+a la biblioteca. `code-review@claude-plugins-official` se desinstaló: Claude
+Code ya trae `/code-review`.
+
+**Skills sincronizadas desde claude.ai:** las que no se usan en la terminal
+están en `"off"` en `skillOverrides` (siguen activas en claude.ai). Solo queda
+`deep-research`. Para recuperar una, borrar su línea.
 
 | Plugin | Skill(s) | Para qué sirve | Origen |
 |---|---|---|---|
 | `security-guidance` | *(hooks, sin skills)* | Revisión de seguridad automática mientras se trabaja: regex en cada edición (sin modelo), revisión del diff al final de cada turno y revisión agéntica en cada `git commit`/`push` de Claude. No bloquea: pasa los hallazgos a Claude. Consume uso (Python 3.10+). Capas apagables con `ENABLE_PATTERN_RULES=0`, `ENABLE_STOP_REVIEW=0`, `ENABLE_COMMIT_REVIEW=0` o `SECURITY_GUIDANCE_DISABLE=1` | Oficial (`claude-plugins-official`) |
-| `claude-security` | `claude-security` | Escaneo multiagente de vulnerabilidades del repo o de un diff/rama/PR (`/claude-security`), con verificación independiente y parches sugeridos que nunca se aplican solos; reporte MD/JSONL/SARIF. Pide plan pago o API y consume uso (Python 3.9+) | Oficial (`claude-plugins-official`) |
-| `superpowers` | `superpowers` | Brainstorming y desarrollo dirigido por subagentes | Oficial |
-| `code-review` | `code-review` | Revisión automatizada de PRs con specs múltiples | Oficial |
 | `mattpocock-skills` | **engineering:** `ask-matt`, `grill-with-docs`, `triage`, `improve-codebase-architecture`, `setup-matt-pocock-skills`, `to-spec`, `to-tickets`, `implement`, `wayfinder`, `prototype`, `diagnosing-bugs`, `research`, `tdd`, `domain-modeling`, `codebase-design`, `code-review`, `resolving-merge-conflicts`, `wizard` · **productivity:** `grill-me`, `handoff`, `teach`, `to-questionnaire`, `wait-what`, `grilling`, `writing-for-agents` · **misc (sin documentar en el README, no explorado):** `git-guardrails-claude-code`, `migrate-to-shoehorn`, `scaffold-exercises`, `setup-pre-commit` | Disciplina de ingeniería real: alineación por "grilling" antes de codear, TDD, diagnóstico de bugs, domain modeling, flujo spec→tickets→implement contra un issue tracker, review por Standards+Spec en paralelo. Requiere correr `/setup-matt-pocock-skills` una vez por repo | Oficial (`claude-plugins-official`, autor Matt Pocock/aihero.dev) |
 | `watch` | `watch` (`/watch`) | Deja que Claude "mire" un video: descarga (yt-dlp), extrae frames (ffmpeg), transcribe y entrega todo al contexto | Tercero (`bradautomates/claude-video`, MIT), marketplace propio `claude-video` con **`autoUpdate` desactivado** |
 | `librarian` | `librarian` (`/librarian`) | Recomienda plugins, skills y repos para el proyecto actual: lee **todas** tus estrellas de GitHub en vivo (sin la lista **Descartados**), filtra por palabras, lee el README de los finalistas y evalúa invasividad, costo y solapamiento en el momento; instala por proyecto tras confirmación informa la licencia de cada repo (copyleft o sin licencia = leer como referencia, no copiar código), analiza repos de solo lectura como referencia si se lo pedís y, con tu confirmación, suma un repo a *Descartados*. skills.sh solo si no hay nada guardado | **Propia** (`claude-skills/librarian`) |
@@ -49,6 +54,8 @@ instalan en el proyecto que los necesite con
 
 | Plugin | Skill(s) | Para qué sirve | Origen |
 |---|---|---|---|
+| `superpowers` | `superpowers` | Brainstorming y desarrollo dirigido por subagentes | Oficial |
+| `claude-security` | `claude-security` | Escaneo multiagente de vulnerabilidades del repo o de un diff/rama/PR (`/claude-security`), con verificación independiente y parches sugeridos que nunca se aplican solos; reporte MD/JSONL/SARIF. Pide plan pago o API y consume uso (Python 3.9+) | Oficial (`claude-plugins-official`) |
 | `claude-code-setup` | `claude-automation-recommender` | Analiza el código y recomienda automatizaciones de Claude Code (hooks, subagents, skills, plugins, MCP) | Oficial (`claude-plugins-official`) |
 | `cyber-neo` | `cyber-neo` | Auditoría de seguridad read-only (SAST, SCA, secretos, OWASP/CWE) | Tercero, envuelto en **este repo** (`kevincharp-dotfiles`) |
 | `security-audit-skill` | `security-audit` | Auditoría de seguridad adversarial en 6 fases con sub-agentes aislados (recon → hunting con cobertura → validación adversarial → salida estructurada → re-verificación independiente → reporte). Ver nota de solapamiento con `cyber-neo` abajo | Tercero, envuelto en **este repo** (`kevincharp-dotfiles`) |
@@ -110,10 +117,8 @@ estrellas de GitHub (`Hainrixz/the-architect`).
   distribución, no encaja con "el stack global" que veníamos armando en
   `settings.json`. Instalar las dos deja cada skill duplicada.
 - **Solapamientos reales a tener en cuenta:**
-  - `code-review` (acá adentro) vs `code-review@claude-plugins-official`
-    (ya instalado): mismo nombre, ejes distintos (Standards+fidelidad-al-spec
-    en paralelo vs. review genérico de PR). Convive como `code-review` y
-    `mattpocock-skills:code-review`.
+  - `mattpocock-skills:code-review` (Standards + fidelidad al spec, en
+    paralelo) convive con el `/code-review` nativo de Claude Code (bugs).
   - `grill-me`/`grilling` es casi seguro lo que la skill pendiente
     **"handshake"** (`flowstate.help`, ver memoria de pendientes) esperaba
     como paso siguiente — su propio doc decía literalmente "run `/grill-me`

@@ -149,7 +149,7 @@ Write-Section "3. Comandos en PATH"
 # Solo git es requisito duro (el bootstrap no corre sin el). El resto del
 # catalogo es OPT-IN en el selector: no haberlo marcado no es un fallo.
 $REQUIRED_CMDS = @('git')
-$OPTIONAL_CMDS = @('nvim', 'node', 'oh-my-posh', 'zoxide', 'fzf', 'rg', 'lazygit', 'eza', 'age')
+$OPTIONAL_CMDS = @('nvim', 'node', 'oh-my-posh', 'zoxide', 'fzf', 'rg', 'lazygit', 'eza', 'age', 'jq', 'gitleaks', 'gh', 'glab', 'yazi')
 
 foreach ($cmd in $REQUIRED_CMDS) {
     if (Test-CommandExists $cmd) {

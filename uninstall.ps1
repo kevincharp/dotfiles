@@ -57,24 +57,9 @@ foreach ($flowTheme in (Get-ChildItem -File (Join-Path $DOTFILES_DIR 'flowlaunch
     $DOTFILES_TARGETS += "$env:APPDATA\FlowLauncher\Themes\$flowTheme"
 }
 
-# Paquetes winget instalados por el bootstrap (Id winget). Solo con -RemovePackages.
-$WINGET_PACKAGES = @(
-    @{ Id='JanDeDobbeleer.OhMyPosh'; Name='Oh My Posh' }
-    @{ Id='Neovim.Neovim';           Name='Neovim' }
-    @{ Id='JesseDuffield.lazygit';   Name='LazyGit' }
-    @{ Id='OpenJS.NodeJS.LTS';       Name='Node.js LTS' }
-    @{ Id='BurntSushi.ripgrep.MSVC'; Name='ripgrep' }
-    @{ Id='junegunn.fzf';            Name='fzf' }
-    @{ Id='ajeetdsouza.zoxide';      Name='zoxide' }
-    @{ Id='GLab.GLab';               Name='GitLab CLI (glab)' }
-    @{ Id='FiloSottile.age';         Name='age' }
-    @{ Id='SST.opencode';            Name='opencode' }
-    @{ Id='Gitleaks.Gitleaks';       Name='gitleaks' }
-    @{ Id='sxyazi.yazi';             Name='yazi' }
-    @{ Id='GitHub.cli';              Name='GitHub CLI (gh)' }
-    @{ Id='Amazon.AWSCLI';           Name='AWS CLI' }
-    @{ Id='OpenAI.Codex';            Name='Codex CLI' }
-)
+# Paquetes winget instalados por el bootstrap: los del catalogo con Remove. Solo con -RemovePackages.
+. (Join-Path $PSScriptRoot 'catalog.ps1')
+$REMOVABLE_PACKAGES = @($TOOLS_CATALOG | Where-Object { $_['Remove'] })
 
 # ==============================================================================
 # HELPERS
@@ -157,7 +142,7 @@ if (Test-Path $VAULT_DIR)    { Write-Prev $VAULT_DIR }
 
 if ($RemovePackages) {
     Write-Log 'Paquetes a desinstalar (-RemovePackages):' 'INFO'
-    foreach ($pkg in $WINGET_PACKAGES) {
+    foreach ($pkg in $REMOVABLE_PACKAGES) {
         Write-Prev "$($pkg.Name) ($($pkg.Id))"
     }
 }
@@ -203,7 +188,7 @@ if (-not $RemovePackages) {
 } elseif (-not (Test-CommandAvailable 'winget')) {
     Write-Log 'winget no disponible, saltando desinstalacion de paquetes' 'WARN'
 } else {
-    foreach ($pkg in $WINGET_PACKAGES) {
+    foreach ($pkg in $REMOVABLE_PACKAGES) {
         # Mismos flags y criterio que bootstrap.ps1: exit 0 de 'winget list' = instalado.
         $global:LASTEXITCODE = 1
         $listOut = winget list --id $pkg.Id --exact --accept-source-agreements --disable-interactivity 2>$null

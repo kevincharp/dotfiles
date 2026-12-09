@@ -1282,7 +1282,7 @@ if ($SkipDotfiles) {
         $mode = if ($df.ContainsKey('Mode')) { $df.Mode } else { 'copy' }
 
         if ($DryRun) {
-            # Un enlace o copia que ya coincide con el origen no se pisa: solo se reafirma.
+            # "AL DIA": el enlace o la copia ya coincide con el origen (igual se reaplica).
             $upToDate = $dstExists -and $(if ($mode -eq 'link') {
                 $dstIsLink -and ($dstItem.Target -eq $src)
             } else {

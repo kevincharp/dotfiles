@@ -22,9 +22,10 @@ symlink se reemplaza sin copia previa. No reintroducir `BACKUP_DIR` ni
 **Docs al día:** si un cambio contradice una regla o una nota
 (`.claude/rules/`, `docs/`), se actualiza en el mismo commit.
 
-**Estado de trabajo:** `STATUS.local.md` (no se commitea) guarda lo pendiente y
-las decisiones vigentes. Leerlo entero al empezar la sesión y reescribirlo al
-cerrarla. El diario es `git log`; no hay changelog aparte.
+**Estado de trabajo:** `STATUS.local.md` (no se commitea), con la estructura y
+las reglas de [`docs/estado-trabajo.md`](docs/estado-trabajo.md). Este repo no
+tiene tablero: el backlog vive ahí. El diario es `git log`; no hay changelog
+aparte.
 
 ## Reglas de `set -e` (bootstrap/install/uninstall)
 

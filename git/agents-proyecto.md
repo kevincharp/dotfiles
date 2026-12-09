@@ -88,8 +88,11 @@ se anota acá en una línea: qué pasó y qué hacer en su lugar.>
 ## Dónde va cada cosa
 
 - `README.md`, `docs/` y este archivo: para quien lee el repo. Se publican.
-- `STATUS.local.md`: estado actual (Ahora, Próximo, Decisiones vigentes, Dudas,
-  Backlog). Leerlo entero al empezar la sesión y reescribirlo al cerrarla.
+- `STATUS.local.md`: dónde quedé (Ahora, Te toca a vos, Próximo, Decisiones
+  vigentes) y, hasta el primer push, el Backlog. Solo lo vivo, ítems de hasta 3
+  líneas, tope de unas 120. Con tablero, las ideas y pendientes son tickets
+  (`~/.dotfiles/docs/estado-trabajo.md`). Leerlo al empezar la sesión y
+  reescribirlo al cerrarla.
 - `CHANGELOG.local.md`: diario con fecha, lo nuevo arriba (qué se hizo, qué se
   decidió y por qué, qué se descartó). Leer solo las últimas entradas.
 - Las especificaciones y los planes de trabajo van en `*.local.md` (por ejemplo

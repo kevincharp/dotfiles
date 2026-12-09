@@ -134,6 +134,12 @@ Al crear, clonar o publicar por primera vez un proyecto, seguir
   commiteados. Un proyecto chico (landing, script) va en una sesión, sin plan por
   tareas ni scripts de prueba que nadie pidió.
 
+## Estado de trabajo
+
+`STATUS.local.md` lleva solo lo vivo, por secciones (Ahora, Te toca a vos,
+Próximo, Decisiones vigentes). Estructura y reglas, incluido el paso del
+backlog al tablero: `~/.dotfiles/docs/estado-trabajo.md`.
+
 ## Secretos
 
 - Jamás commitear tokens, claves, ni datos de infra privada (account IDs, URLs

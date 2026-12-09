@@ -1040,6 +1040,151 @@ function gcleanbranches {
     }
 }
 
+# Alias de PowerShell que chocan con los de git de bash/zsh (gc = Get-Content,
+# gcb = Get-Clipboard, gcm = Get-Command, gl = Get-Location, gp = Get-ItemProperty):
+# un alias le gana a una función, así que se sacan para que rija la versión git.
+foreach ($a in 'gc', 'gcb', 'gcm', 'gl', 'gp') {
+    Remove-Item "Alias:$a" -Force -ErrorAction SilentlyContinue
+}
+
+<#
+.SYNOPSIS git add
+.EXAMPLE ga archivo
+#>
+function ga { git add @args }
+
+<#
+.SYNOPSIS git commit
+.EXAMPLE gc
+#>
+function gc { git commit @args }
+
+<#
+.SYNOPSIS git commit -m
+.EXAMPLE gcm "mensaje"
+#>
+function gcm { git commit -m @args }
+
+<#
+.SYNOPSIS git commit --amend
+.EXAMPLE gca
+#>
+function gca { git commit --amend @args }
+
+<#
+.SYNOPSIS git commit --amend -m
+.EXAMPLE gcam "mensaje"
+#>
+function gcam { git commit --amend -m @args }
+
+<#
+.SYNOPSIS git checkout -b
+.EXAMPLE gcb rama
+#>
+function gcb { git checkout -b @args }
+
+<#
+.SYNOPSIS git log gráfico corto
+.EXAMPLE gl
+#>
+function gl { git log --oneline --graph --decorate -n 15 @args }
+
+<#
+.SYNOPSIS git pull
+.EXAMPLE gpl
+#>
+function gpl { git pull @args }
+
+<#
+.SYNOPSIS git push
+.EXAMPLE gp
+#>
+function gp { git push @args }
+
+<#
+.SYNOPSIS git push --force-with-lease
+.EXAMPLE gpf
+#>
+function gpf { git push --force-with-lease @args }
+
+<#
+.SYNOPSIS git push origin
+.EXAMPLE gpo rama
+#>
+function gpo { git push origin @args }
+
+<#
+.SYNOPSIS git branch
+.EXAMPLE gb
+#>
+function gb { git branch @args }
+
+<#
+.SYNOPSIS git branch -d
+.EXAMPLE gbd rama
+#>
+function gbd { git branch -d @args }
+
+<#
+.SYNOPSIS git stash
+.EXAMPLE gsta
+#>
+function gsta { git stash @args }
+
+<#
+.SYNOPSIS git stash pop
+.EXAMPLE gstp
+#>
+function gstp { git stash pop @args }
+
+<#
+.SYNOPSIS git reset HEAD
+.EXAMPLE grh archivo
+#>
+function grh { git reset HEAD @args }
+
+<#
+.SYNOPSIS git reset --soft
+.EXAMPLE grs HEAD~1
+#>
+function grs { git reset --soft @args }
+
+<#
+.SYNOPSIS commit --fixup (HEAD por defecto)
+.EXAMPLE gfixup abc123
+#>
+function gfixup {
+    param([string]$commit = 'HEAD')
+    git commit --fixup $commit
+}
+
+<#
+.SYNOPSIS deshace el último commit y conserva los cambios
+.EXAMPLE gundo
+#>
+function gundo { git reset --soft HEAD~1 }
+
+<#
+.SYNOPSIS borra archivos sin trackear (muestra preview y pide confirmación)
+.EXAMPLE gclean
+#>
+function gclean {
+    Write-Host "Archivos que se eliminarian:"
+    git clean -fd --dry-run
+    $confirm = Read-Host "Continuar? [y/N]"
+    if ($confirm -match '^[yY]$') { git clean -fd }
+}
+
+<#
+.SYNOPSIS borra branches locales ya mergeadas (salvo main, master y develop)
+.EXAMPLE gprune
+#>
+function gprune {
+    git fetch --prune
+    git branch --merged | Where-Object { $_ -notmatch '^\*|\b(main|master|develop)\b' } |
+        ForEach-Object { git branch -d $_.Trim() }
+}
+
 # ==============================================================================
 # PUERTOS (dev workflow)
 # ==============================================================================
@@ -2008,6 +2153,9 @@ $global:__DotHelpCatMap = @{
     gcl='git'; gs='git'; gst='git'; glo='git'; glg='git'; gcmm='git'; gco='git'
     gnew='git'; gsw='git'; gbr='git'; gbra='git'; grls='git'; grem='git'; grurl='git'
     gup='git'; gpsu='git'; gsync='git'; gcleanbranches='git'; gclone='git'
+    ga='git'; gc='git'; gcm='git'; gca='git'; gcam='git'; gcb='git'; gl='git'; gpl='git'
+    gp='git'; gpf='git'; gpo='git'; gb='git'; gbd='git'; gsta='git'; gstp='git'; grh='git'
+    grs='git'; gfixup='git'; gundo='git'; gclean='git'; gprune='git'
     'gset-profile'='git'; ginit='git'; gremote='git'; gbrowser='git'
     # unix (emuladores de Linux, solo Windows)
     echolf='unix'; lss='unix'; la='unix'; ll='unix'; touch='unix'; export='unix'; unset='unix'

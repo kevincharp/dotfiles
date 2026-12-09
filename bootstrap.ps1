@@ -962,7 +962,8 @@ if (-not (Test-Path (Join-Path $HOME '.env')) -and -not (Test-Path $VAULT_ENV_AG
 
 # Activar la barra global solo con consola interactiva (humano). En CI/headless
 # o sin consola, GB_ENABLED queda en $false y se cae a headers de texto.
-if (Test-Interactive) { $script:GB_ENABLED = $true }
+# En -DryRun sin barra: con ella las lineas [DryRun] solo irian al log.
+if ((Test-Interactive) -and -not $DryRun) { $script:GB_ENABLED = $true }
 
 # ==============================================================================
 # 1. VERIFICAR REQUISITOS
@@ -1334,7 +1335,14 @@ if ($SkipDotfiles) {
         $mode = if ($df.ContainsKey('Mode')) { $df.Mode } else { 'copy' }
 
         if ($DryRun) {
-            $estado = if ($dstExists) { "SOBREESCRIBIR" } else { "CREAR" }
+            # Un enlace o copia que ya coincide con el origen no se pisa: solo se reafirma.
+            $upToDate = $dstExists -and $(if ($mode -eq 'link') {
+                $dstIsLink -and ($dstItem.Target -eq $src)
+            } else {
+                -not $dstIsLink -and -not $dstItem.PSIsContainer -and
+                    ((Get-FileHash -LiteralPath $dst).Hash -eq (Get-FileHash -LiteralPath $src).Hash)
+            })
+            $estado = if ($upToDate) { "AL DIA" } elseif ($dstExists) { "SOBREESCRIBIR" } else { "CREAR" }
             $accion = if ($mode -eq 'link') { 'SYMLINK' } else { 'COPIAR' }
             Write-Log "[DryRun] [$estado][$accion] $($df.Src) → $dst" 'SKIP'
         } else {

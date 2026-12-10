@@ -1865,35 +1865,48 @@ function Load-DotEnv {
         }
     return $map
 }
-$__DOTENV = Load-DotEnv
-
 <#
 .SYNOPSIS (interna) obtiene un secreto del .env o del entorno
 .EXAMPLE Get-SecretFromEnv <nombre>
 #>
 function Get-SecretFromEnv {
     param([string]$Name)
-    if ($__DOTENV.ContainsKey($Name)) { return $__DOTENV[$Name] }
+    # Se lee el archivo en cada llamada: el contenido no queda en la sesión.
+    $dotenv = Load-DotEnv
+    if ($dotenv.ContainsKey($Name)) { return $dotenv[$Name] }
     $t = [Environment]::GetEnvironmentVariable($Name, 'Process')
     if ([string]::IsNullOrWhiteSpace($t)) { $t = [Environment]::GetEnvironmentVariable($Name, 'User') }
     if ([string]::IsNullOrWhiteSpace($t)) { $t = [Environment]::GetEnvironmentVariable($Name, 'Machine') }
     return $t
 }
 
-# Se exportan todos los tokens de ~/.env (GITLAB_TOKEN_<perfil> / GITHUB_TOKEN_<perfil>).
-foreach ($__k in $__DOTENV.Keys) {
-    if ($__k -match '^(GITLAB|GITHUB)_TOKEN_') {
-        Set-Item -Path "env:$__k" -Value $__DOTENV[$__k]
+# Los tokens no se exportan al arrancar: cualquier proceso (un agente con `env`)
+# los vería. Cada comando que necesita uno lo pide con conenv.
+
+<#
+.SYNOPSIS corre un bloque con solo esas variables de ~/.env
+.EXAMPLE conenv GITLAB_TOKEN_MIUSUARIO { glab repo list }
+#>
+function conenv {
+    param(
+        [Parameter(Mandatory)][string[]]$Names,
+        [Parameter(Mandatory)][scriptblock]$Command
+    )
+    $dotenv = Load-DotEnv
+    foreach ($name in $Names) {
+        if (-not $dotenv.ContainsKey($name)) { throw "conenv: $name no está en ~/.env" }
+    }
+    $previous = @{}
+    foreach ($name in $Names) {
+        $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+        Set-Item -Path "env:$name" -Value $dotenv[$name]
+    }
+    # Al terminar, la terminal vuelve a como estaba.
+    try { & $Command }
+    finally {
+        foreach ($name in $Names) { [Environment]::SetEnvironmentVariable($name, $previous[$name], 'Process') }
     }
 }
-Remove-Variable __k -ErrorAction SilentlyContinue
-
-# AWS / Claude SMG
-$env:AWS_SSO_PROFILE        = Get-SecretFromEnv 'AWS_SSO_PROFILE'
-$env:CLAUDE_SMG_AWS_PROFILE = Get-SecretFromEnv 'CLAUDE_SMG_AWS_PROFILE'
-$env:CLAUDE_SMG_AWS_REGION  = Get-SecretFromEnv 'CLAUDE_SMG_AWS_REGION'
-$env:CLAUDE_SMG_MODEL       = Get-SecretFromEnv 'CLAUDE_SMG_MODEL'
-$env:CLAUDE_SMG_SMALL_MODEL = Get-SecretFromEnv 'CLAUDE_SMG_SMALL_MODEL'
 
 <#
 .SYNOPSIS consultar repos de un namespace en GitLab o GitHub
@@ -2074,14 +2087,18 @@ function claude-smg {
         $prev[$n] = [Environment]::GetEnvironmentVariable($n, 'Process')
     }
 
-    # El perfil sale de $env:AWS_SSO_PROFILE (~/.env), el mismo que escribe el bootstrap.
+    # La config sale de ~/.env a pedido; el perfil es AWS_SSO_PROFILE, el que escribe el bootstrap.
+    $smgCfg = @{}
+    foreach ($n in 'AWS_SSO_PROFILE','CLAUDE_SMG_AWS_PROFILE','CLAUDE_SMG_AWS_REGION','CLAUDE_SMG_MODELS','CLAUDE_SMG_MODEL','CLAUDE_SMG_SMALL_MODEL') {
+        $smgCfg[$n] = Get-SecretFromEnv $n
+    }
     $env:CLAUDE_CODE_USE_BEDROCK = "1"
-    $env:AWS_PROFILE             = if ($env:AWS_SSO_PROFILE) { $env:AWS_SSO_PROFILE } elseif ($env:CLAUDE_SMG_AWS_PROFILE) { $env:CLAUDE_SMG_AWS_PROFILE } else { 'default' }
-    $env:AWS_REGION              = if ($env:CLAUDE_SMG_AWS_REGION)  { $env:CLAUDE_SMG_AWS_REGION }  else { 'us-east-1' }
+    $env:AWS_PROFILE             = if ($smgCfg.AWS_SSO_PROFILE) { $smgCfg.AWS_SSO_PROFILE } elseif ($smgCfg.CLAUDE_SMG_AWS_PROFILE) { $smgCfg.CLAUDE_SMG_AWS_PROFILE } else { 'default' }
+    $env:AWS_REGION              = if ($smgCfg.CLAUDE_SMG_AWS_REGION)  { $smgCfg.CLAUDE_SMG_AWS_REGION }  else { 'us-east-1' }
     # La cuenta solo habilita esos modelos en Bedrock: el picker se restringe con
     # availableModels y el primero es el default. Se pisan con CLAUDE_SMG_MODELS.
-    $smgList = if ($env:CLAUDE_SMG_MODELS) { $env:CLAUDE_SMG_MODELS }
-               elseif ($env:CLAUDE_SMG_MODEL) { $env:CLAUDE_SMG_MODEL }
+    $smgList = if ($smgCfg.CLAUDE_SMG_MODELS) { $smgCfg.CLAUDE_SMG_MODELS }
+               elseif ($smgCfg.CLAUDE_SMG_MODEL) { $smgCfg.CLAUDE_SMG_MODEL }
                else { 'us.anthropic.claude-sonnet-5-5,us.anthropic.claude-haiku-5-5' }
     $smgModels = @($smgList -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     $env:ANTHROPIC_MODEL = $smgModels[0]
@@ -2091,7 +2108,7 @@ function claude-smg {
     if ($smgSonnet) { $env:ANTHROPIC_DEFAULT_SONNET_MODEL = $smgSonnet }
     if ($smgOpus)   { $env:ANTHROPIC_DEFAULT_OPUS_MODEL   = $smgOpus }
     # Haiku hace ademas las tareas de fondo (antes Haiku 4.5: fallaban en silencio).
-    $smgHaiku = if ($env:CLAUDE_SMG_SMALL_MODEL) { $env:CLAUDE_SMG_SMALL_MODEL }
+    $smgHaiku = if ($smgCfg.CLAUDE_SMG_SMALL_MODEL) { $smgCfg.CLAUDE_SMG_SMALL_MODEL }
                 elseif (& $smgPick 'haiku') { & $smgPick 'haiku' }
                 else { 'us.anthropic.claude-haiku-5-5' }
     $env:ANTHROPIC_DEFAULT_HAIKU_MODEL = $smgHaiku

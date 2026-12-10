@@ -118,9 +118,13 @@ tus claves SSH?
 
 ## Tokens y secretos (`~/.env`)
 
-Los tokens personales se cargan desde `~/.env` al iniciar cada terminal. El
-archivo **nunca** entra al repo (está en `.gitignore`) y el bootstrap le fija
-permisos `600`. Formato `KEY=VALUE` (se tolera `export KEY=VALUE`, espacios y
+Los tokens personales viven en `~/.env` y **no se exportan** al abrir la
+terminal: cualquier proceso, un agente incluido, los vería con `env`. Cada
+comando que necesita uno lo pide con `conenv NOMBRE -- comando` (PowerShell:
+`conenv NOMBRE { comando }`); Claude Code pregunta antes de correrlo. Donde hay
+login propio (`gh auth login`, `glab auth login`, el MCP de Atlassian con
+OAuth) no hace falta token en `~/.env`. El archivo **nunca** entra al repo
+(está en `.gitignore`) y el bootstrap le fija permisos `600`. Formato `KEY=VALUE` (se tolera `export KEY=VALUE`, espacios y
 comillas):
 
 ```bash

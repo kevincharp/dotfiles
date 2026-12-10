@@ -1139,13 +1139,16 @@ env-save() {
 }
 
 # ==============================================================================
-# .ENV LOADER — cargar tokens desde ~/.env
+# ~/.ENV A PEDIDO — los tokens no se exportan al arrancar
 # ==============================================================================
+# Exportados, cualquier proceso (un agente con `env`) los vería. Cada comando que
+# necesita uno lo pide con conenv.
 
-# --- [tools] _load_dotenv: (interna) carga variables desde un archivo .env | uso: _load_dotenv [archivo] ---
-_load_dotenv() {
-    local env_file="${1:-$HOME/.env}"
-    [[ -f "$env_file" ]] || return 0
+# --- [tools] dotenv-get: (interna) imprime el valor de una variable de ~/.env | uso: dotenv-get NOMBRE ---
+dotenv-get() {
+    local name="$1" line
+    local -; set +x   # con xtrace se verían todos los valores de ~/.env
+    [[ -f "$HOME/.env" ]] || return 1
 
     while IFS= read -r line || [[ -n "$line" ]]; do
         # Ignorar lineas vacias y comentarios
@@ -1163,16 +1166,33 @@ _load_dotenv() {
         val="${val#\"}"
         val="${val%\'}"
         val="${val#\'}"
-        # Clave invalida (espacios, etc.): saltear en vez de romper el export
-        [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+        [[ "$key" == "$name" ]] || continue
 
-        export "$key=$val"
-    done < "$env_file"
+        printf '%s\n' "$val"
+        return 0
+    done < "$HOME/.env"
+    return 1
 }
 
-_load_dotenv
-
-# _load_dotenv exporta todo ~/.env. Convencion: GITLAB_TOKEN_<perfil> / GITHUB_TOKEN_<perfil>.
+# --- [tools] conenv: corre un comando con solo esas variables de ~/.env | uso: conenv NOMBRE... -- comando [args] ---
+conenv() {
+    local names=() name val
+    while [[ $# -gt 0 && "$1" != "--" ]]; do names+=("$1"); shift; done
+    if [[ "${1:-}" != "--" || $# -lt 2 || ${#names[@]} -eq 0 ]]; then
+        echo "Uso: conenv NOMBRE... -- comando [args]" >&2
+        return 2
+    fi
+    shift
+    # En un subshell: las variables no quedan en la terminal.
+    (
+        set +x   # el export mostraría el valor
+        for name in "${names[@]}"; do
+            val="$(dotenv-get "$name")" || { echo "conenv: $name no está en ~/.env" >&2; exit 1; }
+            export "$name=$val"
+        done
+        "$@"
+    )
+}
 
 # ==============================================================================
 # AWS / CLAUDE CODE SMG
@@ -1182,7 +1202,11 @@ _load_dotenv
 claude-smg() {
     # En un subshell: las variables exportadas no pisan las del entorno.
     (
-        # El perfil sale de $AWS_SSO_PROFILE (~/.env), el mismo que escribe el bootstrap.
+        # La config sale de ~/.env; el perfil es $AWS_SSO_PROFILE, el que escribe el bootstrap.
+        for _smg_var in AWS_SSO_PROFILE CLAUDE_SMG_AWS_PROFILE CLAUDE_SMG_AWS_REGION \
+                        CLAUDE_SMG_MODELS CLAUDE_SMG_MODEL CLAUDE_SMG_SMALL_MODEL; do
+            _smg_val="$(dotenv-get "$_smg_var")" && export "$_smg_var=$_smg_val"
+        done
         export CLAUDE_CODE_USE_BEDROCK="1"
         export AWS_PROFILE="${AWS_SSO_PROFILE:-${CLAUDE_SMG_AWS_PROFILE:-default}}"
         export AWS_REGION="${CLAUDE_SMG_AWS_REGION:-us-east-1}"

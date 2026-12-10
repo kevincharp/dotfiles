@@ -8,6 +8,9 @@
 - Correr: `<comando>`
 - Tests: `<comando>`
 - Linter o chequeos: `<comando>` (si hay)
+- Probar como usuario, sin una persona (lo usa el `verifier`): `<comando de
+  e2e, navegador sin pantalla, llamada a la API…>`. Lo que solo se prueba a
+  mano: <qué y por qué>.
 - Validación al cerrar cada turno: `.claude/verify.sh` (versionado; corre los
   tests y el linter rápidos y sale distinto de 0 si algo falla). El hook `Stop`
   de los dotfiles lo ejecuta y devuelve a Claude a trabajar si falla.
@@ -53,9 +56,11 @@ Cada etapa de un ticket va a su subagente (`.claude/agents/`):
 
 1. Entender: `explorer` investiga dónde vive lo que se toca. Sus hallazgos son
    pistas, no veredictos.
-2. Implementar: `builder`, un ticket por vez.
-3. Probar: `verifier` corre la app contra los criterios de aceptación, si el
-   ticket toca código.
+2. Implementar: `builder` si el ticket es grande o hay varios independientes en
+   paralelo; uno chico lo hace el orquestador directo.
+3. Probar: `verifier` ejercita el comportamiento contra los criterios de
+   aceptación, si hay algo que pueda ejecutar solo ("Probar como usuario"). Si
+   solo se prueba a mano, el orquestador deja los pasos para el usuario.
 4. Revisar: `reviewer` siempre; `security` si toca login, permisos, pagos o
    algo expuesto.
 

@@ -14,8 +14,8 @@ aceptación para contrastar contra el comportamiento real, antes de pasarlo al
 reviewer.
 
 ## Recibe
-El plan o los criterios de aceptación, y cómo levantar el proyecto (del
-`AGENTS.md`).
+El plan o los criterios de aceptación, y cómo levantar y manejar el proyecto
+(del `AGENTS.md`, "Cómo correr y probar", incluido "Probar como usuario").
 
 ## Cómo trabajás
 1. Leer el diff del ticket (`git diff --stat` contra `main` o la rama base del

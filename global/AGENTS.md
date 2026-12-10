@@ -52,8 +52,9 @@ Un ticket está terminado cuando se cumplen estos pasos, en orden:
    chico (pocos archivos, un cambio acotado) lo hace el orquestador directo,
    porque cada subagente vuelve a leer el contexto y multiplica el costo. El
    builder no commitea.
-2. Pasa la revisión con contexto limpio: primero `verifier` si hay código,
-   después `reviewer` siempre (también en tickets de documentación), y
+2. Pasa la revisión con contexto limpio: primero `verifier` si hay
+   comportamiento que pueda ejecutar solo (si solo se prueba a mano, el
+   orquestador deja los pasos de prueba para el usuario), después `reviewer` siempre (también en tickets de documentación), y
    `security` si toca login, permisos, pagos o algo expuesto. Un informe sin
    resultado por paso (por ejemplo "estoy esperando…") no vale: se reanuda al
    subagente con SendMessage y se le pide el informe.

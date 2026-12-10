@@ -65,6 +65,19 @@ fin de semana.
 Una sesión por ticket, no una por proyecto. La revisión siempre en contexto
 limpio, nunca en el que escribió el código.
 
+## Trabajo en paralelo
+
+| Situación | Método |
+|---|---|
+| Ticket chico o en serie | El orquestador directo, sin builder |
+| Tickets independientes, en archivos distintos | Un builder por ticket, en paralelo y en segundo plano, cada uno en su worktree |
+| Funcionalidad grande que cruza capas (frontend, backend, tests) con discusión entre piezas, o un bug con varias hipótesis | Agent teams (experimental: `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 claude`, solo en esa sesión), de 3 a 5 compañeros con archivos asignados |
+
+Sin tests que digan si algo está bien, no se paraleliza implementación: lo
+ganado se pierde en retrabajo. Por qué, con la prueba del 10/12 (agent teams
+costó un 15% más y ahorró 3,5 de 22 minutos en dos tickets chicos):
+`investigacion.local/reports/agent-teams-2026-12-09.local.md` en los dotfiles.
+
 ## Arrancar un proyecto
 
 1. `ginit <perfil>` en la carpeta de contexto que corresponda.

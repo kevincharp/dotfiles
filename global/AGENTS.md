@@ -148,6 +148,8 @@ backlog al tablero: `~/.dotfiles/docs/estado-trabajo.md`.
 Al cerrar un tema en el turno (ticket mergeado, tarea hecha, decisión tomada,
 idea descartada), el STATUS se actualiza en ese mismo turno: se borra o se
 mueve el ítem. Lo que ya es un ticket del tablero no se repite en el STATUS.
+Lo de otro proyecto va al STATUS de ese proyecto, aunque se hable en otra
+sesión.
 
 ## Secretos
 

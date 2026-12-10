@@ -81,7 +81,9 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   (`~/.ssh`, `~/.env`, `~/.dotfiles-vault`, `~/.aws`): deny se evalúa antes que
   allow y que el clasificador de auto mode, así que es la única garantía. Cubre
   la herramienta Read y comandos simples (`cat`), no lo que abre un script por
-  dentro (para eso, el sandbox). Los `settings.local.json` no acumulan
+  dentro (para eso, el sandbox). Las shells no exportan `~/.env`: `ask` pide
+  confirmación para `conenv` y `dotenv-get`, la vía directa de un agente a esos
+  tokens. Los `settings.local.json` no acumulan
   `allow` amplios (`git *`, `node *`, `Read` del home). Solo rigen en Claude Code; en Codex y opencode las mismas reglas son texto. En
   Windows necesitan bash (sin verificar). `skillOverrides` apaga
   `/auto-mode-setup`: guarda su resultado en `~/.claude/settings.json`, que acá

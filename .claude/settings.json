@@ -24,6 +24,10 @@
       "Read(~/.env)",
       "Read(~/.dotfiles-vault/**)",
       "Read(~/.aws/**)"
+    ],
+    "ask": [
+      "Bash(conenv *)",
+      "Bash(dotenv-get *)"
     ]
   },
   "model": "sonnet",

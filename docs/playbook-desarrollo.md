@@ -99,7 +99,13 @@ costó un 15% más y ahorró 3,5 de 22 minutos en dos tickets chicos):
    web tiene la sesión: si no hay búsqueda, las referencias las pongo yo.
 7. Completar el `AGENTS.md` del proyecto **antes de escribir código** (cómo
    correr, stack, referencias, ramas y ambientes).
-8. Seguir con la especificación y los tickets. Al armarlos, marcar cuál es el
+8. **Cómo verifica un agente que funciona:** con el stack elegido, definir cómo
+   se prueba la app como usuario sin una persona (e2e, navegador sin pantalla,
+   WebDriver en apps de escritorio, llamadas a la API) y qué queda a mano.
+   `librarian` recomienda la herramienta según el tipo de proyecto; las
+   dependencias nuevas se aprueban como siempre. Va a "Probar como usuario"
+   del `AGENTS.md`: sin eso, el `verifier` termina releyendo el código.
+9. Seguir con la especificación y los tickets. Al armarlos, marcar cuál es el
    último del MVP (la versión más chica que ya le sirve a alguien): un milestone
    `MVP` si van como GitHub Issues, o una marca en el ticket si son archivos.
 

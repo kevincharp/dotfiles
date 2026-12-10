@@ -35,3 +35,6 @@
   plantilla de dotfiles: `~/.dotfiles/git/ci-github.yml` o `ci-gitlab.yml`. Una
   landing sin lógica propia no lleva pruebas, solo el trabajo de secretos
   (`~/.dotfiles/docs/stacks.md`).
+- Con interfaz o API, definir también **cómo la prueba un agente como usuario**
+  (paso 8 de "Arrancar un proyecto" del playbook) y anotarlo en "Probar como
+  usuario" del `AGENTS.md`.

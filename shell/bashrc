@@ -1665,6 +1665,18 @@ _new_fedora_notice() {
 update-all() {
     if command -v dnf &>/dev/null; then
         echo "==> dnf (paquetes del sistema)"
+        # Firefox reemplazado mientras corre pierde el idioma y, al cerrarse mal,
+        # borra cookies sin respetar las excepciones: pedir cerrarlo antes.
+        local _ff_rc=0 _ff_ans
+        if pgrep -x firefox &>/dev/null; then
+            dnf check-upgrade -q firefox &>/dev/null || _ff_rc=$?
+        fi
+        while [[ $_ff_rc -eq 100 ]] && pgrep -x firefox &>/dev/null; do
+            echo "   ⚠  Hay actualizacion de Firefox y esta abierto (tambien las PWA)."
+            echo -n "   Cerralo y apreta Enter (s = seguir igual): "
+            read -r _ff_ans
+            [[ "$_ff_ans" == "s" ]] && break
+        done
         sudo dnf upgrade -y
     fi
     if command -v flatpak &>/dev/null; then

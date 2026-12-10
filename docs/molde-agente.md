@@ -81,8 +81,8 @@ En las tres, el cuerpo del agente (sus instrucciones) es texto libre y es lo
 único que se copia tal cual; lo que cambia es el encabezado. Verificado en la
 documentación de cada una.
 
-- **Modelo por agente (Claude Code):** explorer `haiku`; builder, verifier y
-  devops `sonnet`; reviewer y security `inherit`, el de la sesión. Nunca `opus`
+- **Modelo por agente (Claude Code):** explorer `haiku`; verifier y devops
+  `sonnet`; builder, reviewer y security `inherit`, el de la sesión. Nunca `opus`
   fijo: con `claude-smg` la cuenta de la empresa no lo tiene (el tope es
   Sonnet), y `inherit` da Opus en casa y Sonnet allá. Los alias `haiku` y
   `sonnet` los resuelve `claude-smg` a los modelos de Bedrock.

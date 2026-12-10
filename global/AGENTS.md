@@ -45,9 +45,13 @@ crea el bootstrap). Editar acá rige para todos.
 
 Un ticket está terminado cuando se cumplen estos pasos, en orden:
 
-1. El builder deja el cambio listo: cumple los criterios de aceptación y la
-   condición de terminado del contrato del ticket, los tests pasan y el cambio
-   quedó simplificado (`/simplify`, ver la regla en "Código"). No commitea.
+1. El cambio queda listo: cumple los criterios de aceptación y la condición de
+   terminado del contrato del ticket, los tests pasan y quedó simplificado
+   (`/simplify`, ver la regla en "Código"). Lo implementa el `builder` cuando
+   el ticket es grande o hay varios independientes para hacer en paralelo; uno
+   chico (pocos archivos, un cambio acotado) lo hace el orquestador directo,
+   porque cada subagente vuelve a leer el contexto y multiplica el costo. El
+   builder no commitea.
 2. Pasa la revisión con contexto limpio: primero `verifier` si hay código,
    después `reviewer` siempre (también en tickets de documentación), y
    `security` si toca login, permisos, pagos o algo expuesto. Un informe sin

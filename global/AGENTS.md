@@ -140,6 +140,10 @@ Al crear, clonar o publicar por primera vez un proyecto, seguir
 Próximo, Decisiones vigentes). Estructura y reglas, incluido el paso del
 backlog al tablero: `~/.dotfiles/docs/estado-trabajo.md`.
 
+Al cerrar un tema en el turno (ticket mergeado, tarea hecha, decisión tomada,
+idea descartada), el STATUS se actualiza en ese mismo turno: se borra o se
+mueve el ítem. Lo que ya es un ticket del tablero no se repite en el STATUS.
+
 ## Secretos
 
 - Jamás commitear tokens, claves, ni datos de infra privada (account IDs, URLs

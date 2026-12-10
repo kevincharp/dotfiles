@@ -25,8 +25,11 @@ Secciones por **estado**, no por tema ni por fecha:
   enlazado.
 - **Cambiar de estado es mover el ítem de sección**, no anotar al lado.
 - **Tope de unas 120 líneas.** Si se pasa, se poda antes de agregar.
-- Al empezar la sesión se lee; al cerrarla se reescriben Ahora y Te toca a vos
-  y se borra lo terminado.
+- Al empezar la sesión se lee. Al cerrar un tema se actualiza en ese mismo
+  turno, sin esperar al final de la sesión: las sesiones se compactan y casi
+  nunca se cierran.
+- El hook `read-status.sh` avisa al abrir o compactar si se pasa de 120 líneas
+  o si "Ahora" tiene más de 3 ítems.
 
 ## Con tablero (proyectos publicados en GitHub)
 

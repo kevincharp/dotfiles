@@ -57,7 +57,8 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   Bash. El `deny` de `permissions` repite una parte como
   segunda capa),
   `read-status.sh` (`SessionStart`; imprime el `STATUS.local.md` del proyecto,
-  con un aviso antes si pasa de 120 líneas, el tope de `docs/estado-trabajo.md`),
+  con un aviso antes si pasa de 120 líneas o "Ahora" de 3 ítems, los topes de
+  `docs/estado-trabajo.md`),
   `verify-on-stop.sh` (`Stop`; si el repo versiona un `.claude/verify.sh`, lo
   corre al terminar cada turno y sale con 2 si falla, para que Claude lo
   arregle antes de terminar; con 1 la tarea quedaría como completa. Solo en

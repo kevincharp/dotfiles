@@ -14,7 +14,11 @@
   identidad del vault y deja un `.gitignore` base (plantilla
   `git/gitignore-proyecto` de los dotfiles), un `AGENTS.md` y un `REVIEW.md`
   (criterios de revisión que leen `/code-review` y el agente `reviewer`; se
-  completan los `<…>` con lo propio del proyecto y se commitea). Al clonar: `gclone <url> [dir]`
+  completan los `<…>` con lo propio del proyecto y se commitea). Cuando el
+  proyecto ya tiene historial, las reglas propias se rehacen a partir de sus
+  bugs reales, no de una lista genérica. Rige recién mergeado: `/code-review`
+  local lo lee de la rama por defecto de `origin` (último fetch), así que sin
+  remoto no se aplica. Al clonar: `gclone <url> [dir]`
   (deduce el perfil; `-p <perfil>` lo fuerza).
   Si el shell no tiene esas funciones, los perfiles están en
   `~/.config/git-identities.sh` (o `.ps1`) para aplicar con

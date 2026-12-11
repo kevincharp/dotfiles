@@ -54,10 +54,15 @@ Un ticket está terminado cuando se cumplen estos pasos, en orden:
    builder no commitea.
 2. Pasa la revisión con contexto limpio: primero `verifier` si hay
    comportamiento que pueda ejecutar solo (si solo se prueba a mano, el
-   orquestador deja los pasos de prueba para el usuario), después `reviewer` siempre (también en tickets de documentación), y
-   `security` si toca login, permisos, pagos o algo expuesto. Un informe sin
-   resultado por paso (por ejemplo "estoy esperando…") no vale: se reanuda al
-   subagente con SendMessage y se le pide el informe.
+   orquestador deja los pasos de prueba para el usuario), después `reviewer`,
+   y `security` si toca login, permisos, pagos o algo expuesto. En riesgo Bajo
+   el `reviewer` corre solo si el cambio toca instrucciones que siguen los
+   agentes (`AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, reglas, definiciones de
+   agentes, skills o sus plantillas), porque un error ahí se repite en cada
+   sesión, o si se ve en la interfaz (el reviewer la mira en el navegador).
+   Si no corre, el informe final lo dice. Un informe sin resultado por paso
+   (por ejemplo "estoy esperando…") no vale: se reanuda al subagente con
+   SendMessage y se le pide el informe.
 3. El orquestador commitea y, si el proyecto ya tiene remoto, pushea la rama y
    abre el PR (ver "Git"). El merge lo hace el usuario.
 4. El informe final termina con el enlace al PR (o el nombre de la rama

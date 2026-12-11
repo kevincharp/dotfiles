@@ -61,8 +61,11 @@ Cada etapa de un ticket va a su subagente (`.claude/agents/`):
 3. Probar: `verifier` ejercita el comportamiento contra los criterios de
    aceptación, si hay algo que pueda ejecutar solo ("Probar como usuario"). Si
    solo se prueba a mano, el orquestador deja los pasos para el usuario.
-4. Revisar: `reviewer` siempre; `security` si toca login, permisos, pagos o
-   algo expuesto.
+4. Revisar: `reviewer` siempre, salvo en riesgo Bajo que no toque
+   instrucciones que siguen los agentes (`AGENTS.md`, `CLAUDE.md`,
+   `REVIEW.md`, reglas, definiciones de agentes, skills o sus plantillas) ni
+   se vea en la interfaz; `security` si toca login, permisos, pagos o algo
+   expuesto.
 
 Si una etapa no se delega, el informe final lo dice y explica por qué.
 

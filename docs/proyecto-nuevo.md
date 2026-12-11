@@ -16,9 +16,10 @@
   (criterios de revisión que leen `/code-review` y el agente `reviewer`; se
   completan los `<…>` con lo propio del proyecto y se commitea). Cuando el
   proyecto ya tiene historial, las reglas propias se rehacen a partir de sus
-  bugs reales, no de una lista genérica. Rige recién mergeado: `/code-review`
-  local lo lee de la rama por defecto de `origin` (último fetch), así que sin
-  remoto no se aplica. Al clonar: `gclone <url> [dir]`
+  bugs reales, no de una lista genérica. El agente `reviewer` lo aplica en
+  cuanto está en el árbol; `/code-review` local recién cuando está mergeado,
+  porque lo lee de la rama por defecto de `origin` (último fetch). Mientras el
+  proyecto no tiene remoto, solo lo aplica el `reviewer`. Al clonar: `gclone <url> [dir]`
   (deduce el perfil; `-p <perfil>` lo fuerza).
   Si el shell no tiene esas funciones, los perfiles están en
   `~/.config/git-identities.sh` (o `.ps1`) para aplicar con

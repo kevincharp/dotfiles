@@ -10,7 +10,8 @@ agente `reviewer`. La revisión de código documenta que lee `CLAUDE.md`, no
   sin probar un camino nuevo.
 - Secretos, URLs internas o datos personales en el código o en los logs.
 - <Lo propio del proyecto, sacado de bugs reales del historial: por ejemplo,
-  "cualquier cambio en pagos o login".>
+  "un proceso hijo que no limpia el entorno heredado (ya rompió Abrir
+  carpeta)".>
 
 ## Detalles menores
 

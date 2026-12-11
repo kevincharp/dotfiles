@@ -147,8 +147,11 @@ Al crear, clonar o publicar por primera vez un proyecto, seguir
 ## Estado de trabajo
 
 `STATUS.local.md` lleva solo lo vivo, por secciones (Ahora, Te toca a vos,
-Próximo, Decisiones vigentes). Estructura y reglas, incluido el paso del
-backlog al tablero: `~/.dotfiles/docs/estado-trabajo.md`.
+Próximo, Decisiones vigentes). Sin tablero, el backlog va en
+`BACKLOG.local.md`: las ideas nuevas van ahí, y se lee a demanda (al cerrar
+un tema, cuando Próximo queda vacío, cuando el usuario pregunta qué sigue y
+antes de anotar una idea). Estructura y reglas, incluido el
+paso del backlog al tablero: `~/.dotfiles/docs/estado-trabajo.md`.
 
 Al cerrar un tema en el turno (ticket mergeado, tarea hecha, decisión tomada,
 idea descartada), el STATUS se actualiza en ese mismo turno: se borra o se

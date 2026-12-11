@@ -24,8 +24,8 @@ symlink se reemplaza sin copia previa. No reintroducir `BACKUP_DIR` ni
 
 **Estado de trabajo:** `STATUS.local.md` (no se commitea), con la estructura y
 las reglas de [`docs/estado-trabajo.md`](docs/estado-trabajo.md). Este repo no
-tiene tablero: el backlog vive ahí. El diario es `git log`; no hay changelog
-aparte.
+tiene tablero: el backlog va en `BACKLOG.local.md`. El diario es `git log`;
+no hay changelog aparte.
 
 ## Reglas de `set -e` (bootstrap/install/uninstall)
 

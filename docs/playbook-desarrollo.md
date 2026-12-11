@@ -30,8 +30,8 @@ cero no existe: lo que sí existe es esta línea, y sin ella el pulido no para.
 
 ## Backlog
 
-Columna Backlog del tablero (un ticket por idea) o, sin tablero, la sección
-Backlog de `STATUS.local.md`: ahí anoto todo lo que se me ocurre mientras trabajo: mejoras, refactors,
+Columna Backlog del tablero (un ticket por idea) o, sin tablero,
+`BACKLOG.local.md`: ahí anoto todo lo que se me ocurre mientras trabajo: mejoras, refactors,
 diagramas, documentación. No se hace ahora; se revisa al cerrar el ticket o el
 fin de semana.
 

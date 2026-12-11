@@ -39,7 +39,7 @@ proyectos nuevos; los ya creados no se tocan.
 
 El `AGENTS.md` se publica con el repo, así que lleva solo lo útil para quien lo
 lee. El estado de trabajo y el diario (`STATUS.local.md`, `CHANGELOG.local.md`;
-el backlog vive en el STATUS hasta el primer push y después en el tablero), las especificaciones y planes de trabajo y el brief del
+el backlog vive en `BACKLOG.local.md` hasta el primer push y después en el tablero), las especificaciones y planes de trabajo y el brief del
 cliente (`BRIEF.local.md`) son del agente y de quien trabaja con él: el
 `.gitignore` base ignora todo `*.local.md`. La sección "Dónde va cada cosa" de la
 plantilla se lo indica al agente. Nada de eso se crea solo: lo escribe el agente

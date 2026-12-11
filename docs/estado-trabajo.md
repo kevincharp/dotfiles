@@ -14,7 +14,9 @@ Secciones por **estado**, no por tema ni por fecha:
 3. **Próximo:** lista ordenada; el orden es la prioridad.
 4. **Decisiones vigentes:** solo lo que no se deduce del código ni de
    `AGENTS.md` y `docs/`.
-5. **Backlog:** solo si el proyecto no tiene tablero.
+
+Sin tablero, el backlog va aparte, en `BACKLOG.local.md` (ver abajo): el STATUS
+no lo lleva.
 
 ## Reglas
 
@@ -24,11 +26,13 @@ Secciones por **estado**, no por tema ni por fecha:
 - **Un ítem es un título y hasta 3 líneas.** El detalle va en un archivo
   enlazado.
 - **Cambiar de estado es mover el ítem de sección**, no anotar al lado.
-- **Tope de unas 120 líneas.** Si se pasa, se poda antes de agregar.
+- **Tope de unas 120 líneas y 8.000 caracteres.** Si se pasa, se poda antes
+  de agregar. Claude Code corta la salida del hook a 10.000 caracteres y
+  muestra solo una vista previa.
 - Al empezar la sesión se lee. Al cerrar un tema se actualiza en ese mismo
   turno, sin esperar al final de la sesión: las sesiones se compactan y casi
   nunca se cierran.
-- El hook `read-status.sh` avisa al abrir o compactar si se pasa de 120 líneas
+- El hook `read-status.sh` avisa al abrir o compactar si se pasa de esos topes
   o si "Ahora" tiene más de 3 ítems.
 
 ## Con tablero (proyectos publicados en GitHub)
@@ -41,8 +45,25 @@ Secciones por **estado**, no por tema ni por fecha:
 - **El STATUS queda en 20 a 40 líneas:** dónde quedé (ticket, rama y paso),
   lo privado (trabajo, clientes: un issue de un repo público es público),
   y las decisiones y salvedades del proyecto o de la máquina.
-- **En el primer push**, el agente propone los tickets que salen de Backlog y
-  Próximo, los crea tras la confirmación del usuario y saca esas secciones del
-  STATUS.
 - Sin tablero (los dotfiles, o un proyecto antes de su primer push), el
-  Backlog vive en el STATUS y se evalúa igual: pasa a Próximo o se borra.
+  backlog vive en `BACKLOG.local.md` y se evalúa igual: pasa a Próximo o se
+  borra.
+- **En el primer push**, el agente propone los tickets que salen de
+  `BACKLOG.local.md` y de Próximo, los crea tras la confirmación del usuario,
+  borra el archivo y saca Próximo del STATUS.
+
+## Backlog sin tablero (`BACKLOG.local.md`)
+
+Lo que se cargue en cada sesión tiene que ser chico, con el detalle a demanda
+([Components of agent memory](https://www.anthropic.com/research/components-of-agent-memory)).
+Por eso el backlog no se inyecta: el hook solo dice cuántos ítems tiene y
+cuándo se revisó.
+
+- **Formato:** primera línea `Revisado el AAAA-MM-DD`; después una lista, un
+  ítem por idea con su fecha, un título y hasta 3 líneas. Sin prioridad: la
+  prioridad la da pasarlo a Próximo.
+- **Cuándo se lee:** al cerrar un tema o un ticket, cuando Próximo queda vacío,
+  cuando el usuario pregunta qué sigue y antes de anotar una idea (para no
+  duplicarla). Las ideas nuevas van ahí, nunca al STATUS.
+- **Revisión:** al repasarlo se actualiza la fecha. Si pasan más de 21 días, el
+  hook avisa; un ítem que no se movió en varias revisiones se propone borrar.

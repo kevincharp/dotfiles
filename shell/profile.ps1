@@ -1624,6 +1624,12 @@ function ginit {
                 Copy-Item -LiteralPath $reviewTpl -Destination (Join-Path $p 'REVIEW.md')
                 Write-Host "REVIEW.md base creado (plantilla de dotfiles — completá lo propio del proyecto)" -ForegroundColor DarkGray
             }
+            # CLAUDE.md de una línea si falta: la revisión de código lee CLAUDE.md, no AGENTS.md.
+            $claudeMd = Join-Path $p 'CLAUDE.md'
+            if (-not (Test-Path $claudeMd) -and (Test-Path (Join-Path $p 'AGENTS.md'))) {
+                Set-Content -LiteralPath $claudeMd -Value '@AGENTS.md' -Encoding utf8NoBOM
+                Write-Host "CLAUDE.md creado (importa AGENTS.md para Claude Code y la revisión de código)" -ForegroundColor DarkGray
+            }
             # Sensor de secretos (pre-commit con gitleaks) si el repo no trae hooks propios.
             $hook = Join-Path $HOME '.dotfiles\git\hooks\pre-commit'
             if ((Test-Path $hook) -and -not (git config --local --get core.hooksPath)) {

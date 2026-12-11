@@ -12,8 +12,13 @@ ticket: la delegación automática no está garantizada y hay que pedirla.
 
 **Verificado:** Claude Code lee un `AGENTS.md` de proyecto aunque exista el
 `~/.claude/CLAUDE.md` global, pero **no** si el proyecto tiene un `CLAUDE.md`,
-`.claude/CLAUDE.md` o `CLAUDE.local.md`. Si Claude no lo puede leer en alguna
-sesión, el arreglo es un `CLAUDE.md` de una línea con `@AGENTS.md`.
+`.claude/CLAUDE.md` o `CLAUDE.local.md`. Por eso cada proyecto lleva un
+`CLAUDE.md` de una línea con `@AGENTS.md` (lo crea `ginit`), sin que se cargue
+dos veces ([memory](https://code.claude.com/docs/en/memory)). La revisión de
+código documenta leer solo `CLAUDE.md`
+([code-review-customize](https://code.claude.com/docs/en/code-review-customize));
+que siga el import está sin verificar en la de GitHub. Lo que sea solo para
+Claude va debajo de esa línea, y nada privado: el archivo se commitea.
 
 ## Plantilla
 

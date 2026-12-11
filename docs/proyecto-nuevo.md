@@ -12,7 +12,8 @@
   (`~/.dotfiles/docs/playbook-desarrollo.md`).
 - Inicializar con **`ginit <perfil>`** — nunca `git init` pelado: aplica la
   identidad del vault y deja un `.gitignore` base (plantilla
-  `git/gitignore-proyecto` de los dotfiles), un `AGENTS.md` y un `REVIEW.md`
+  `git/gitignore-proyecto` de los dotfiles), un `AGENTS.md`, un `CLAUDE.md`
+  de una línea que lo importa (`@AGENTS.md`) y un `REVIEW.md`
   (criterios de revisión que leen `/code-review` y el agente `reviewer`; se
   completan los `<…>` con lo propio del proyecto y se commitea). Cuando el
   proyecto ya tiene historial, las reglas propias se rehacen a partir de sus

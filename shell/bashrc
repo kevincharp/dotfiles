@@ -941,6 +941,11 @@ ginit() {
             cp "$_review" REVIEW.md
             echo "REVIEW.md base creado (plantilla de dotfiles — completá lo propio del proyecto)"
         fi
+        # CLAUDE.md de una línea si falta: la revisión de código lee CLAUDE.md, no AGENTS.md.
+        if [[ ! -f CLAUDE.md && -f AGENTS.md ]]; then
+            printf '@AGENTS.md\n' > CLAUDE.md
+            echo "CLAUDE.md creado (importa AGENTS.md para Claude Code y la revisión de código)"
+        fi
         # Sensor de secretos (pre-commit con gitleaks) si el repo no trae hooks propios.
         if [[ -x "$HOME/.dotfiles/git/hooks/pre-commit" ]] && ! git config --local --get core.hooksPath >/dev/null; then
             git config --local core.hooksPath '~/.dotfiles/git/hooks'

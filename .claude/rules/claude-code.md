@@ -20,12 +20,16 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   `.claude/CLAUDE.md` dentro del repo cuenta como `CLAUDE.md` del proyecto y
   Claude Code dejaría de leer el `AGENTS.md` de este repo (solo lo lee si no hay
   ningún `CLAUDE.md` en el working dir o arriba; el `~/.claude/CLAUDE.md` global
-  no cuenta). No crear `CLAUDE.md` ni `CLAUDE.local.md` en proyectos que usan
-  `AGENTS.md`: bloquean su lectura nativa. Lo que solo aplica a veces vive en
+  no cuenta). En proyectos que usan `AGENTS.md`, el único `CLAUDE.md` permitido
+  es uno que lo importa (`@AGENTS.md` en la primera línea; lo crea `ginit`): la
+  revisión de código solo lee `CLAUDE.md`, y Anthropic garantiza que el import
+  no lo carga dos veces. Uno sin import, o un `CLAUDE.local.md`, tapa
+  `AGENTS.md`. Lo que solo aplica a veces vive en
   `docs/` y el global lo nombra con un puntero (`docs/worktrees.md`,
   `docs/proyecto-nuevo.md`): así no pesa en cada sesión.
 - `AGENTS.md` (raíz) → **reglas de este repo**, para cualquier agente. Claude Code
-  lo lee solo, sin `CLAUDE.md` de por medio.
+  lo lee solo, sin `CLAUDE.md` de por medio: este repo es la excepción a la
+  regla del import porque commitea directo en `main`, sin PR que revisar.
 - `.claude/agents/` → **symlink de carpeta** a `~/.claude/agents/`: subagentes
   propios (explorer, builder, verifier, reviewer, devops, security). Agregar uno es
   crear un archivo. Molde, equipo y formato en otras herramientas:

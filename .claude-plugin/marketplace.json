@@ -75,6 +75,13 @@
       "category": "productivity"
     },
     {
+      "name": "status-board",
+      "source": "./claude-skills/status-board",
+      "description": "Mod: panel de pendientes (/estado o alt+s) que lee STATUS.local.md y BACKLOG.local.md como lista de tareas, con boton para encarar cada una en la sesion y un campo para anotar ideas en el backlog.",
+      "keywords": ["mod", "pendientes", "backlog", "panel"],
+      "category": "productivity"
+    },
+    {
       "name": "blast-radius",
       "source": {
         "source": "git-subdir",

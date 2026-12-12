@@ -1,0 +1,5 @@
+{
+  "name": "status-board",
+  "description": "Panel de pendientes (/estado o alt+s): lee STATUS.local.md y BACKLOG.local.md del proyecto y los muestra como lista de tareas, sin gastar tokens.",
+  "types": "./types/index.d.ts"
+}

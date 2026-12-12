@@ -1,0 +1,375 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { Board, Item, SectionKey } from '../types'
+
+const PANE = 'status-board'
+const POLL_MS = 2000
+const MAX_TITLE = 90
+const SNIPPET_CHARS = 110
+
+const ORDER: SectionKey[] = ['now', 'you', 'next', 'backlog']
+const SECTIONS: Record<SectionKey, { label: string; hint: string; color: string }> = {
+  now: { label: 'AHORA', hint: 'En lo que se está trabajando', color: '#f0883e' },
+  you: { label: 'TE TOCA A VOS', hint: 'Lo que solo vos podés hacer', color: '#e3b341' },
+  next: { label: 'PRÓXIMO', hint: 'Lo que sigue, en este orden', color: '#58a6ff' },
+  backlog: { label: 'BACKLOG', hint: 'Ideas guardadas, sin fecha', color: '#8b949e' },
+}
+const SOURCES: Record<SectionKey, string> = {
+  now: 'sección Ahora del STATUS.local.md',
+  you: 'sección Te toca a vos del STATUS.local.md',
+  next: 'sección Próximo del STATUS.local.md',
+  backlog: 'BACKLOG.local.md',
+}
+const CODE = '#39c5cf'
+
+// Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
+const board = atom(
+  { plugin: 'status-board', key: 'board' } as const,
+  {
+    root: '',
+    hasStatus: false,
+    hasBacklog: false,
+    statusDate: '',
+    backlogDate: '',
+    items: { now: [], you: [], next: [], backlog: [] },
+    opened: [],
+    isBacklogOpen: false,
+    draft: '',
+  } as Board,
+  { shape: 'board-2' },
+)
+
+const toPosix = (p: string) => p.replace(/\\/g, '/')
+const baseOf = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+const plain = (s: string) => s.replace(/`([^`]+)`/g, '$1').replace(/\*\*([^*]+)\*\*/g, '$1')
+
+// Posición de la primera marca fuera de paréntesis y de código; -1 si no hay.
+function cutAt(text: string, marks: string[]) {
+  let depth = 0
+  let isCode = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (c === '`') isCode = !isCode
+    else if (!isCode) {
+      if (c === '(') depth++
+      else if (c === ')') depth = Math.max(0, depth - 1)
+      else if (depth === 0 && marks.some(m => text.startsWith(m, i))) return i
+    }
+  }
+  return -1
+}
+
+// El título es lo que va antes de los dos puntos; lo demás queda como detalle.
+function splitItem(raw: string) {
+  const text = raw.replace(/\s+/g, ' ').trim()
+  const bold = /^\*\*(.+?)\*\*:?\s*(.*)$/.exec(text)
+  if (bold) return { title: plain((bold[1] ?? '').replace(/:$/, '')), detail: bold[2] ?? '' }
+  const colon = cutAt(text, [': '])
+  if (colon > 0 && colon <= MAX_TITLE) return { title: plain(text.slice(0, colon)), detail: text.slice(colon + 2) }
+  const stop = cutAt(text, ['; ', '. '])
+  if (stop > 0 && stop <= MAX_TITLE) return { title: plain(text.slice(0, stop)), detail: text.slice(stop + 2) }
+  if (text.length <= MAX_TITLE) return { title: plain(text.replace(/\.$/, '')), detail: '' }
+  const cut = text.lastIndexOf(' ', MAX_TITLE - 20)
+  return { title: `${plain(text.slice(0, cut > 0 ? cut : MAX_TITLE - 20))}…`, detail: text }
+}
+
+// Un ítem empieza con `- ` o `1. `; sus líneas siguientes van con sangría.
+function parseItems(section: SectionKey, lines: string[]): Item[] {
+  const raw: { num?: string; text: string }[] = []
+  let current: { num?: string; text: string } | undefined
+  for (const line of lines) {
+    const start = /^(?:[-*]|(\d+)\.)\s+(.*)$/.exec(line)
+    if (start) {
+      current = { num: start[1], text: start[2] ?? '' }
+      raw.push(current)
+    } else if (/^\s+\S/.test(line) && current) {
+      current.text += ` ${line.trim()}`
+    } else if (line.trim() !== '') {
+      current = undefined
+    }
+  }
+  return raw.map(r => {
+    const { title, detail } = splitItem(r.text)
+    return { key: `${section}:${title}`, title, detail, ...(r.num === undefined ? {} : { num: r.num }) }
+  })
+}
+
+function parseStatus(text: string) {
+  const found: Partial<Record<SectionKey, Item[]>> = {}
+  let section: SectionKey | undefined
+  let lines: string[] = []
+  const flush = () => {
+    if (section) found[section] = parseItems(section, lines)
+    lines = []
+  }
+  for (const line of text.split(/\r?\n/)) {
+    const heading = /^##\s+(.*)$/.exec(line)
+    if (heading) {
+      flush()
+      const name = (heading[1] ?? '').toLowerCase()
+      section = name.startsWith('ahora') ? 'now' : name.startsWith('te toca') ? 'you' : /^pr[oó]ximo/.test(name) ? 'next' : undefined
+    } else {
+      lines.push(line)
+    }
+  }
+  flush()
+  return { found, date: /Actualizado el ([^.\n]+)\./.exec(text)?.[1] ?? '' }
+}
+
+async function load($: EngineInterface) {
+  const cur = await read($, board)
+  const root = toPosix(await $.session.root().catch(() => cur.root))
+  const readFile = (name: string) => $.fs.read(`${root}/${name}`).catch(() => undefined)
+  const [status, backlog] = await Promise.all([readFile('STATUS.local.md'), readFile('BACKLOG.local.md')])
+  const parsed = parseStatus(status ?? '')
+  const next = {
+    root,
+    hasStatus: status !== undefined,
+    hasBacklog: backlog !== undefined,
+    statusDate: parsed.date,
+    backlogDate: /Revisado el ([^.\n]+)\./.exec(backlog ?? '')?.[1] ?? '',
+    items: {
+      now: parsed.found.now ?? [],
+      you: parsed.found.you ?? [],
+      next: parsed.found.next ?? [],
+      backlog: parseItems('backlog', (backlog ?? '').split(/\r?\n/)),
+    },
+  }
+  // Sin cambios no se escribe, para no redibujar de balde.
+  const isSame = (Object.keys(next) as (keyof typeof next)[]).every(k => JSON.stringify(cur[k]) === JSON.stringify(next[k]))
+  if (!isSame) await update($, board, prev => ({ ...prev, ...next }))
+}
+
+// El archivo corta a unas 80 columnas, con las líneas siguientes sangradas.
+function wrapItem(text: string) {
+  const lines: string[] = []
+  let line = ''
+  for (const word of text.split(' ')) {
+    if (line && line.length + 1 + word.length > 78) {
+      lines.push(line)
+      line = `  ${word}`
+    } else {
+      line = line ? `${line} ${word}` : word
+    }
+  }
+  lines.push(line)
+  return lines.join('\n')
+}
+
+// Agrega la idea al final de BACKLOG.local.md; con `ifVersion`, si un agente lo tocó
+// mientras tanto, no pisa su cambio y avisa.
+async function addToBacklog($: EngineInterface, raw: string) {
+  const text = raw.replace(/\s+/g, ' ').trim()
+  if (!text) return
+  const path = `${(await read($, board)).root}/BACKLOG.local.md`
+  try {
+    const stat = await $.fs.stat(path)
+    const current = await $.fs.read(path)
+    const day = new Date(await $.clock.now())
+    const stamp = `${String(day.getDate()).padStart(2, '0')}/${String(day.getMonth() + 1).padStart(2, '0')}`
+    const body = current.endsWith('\n') ? current : `${current}\n`
+    await $.fs.write(path, `${body}${wrapItem(`- ${text} (${stamp})`)}\n`, { ifVersion: stat.version ?? 0 })
+  } catch {
+    await $.ui.toast('No pude anotar: el backlog cambió mientras escribías. Probá de nuevo.')
+    return
+  }
+  await update($, board, prev => ({ ...prev, draft: '', isBacklogOpen: true }))
+  await load($)
+  await $.ui.toast(`Anotado en el backlog: ${text}`)
+}
+
+async function isPaneOpen($: EngineInterface) {
+  return (await $.ui.panes()).some(p => p.id === PANE)
+}
+
+async function togglePane($: EngineInterface) {
+  if (await isPaneOpen($)) {
+    await $.ui.close({ id: PANE })
+    return false
+  }
+  await load($)
+  await $.ui.open({ id: PANE, title: 'Pendientes' })
+  return true
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({ name: 'estado', description: 'Abre o cierra el panel de pendientes (atajo: alt+s)' })
+    await update($, board, prev => ({ ...prev, root: toPosix(e.cwd) }))
+    if (e.isInteractive) {
+      // Con el panel cerrado no lee nada: el archivo se vuelve a leer solo mientras se mira.
+      let isLoading = false
+      $.clock.every(POLL_MS, () => {
+        if (isLoading) return
+        isLoading = true
+        void (async () => {
+          if (await isPaneOpen($)) await load($)
+        })().finally(() => {
+          isLoading = false
+        })
+      })
+    }
+    return next(e)
+  })
+
+  on('ui.key', { key: 's', meta: true }, async $ => {
+    await togglePane($)
+    return {}
+  })
+
+  on('command.run', { command: 'estado' }, async $ => {
+    const isOpen = await togglePane($)
+    return { text: isOpen ? 'Panel de pendientes abierto.' : 'Panel de pendientes cerrado.' }
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Button, Input, Text } = $.ui.resolve(e)
+    const b = await read($, board)
+
+    // `código` y **negrita** del markdown, con color.
+    const inline = (text: string) =>
+      text
+        .split(/(`[^`]+`|\*\*[^*]+\*\*)/)
+        .filter(Boolean)
+        .map((part, i) =>
+          part.startsWith('`') ? (
+            <Text key={String(i)} color={CODE}>
+              {part.slice(1, -1)}
+            </Text>
+          ) : part.startsWith('**') ? (
+            <Text key={String(i)} bold>
+              {part.slice(2, -2)}
+            </Text>
+          ) : (
+            <Text key={String(i)}>{part}</Text>
+          ),
+        )
+
+    const toggleItem = (key: string) =>
+      update($, board, prev => ({
+        ...prev,
+        opened: prev.opened.includes(key) ? prev.opened.filter(k => k !== key) : [...prev.opened, key],
+      }))
+
+    // Manda el pendiente a la sesión como si lo hubieras escrito; el turno arranca cuando está libre.
+    const start = async (section: SectionKey, item: Item) => {
+      const text = `Encaremos este pendiente (${SOURCES[section]}): «${item.title}».${item.detail ? `\n\n${item.detail}` : ''}`
+      void $.prompt.submit({ text, asUser: true })
+      await $.ui.toast(`Enviado a la sesión: ${item.title}`)
+    }
+
+    const itemRow = (section: SectionKey, item: Item, i: number) => {
+      const isOpen = b.opened.includes(item.key)
+      const mark = section === 'now' ? '▶' : section === 'you' ? '☐' : section === 'next' ? `${item.num ?? i + 1}.` : '○'
+      const snippet = plain(item.detail)
+      return (
+        <Box key={item.key} flexDirection="column">
+          <Box justifyContent="space-between">
+            <Box flexShrink={1}>
+              <Box flexShrink={0} marginRight={1}>
+                <Text color={SECTIONS[section].color} bold>
+                  {mark}
+                </Text>
+              </Box>
+              {item.detail ? (
+                <Button key={`item:${item.key}`} plain label={item.title} onPress={() => toggleItem(item.key)} />
+              ) : (
+                <Text>{item.title}</Text>
+              )}
+            </Box>
+            {section !== 'you' && (
+              <Box flexShrink={0} marginLeft={1}>
+                <Button key={`go:${item.key}`} plain label="▶ Encarar" onPress={() => start(section, item)} />
+              </Box>
+            )}
+          </Box>
+          {item.detail && (
+            <Box paddingLeft={3}>
+              {isOpen ? (
+                <Text>{inline(item.detail)}</Text>
+              ) : (
+                <Text dimColor wrap="truncate-end">
+                  {snippet.length > SNIPPET_CHARS ? `${snippet.slice(0, SNIPPET_CHARS)}…` : snippet}
+                </Text>
+              )}
+            </Box>
+          )}
+        </Box>
+      )
+    }
+
+    const section = (key: SectionKey) => {
+      const meta = SECTIONS[key]
+      const list = b.items[key]
+      const isBacklog = key === 'backlog'
+      return (
+        <Box key={key} flexDirection="column" marginBottom={1}>
+          {isBacklog ? (
+            <Button
+              key="toggle-backlog"
+              plain
+              label={`${b.isBacklogOpen ? '▾' : '▸'} ${meta.label} · ${list.length}`}
+              onPress={() => update($, board, prev => ({ ...prev, isBacklogOpen: !prev.isBacklogOpen }))}
+            />
+          ) : (
+            <Text color={meta.color} bold>
+              {meta.label} · {list.length}
+            </Text>
+          )}
+          <Text dimColor>{meta.hint}</Text>
+          {(!isBacklog || b.isBacklogOpen) &&
+            (list.length === 0 ? <Text dimColor>Nada por acá.</Text> : list.map((item, i) => itemRow(key, item, i)))}
+        </Box>
+      )
+    }
+
+    if (!b.hasStatus && !b.hasBacklog) {
+      return (
+        <Box paddingLeft={1}>
+          <Text dimColor>Este proyecto no tiene STATUS.local.md ni BACKLOG.local.md.</Text>
+        </Box>
+      )
+    }
+
+    const withDetail = ORDER.flatMap(k => b.items[k]).filter(i => i.detail)
+    const count = (k: SectionKey) => b.items[k].length
+    return (
+      <Box flexDirection="column" paddingLeft={1} paddingRight={2}>
+        <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
+          <Text bold>
+            ☑ PENDIENTES <Text dimColor>· {baseOf(b.root)}</Text>
+          </Text>
+          <Text dimColor>
+            {count('now')} en curso · {count('you')} te tocan · {count('next')} próximos · {count('backlog')} en backlog
+          </Text>
+          <Text dimColor>Tocá un título para ver el detalle.</Text>
+        </Box>
+        <Box marginBottom={1}>
+          <Button
+            key="open-all"
+            label="Abrir todo"
+            onPress={() => update($, board, prev => ({ ...prev, opened: withDetail.map(i => i.key), isBacklogOpen: true }))}
+          />
+          <Button key="close-all" label="Cerrar todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
+        </Box>
+        {b.hasBacklog && (
+          <Box borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
+            <Input
+              key="new-backlog"
+              placeholder="＋ Anotar una idea en el backlog"
+              submitLabel="anotar"
+              value={b.draft}
+              onInput={value => update($, board, prev => ({ ...prev, draft: value }))}
+              onSubmit={value => addToBacklog($, value)}
+            />
+          </Box>
+        )}
+        {ORDER.map(section)}
+        <Text dimColor>
+          STATUS {b.statusDate || 's/f'} · backlog {b.backlogDate || 's/f'}
+        </Text>
+      </Box>
+    )
+  })
+}

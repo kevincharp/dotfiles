@@ -260,7 +260,7 @@ abierta.
 | El agente hace cosas que no pedí | Pararlo y repetir el límite: solo lo del ticket | `/simplify` |
 | La sesión se puso larga y confusa | Cerrar y abrir otra con un resumen corto | `/ask-matt` indica cuándo cortar |
 | Antes de cada commit | Simplificar el cambio | `/simplify` |
-| Terminé de implementar un ticket | Correr el verifier antes del reviewer, para confirmar que el comportamiento real coincide con `plan.md` o los criterios | agente `verifier` |
+| Terminé de implementar un ticket | Correr el verifier antes del reviewer, para confirmar que el comportamiento real coincide con el plan (`*.local.md`) o los criterios | agente `verifier` |
 | Antes de mergear una rama | CI en verde, probarlo en el preview o en pre, y revisión en contexto limpio (en riesgo Bajo, según "Cierre de ticket" del global) | `/code-review`, agente `reviewer` |
 | El explorer reporta un problema de seguridad | Es una hipótesis: confirmarla con el agente `security` o con una prueba antes de abrir un ticket | agente `security` |
 | Cambio de riesgo Alto o expuesto a internet | Auditoría de seguridad profunda | `claude-security`, `security-audit-skill` |

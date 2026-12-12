@@ -109,7 +109,12 @@ Al crear, mover o borrar un worktree (también los efímeros `tmp-`), seguir
 - **Sin código desactivado:** no dejar bloques comentados "por si acaso"; se
   borran y git los recuerda.
 - **Hacer solo lo pedido:** sin funciones, parámetros, opciones ni capas de
-  abstracción que nadie use todavía; lo que quede sin uso se borra.
+  abstracción que nadie use todavía; lo que tu cambio deja sin uso se borra.
+- **Cambios quirúrgicos:** no tocar código, comentarios ni formato vecinos que
+  no hacen al pedido, salvo lo que tu cambio vuelve falso; el código muerto
+  ajeno al pedido se avisa en el informe, no se borra. Seguir el estilo del
+  archivo (formato, patrones) aunque harías otro, salvo lo que fijan estas
+  reglas (idioma, comentarios).
 - **Sin defensas imaginarias:** nada de validaciones ni manejo de errores para
   casos que no pueden ocurrir, ni docstrings en todo; nombres del dominio, no
   genéricos (`data`, `result`, `handler`).

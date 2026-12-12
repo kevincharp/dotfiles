@@ -325,6 +325,9 @@ export const register: Register = on => {
           <Text color={meta.color} dimColor>
             {meta.hint}
           </Text>
+          <Text color={meta.color} wrap="truncate-end">
+            {'─'.repeat(200)}
+          </Text>
           {(!isBacklog || b.isBacklogOpen) &&
             (list.length === 0 ? <Text dimColor>Nada por acá.</Text> : list.map((item, i) => itemRow(key, item, i)))}
         </Box>

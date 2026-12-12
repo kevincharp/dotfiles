@@ -1,0 +1,545 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type { Activity, Entry, Files, Touch } from '../types'
+
+const PANE = 'file-board'
+const MAX_TREE_ROWS = 300
+const MAX_TOUCHED = 8
+const MAX_RESULTS = 30
+// El brillo recorre el nombre mientras Claude usa el archivo y unos segundos después.
+const SHIMMER_MS = 4000
+const TICK_MS = 100
+
+// Los colores de la leyenda: leído, editado, sin commitear, commiteado.
+const READ = '#bc8cff'
+const EDIT = '#f0883e'
+const DIRTY = '#e3b341'
+const CLEAN = '#3fb950'
+
+// Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
+const files = atom(
+  { plugin: 'file-board', key: 'files' } as const,
+  {
+    root: '',
+    repoPrefix: '',
+    isRepo: false,
+    branch: '',
+    ahead: 0,
+    behind: 0,
+    dirty: [],
+    seenDirty: [],
+    touched: [],
+    expanded: [],
+    listings: {},
+    query: '',
+    allFiles: [],
+    showSizes: false,
+    showHidden: true,
+    clock: 0,
+  } as Files,
+  { shape: 'files-2' },
+)
+
+// Etiqueta corta y color por extensión, como los íconos del video.
+const EXT_BADGES: Record<string, [string, string]> = {
+  js: ['JS', '#e3b341'],
+  mjs: ['JS', '#e3b341'],
+  ts: ['TS', '#58a6ff'],
+  tsx: ['TSX', '#58a6ff'],
+  jsx: ['JSX', '#39c5cf'],
+  json: ['{}', '#e3b341'],
+  md: ['MD', '#8b949e'],
+  sh: ['SH', '#3fb950'],
+  ps1: ['PS', '#58a6ff'],
+  py: ['PY', '#58a6ff'],
+  lua: ['LUA', '#58a6ff'],
+  toml: ['TML', '#f0883e'],
+  yml: ['YML', '#f778ba'],
+  yaml: ['YML', '#f778ba'],
+  css: ['CSS', '#bc8cff'],
+  html: ['HTM', '#f0883e'],
+}
+
+const toPosix = (p: string) => p.replace(/\\/g, '/')
+const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
+const dirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '')
+const baseOf = (rel: string) => rel.slice(rel.lastIndexOf('/') + 1)
+const relTo = (root: string, abs: string) => {
+  const p = toPosix(abs)
+  if (p === root) return ''
+  return p.startsWith(`${root}/`) ? p.slice(root.length + 1) : undefined
+}
+const ancestors = (rel: string) => {
+  const parts = rel.split('/').slice(0, -1)
+  return ['', ...parts.map((_, i) => parts.slice(0, i + 1).join('/'))]
+}
+const isDirty = (f: Files, rel: string) =>
+  f.dirty.some(d => d === rel || (d.endsWith('/') && rel.startsWith(d)) || d.startsWith(`${rel}/`))
+
+const fmtAge = (ms: number) => {
+  const m = Math.floor(ms / 60_000)
+  if (m < 1) return 'ahora'
+  if (m < 60) return `${m}m`
+  if (m < 1440) return `${Math.floor(m / 60)}h`
+  return `${Math.floor(m / 1440)}d`
+}
+const fmtSize = (n: number) =>
+  n < 1024 ? `${n} B` : n < 1_048_576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1_048_576).toFixed(1)} MB`
+
+async function loadDir($: EngineInterface, root: string, rel: string): Promise<Entry[]> {
+  const list = await $.fs.list(rel ? `${root}/${rel}` : root).catch(() => [])
+  return list
+    .map(e => ({ name: e.name, isDir: e.kind === 'dir', size: e.size, mtimeMs: e.mtimeMs }))
+    .sort((a, b) => Number(b.isDir) - Number(a.isDir) || a.name.localeCompare(b.name))
+}
+
+async function refreshGit($: EngineInterface) {
+  const f = await read($, files)
+  if (!f.root) return
+  const st = await $.process.run(['git', '-C', f.root, 'status', '--porcelain=v1', '-b'])
+  if (st.exitCode !== 0) {
+    await update($, files, prev => ({ ...prev, isRepo: false, branch: '', dirty: [] }))
+    return
+  }
+  const [head = '', ...lines] = st.stdout.split('\n')
+  const branch = (head.replace(/^## /, '').split('...')[0] ?? '').replace(/^No commits yet on /, '')
+  const ahead = Number(/ahead (\d+)/.exec(head)?.[1] ?? 0)
+  const behind = Number(/behind (\d+)/.exec(head)?.[1] ?? 0)
+  const dirty = lines
+    .filter(Boolean)
+    .map(l => l.slice(3).split(' -> ').pop()!.replace(/^"|"$/g, ''))
+    .filter(p => p.startsWith(f.repoPrefix))
+    .map(p => p.slice(f.repoPrefix.length))
+  await update($, files, prev => ({
+    ...prev,
+    isRepo: true,
+    branch,
+    ahead,
+    behind,
+    dirty,
+    seenDirty: [...new Set([...prev.seenDirty, ...prev.touched.map(t => t.path).filter(p => dirty.includes(p))])],
+  }))
+}
+
+async function loadAllFiles($: EngineInterface) {
+  const f = await read($, files)
+  const ls = await $.process.run(['git', '-C', f.root, 'ls-files', '--cached', '--others', '--exclude-standard'])
+  const allFiles = ls.exitCode === 0 ? ls.stdout.split('\n').filter(Boolean).slice(0, 20_000) : []
+  await update($, files, prev => ({ ...prev, allFiles }))
+}
+
+// Abre las carpetas que llevan al archivo y carga las que falten.
+async function reveal($: EngineInterface, rel: string, reload = false) {
+  const f = await read($, files)
+  const dirs = ancestors(rel)
+  const missing = dirs.filter(d => reload || !f.listings[d])
+  const loaded = await Promise.all(missing.map(async d => [d, await loadDir($, f.root, d)] as const))
+  await update($, files, prev => ({
+    ...prev,
+    expanded: [...new Set([...prev.expanded, ...dirs.filter(Boolean)])],
+    listings: { ...prev.listings, ...Object.fromEntries(loaded) },
+  }))
+}
+
+async function track($: EngineInterface, activity: Activity, touched?: Touch) {
+  await update($, files, prev => {
+    const others = prev.touched.filter(t => t.path !== touched?.path)
+    const old = prev.touched.find(t => t.path === touched?.path)
+    // Un archivo editado no vuelve a "leído" porque Claude lo relea.
+    const merged = touched && { ...touched, kind: old?.kind === 'edit' ? ('edit' as const) : touched.kind }
+    return {
+      ...prev,
+      now: activity,
+      clock: activity.at,
+      touched: merged ? [merged, ...others].slice(0, 50) : prev.touched,
+    }
+  })
+}
+
+async function finish($: EngineInterface) {
+  const clock = await $.clock.now()
+  await update($, files, prev => (prev.now ? { ...prev, now: { ...prev.now, isDone: true, at: clock }, clock } : prev))
+}
+
+async function beforeFileTool($: EngineInterface, verb: 'read' | 'edit', abs: string) {
+  const f = await read($, files)
+  const rel = relTo(f.root, abs)
+  const at = await $.clock.now()
+  await track($, { verb, target: rel ?? toPosix(abs), at, isDone: false }, rel === undefined ? undefined : { path: rel, kind: verb, at })
+  if (rel !== undefined) await reveal($, rel)
+  return rel
+}
+
+async function afterFileTool($: EngineInterface, verb: 'read' | 'edit', rel: string | undefined) {
+  await finish($)
+  if (verb !== 'edit') return
+  // Un archivo nuevo aparece en el árbol y cambia el estado de git.
+  if (rel !== undefined) await reveal($, rel, true)
+  await refreshGit($)
+}
+
+async function isPaneOpen($: EngineInterface) {
+  return (await $.ui.panes()).some(p => p.id === PANE)
+}
+
+async function togglePane($: EngineInterface) {
+  if (await isPaneOpen($)) {
+    await $.ui.close({ id: PANE })
+    return false
+  }
+  await refreshGit($)
+  await $.ui.open({ id: PANE, title: 'Archivos' })
+  return true
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({ name: 'archivos', description: 'Abre o cierra el panel de archivos (atajo: alt+e)' })
+    // La raíz del proyecto, no el cwd: un /cd o un cd de la terminal no la mueven.
+    const root = toPosix(await $.session.root().catch(() => e.cwd))
+    const prefix = await $.process.run(['git', '-C', root, 'rev-parse', '--show-prefix'])
+    const listing = await loadDir($, root, '')
+    const clock = await $.clock.now()
+    await update($, files, prev => ({
+      ...prev,
+      root,
+      repoPrefix: prefix.exitCode === 0 ? prefix.stdout.trim() : '',
+      listings: { ...prev.listings, '': listing },
+      clock,
+    }))
+    if (e.isInteractive) {
+      await refreshGit($)
+      // El reloj solo avanza mientras hay un brillo que animar: si no, no redibuja.
+      let isTicking = false
+      $.clock.every(TICK_MS, () => {
+        if (isTicking) return
+        isTicking = true
+        void (async () => {
+          const f = await read($, files)
+          if (f.now && f.now.verb !== 'search') {
+            const now = await $.clock.now()
+            if (!f.now.isDone || now - f.now.at < SHIMMER_MS + TICK_MS) await update($, files, prev => ({ ...prev, clock: now }))
+          }
+        })().finally(() => {
+          isTicking = false
+        })
+      })
+    }
+    return next(e)
+  })
+
+  on('tool.call', { tool: 'Read' }, async ($, e, next) => {
+    const rel = await beforeFileTool($, 'read', e.file_path)
+    const ran = await next(e)
+    await afterFileTool($, 'read', rel)
+    return ran
+  })
+  on('tool.call', { tool: 'Edit' }, async ($, e, next) => {
+    const rel = await beforeFileTool($, 'edit', e.file_path)
+    const ran = await next(e)
+    await afterFileTool($, 'edit', rel)
+    return ran
+  })
+  on('tool.call', { tool: 'Write' }, async ($, e, next) => {
+    const rel = await beforeFileTool($, 'edit', e.file_path)
+    const ran = await next(e)
+    await afterFileTool($, 'edit', rel)
+    return ran
+  })
+  on('tool.call', { tool: 'NotebookEdit' }, async ($, e, next) => {
+    const rel = await beforeFileTool($, 'edit', e.notebook_path)
+    const ran = await next(e)
+    await afterFileTool($, 'edit', rel)
+    return ran
+  })
+
+  on('tool.call', { tool: 'Grep' }, async ($, e, next) => {
+    await track($, { verb: 'search', target: e.pattern, at: await $.clock.now(), isDone: false })
+    const ran = await next(e)
+    await finish($)
+    return ran
+  })
+  on('tool.call', { tool: 'Glob' }, async ($, e, next) => {
+    await track($, { verb: 'search', target: e.pattern, at: await $.clock.now(), isDone: false })
+    const ran = await next(e)
+    await finish($)
+    return ran
+  })
+
+  // Un comando puede commitear, cambiar de rama o crear archivos.
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const ran = await next(e)
+    await refreshGit($)
+    return ran
+  })
+
+  on('ui.key', { key: 'e', meta: true }, async $ => {
+    await togglePane($)
+    return {}
+  })
+
+  on('command.run', { command: 'archivos' }, async $ => {
+    const isOpen = await togglePane($)
+    return { text: isOpen ? 'Panel de archivos abierto.' : 'Panel de archivos cerrado.' }
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Button, Input, Text } = $.ui.resolve(e)
+    const f = await read($, files)
+    const width = Math.max(30, (e.props.bodyColumns || 50) - 2)
+
+    const extBadge = (name: string) => {
+      const [label, color] = EXT_BADGES[name.split('.').pop()?.toLowerCase() ?? ''] ?? ['··', '#6e7681']
+      return (
+        <Text color={color} bold>
+          {label.padEnd(4)}
+        </Text>
+      )
+    }
+    const pill = (label: string, color: string) => (
+      <Text color={color} bold>
+        {' '}
+        {label}{' '}
+      </Text>
+    )
+    const touchState = (t: Touch) => {
+      if (f.now && !f.now.isDone && f.now.target === t.path)
+        return f.now.verb === 'edit' ? pill('editando', EDIT) : pill('leyendo', READ)
+      if (t.kind === 'read') return pill('leído', READ)
+      if (isDirty(f, t.path)) return pill('sin commitear', DIRTY)
+      return f.seenDirty.includes(t.path) ? pill('commiteado', CLEAN) : pill('editado', EDIT)
+    }
+    const nameColor = (rel: string) => {
+      const t = f.touched.find(x => x.path === rel)
+      if (t) return t.kind === 'edit' ? EDIT : READ
+      return isDirty(f, rel) ? DIRTY : undefined
+    }
+    const isHot = (rel: string) =>
+      !!f.now && f.now.verb !== 'search' && f.now.target === rel && (!f.now.isDone || f.clock - f.now.at < SHIMMER_MS)
+    // Una franja clara de tres letras que cruza el nombre en el color de lo que hace.
+    const fileName = (rel: string, name: string, bold = false) => {
+      if (!isHot(rel)) return (
+        <Text color={nameColor(rel)} bold={bold}>
+          {name}
+        </Text>
+      )
+      const color = f.now?.verb === 'edit' ? EDIT : READ
+      const pos = (Math.floor(f.clock / 60) % (name.length + 8)) - 4
+      return (
+        <Text bold>
+          {[...name].map((ch, i) => (
+            <Text key={String(i)} color={Math.abs(i - pos) <= 1 ? '#ffffff' : color}>
+              {ch}
+            </Text>
+          ))}
+        </Text>
+      )
+    }
+
+    // Tarjeta de arriba: qué hace Claude ahora y el estado de la rama.
+    const verbs = { read: 'leyendo', edit: 'editando', search: 'buscando' } as const
+    const doneVerbs = { read: 'leyó', edit: 'editó', search: 'buscó' } as const
+    const nowColor = f.now?.verb === 'edit' ? EDIT : READ
+    const nowCard = (
+      <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
+        {f.now ? (
+          <Box>
+            <Box flexShrink={0} marginRight={1}>
+              <Text color={nowColor}>{f.now.isDone ? '○' : '◉'}</Text>
+            </Box>
+            <Box flexDirection="column" flexGrow={1}>
+              <Text color={nowColor} bold dimColor={f.now.isDone}>
+                {!f.now.isDone ? "AHORA" : f.clock - f.now.at < 60_000 ? "RECIÉN" : `HACE ${fmtAge(f.clock - f.now.at).toUpperCase()}`}
+              </Text>
+              <Text bold wrap="truncate-middle">
+                Claude {f.now.isDone ? doneVerbs[f.now.verb] : `está ${verbs[f.now.verb]}`}{' '}
+                {f.now.verb === 'search' ? `«${f.now.target}»` : baseOf(f.now.target)}
+              </Text>
+              {f.now.verb !== 'search' && <Text dimColor wrap="truncate-start">en {dirOf(f.now.target) || '.'}</Text>}
+            </Box>
+          </Box>
+        ) : (
+          <Text dimColor>Claude todavía no tocó archivos en esta sesión.</Text>
+        )}
+        <Text dimColor>{'─'.repeat(Math.max(10, width - 4))}</Text>
+        <Box justifyContent="space-between">
+          <Text bold>
+            <Text color="#58a6ff">⎇ </Text>
+            {f.isRepo ? f.branch : 'sin git'}
+          </Text>
+          <Text dimColor>
+            {!f.isRepo ? '' : f.dirty.length === 0 ? 'limpio, sin cambios' : `${f.dirty.length} sin commitear`}
+            {f.ahead ? ` ↑${f.ahead}` : ''}
+            {f.behind ? ` ↓${f.behind}` : ''}
+          </Text>
+        </Box>
+        <Text>
+          <Text color={READ}>● </Text>
+          <Text dimColor>leído </Text>
+          <Text color={EDIT}> ● </Text>
+          <Text dimColor>editado </Text>
+          <Text color={DIRTY}> ● </Text>
+          <Text dimColor>sin commitear</Text>
+        </Text>
+      </Box>
+    )
+
+    const toolbar = (
+      <Box marginBottom={1} flexWrap="wrap" columnGap={1}>
+        <Button
+          key="refresh"
+          label="Actualizar"
+          onPress={async () => {
+            const f2 = await read($, files)
+            const reloaded = await Promise.all(Object.keys(f2.listings).map(async d => [d, await loadDir($, f2.root, d)] as const))
+            await update($, files, prev => ({ ...prev, listings: Object.fromEntries(reloaded), allFiles: [] }))
+            await refreshGit($)
+          }}
+        />
+        <Button key="collapse" label="Contraer todo" onPress={() => update($, files, prev => ({ ...prev, expanded: [] }))} />
+        <Button
+          key="sizes"
+          label={f.showSizes ? 'Ver antigüedad' : 'Ver tamaños'}
+          onPress={() => update($, files, prev => ({ ...prev, showSizes: !prev.showSizes }))}
+        />
+        <Button
+          key="hidden"
+          label={f.showHidden ? 'Ocultar ocultos' : 'Ver ocultos'}
+          onPress={() => update($, files, prev => ({ ...prev, showHidden: !prev.showHidden }))}
+        />
+      </Box>
+    )
+
+    const recent = f.touched.slice(0, MAX_TOUCHED)
+    const touchedCard = f.touched.length > 0 && (
+      <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
+        <Box justifyContent="space-between">
+          <Text dimColor bold>
+            TOCADOS POR CLAUDE
+          </Text>
+          <Text dimColor bold>
+            {f.touched.length} {f.touched.length === 1 ? 'ARCHIVO' : 'ARCHIVOS'}
+          </Text>
+        </Box>
+        {recent.map(t => (
+          <Box key={t.path} justifyContent="space-between">
+            <Text wrap="truncate-end">
+              {extBadge(t.path)}
+              {fileName(t.path, baseOf(t.path), true)}
+              <Text dimColor> {dirOf(t.path)}</Text>
+            </Text>
+            {touchState(t)}
+          </Box>
+        ))}
+      </Box>
+    )
+
+    const right = (entry: Entry, rel: string) => {
+      const t = f.touched.find(x => x.path === rel)
+      if (t && !entry.isDir) return touchState(t)
+      if (entry.isDir) return <Text> </Text>
+      return <Text dimColor>{f.showSizes ? fmtSize(entry.size) : fmtAge(f.clock - entry.mtimeMs)}</Text>
+    }
+
+    // Árbol: solo las carpetas abiertas, con tope de filas para no trabar el panel.
+    const rows: JSX.Element[] = []
+    const walk = (dir: string, depth: number) => {
+      for (const entry of f.listings[dir] ?? []) {
+        if (rows.length >= MAX_TREE_ROWS) return
+        if (entry.name === '.git' || (!f.showHidden && entry.name.startsWith('.'))) continue
+        const rel = join(dir, entry.name)
+        const indent = '  '.repeat(depth)
+        const isOpen = f.expanded.includes(rel)
+        rows.push(
+          <Box key={rel} justifyContent="space-between">
+            {entry.isDir ? (
+              <Button
+                key={`dir:${rel}`}
+                plain
+                label={`${indent}${isOpen ? '▾' : '▸'} ▢ ${entry.name}`}
+                onPress={async () => {
+                  if (isOpen) {
+                    await update($, files, prev => ({
+                      ...prev,
+                      expanded: prev.expanded.filter(d => d !== rel && !d.startsWith(`${rel}/`)),
+                    }))
+                    return
+                  }
+                  const prev = await read($, files)
+                  const listing = await loadDir($, prev.root, rel)
+                  await update($, files, p => ({
+                    ...p,
+                    expanded: [...p.expanded, rel],
+                    listings: { ...p.listings, [rel]: listing },
+                  }))
+                }}
+              />
+            ) : (
+              <Text wrap="truncate-end">
+                {indent}
+                {'  '}
+                {extBadge(entry.name)}
+                {fileName(rel, entry.name)}
+              </Text>
+            )}
+            {right(entry, rel)}
+          </Box>,
+        )
+        if (entry.isDir && isOpen) walk(rel, depth + 1)
+      }
+    }
+    walk('', 0)
+
+    const query = f.query.trim().toLowerCase()
+    const results = query ? f.allFiles.filter(p => p.toLowerCase().includes(query)).slice(0, MAX_RESULTS) : []
+
+    return (
+      <Box flexDirection="column" paddingLeft={1} paddingRight={1}>
+        {nowCard}
+        <Box borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
+          <Input
+            key="search"
+            placeholder="⌕ Buscar archivo"
+            value={f.query}
+            onInput={async value => {
+              await update($, files, prev => ({ ...prev, query: value }))
+              if ((await read($, files)).allFiles.length === 0) await loadAllFiles($)
+            }}
+            onSubmit={() => undefined}
+          />
+        </Box>
+        {toolbar}
+        {touchedCard}
+        {query ? (
+          <Box flexDirection="column">
+            <Text dimColor bold>
+              RESULTADOS · {results.length}
+            </Text>
+            {!f.isRepo && <Text dimColor>El buscador usa git: fuera de un repo no encuentra nada.</Text>}
+            {results.map(p => (
+              <Text key={p} wrap="truncate-start">
+                {extBadge(p)}
+                {fileName(p, baseOf(p))}
+                <Text dimColor> {dirOf(p)}</Text>
+              </Text>
+            ))}
+          </Box>
+        ) : (
+          <Box flexDirection="column">
+            <Box justifyContent="space-between">
+              <Text dimColor bold>
+                TODOS LOS ARCHIVOS
+              </Text>
+              <Text dimColor bold>
+                {baseOf(f.root).toUpperCase()}
+              </Text>
+            </Box>
+            {rows}
+            {rows.length >= MAX_TREE_ROWS && <Text dimColor>… más filas: contraé carpetas para verlas.</Text>}
+          </Box>
+        )}
+      </Box>
+    )
+  })
+}

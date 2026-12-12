@@ -1,0 +1,47 @@
+export type Entry = {
+  name: string
+  isDir: boolean
+  size: number
+  mtimeMs: number
+}
+
+export type Touch = {
+  path: string
+  kind: 'read' | 'edit'
+  at: number
+}
+
+export type Activity = {
+  verb: 'read' | 'edit' | 'search'
+  target: string
+  at: number
+  isDone: boolean
+}
+
+export type Files = {
+  root: string
+  // Prefijo del root dentro del repo: git status da rutas desde la raíz del repo.
+  repoPrefix: string
+  isRepo: boolean
+  branch: string
+  ahead: number
+  behind: number
+  dirty: string[]
+  // Archivos tocados que git vio con cambios: solo esos pasan a "commiteado".
+  seenDirty: string[]
+  now?: Activity
+  touched: Touch[]
+  expanded: string[]
+  listings: Record<string, Entry[]>
+  query: string
+  allFiles: string[]
+  showSizes: boolean
+  showHidden: boolean
+  clock: number
+}
+
+declare module 'claude-code' {
+  interface PluginState {
+    'file-board': { files: Shaped<Files> }
+  }
+}

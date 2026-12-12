@@ -107,6 +107,7 @@
     "watch@claude-video": true,
     "librarian@kevincharp-dotfiles": true,
     "agent-board@kevincharp-dotfiles": true,
+    "file-board@kevincharp-dotfiles": true,
     "cc-plugin-you-should-know@builtin": true,
     "blast-radius@kevincharp-dotfiles": true
   },

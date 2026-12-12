@@ -1,0 +1,5 @@
+{
+  "name": "file-board",
+  "description": "Panel de archivos (/archivos o alt+e): qué lee o edita Claude ahora, la rama, los archivos que tocó con su estado de git, un buscador y el árbol del proyecto.",
+  "types": "./types/index.d.ts"
+}

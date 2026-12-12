@@ -101,7 +101,8 @@
     "mattpocock-skills@claude-plugins-official": true,
     "security-guidance@claude-plugins-official": true,
     "watch@claude-video": true,
-    "librarian@kevincharp-dotfiles": true
+    "librarian@kevincharp-dotfiles": true,
+    "agent-board@kevincharp-dotfiles": true
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {

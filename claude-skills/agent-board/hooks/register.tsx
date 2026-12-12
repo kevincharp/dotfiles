@@ -1,0 +1,390 @@
+import { atom, read, update } from 'claude-code'
+import type { AgentInfo, EngineInterface, Register, ToolResultOf } from 'claude-code'
+
+import type { AgentRow, Board, TaskRow } from '../types'
+
+const PANE = 'agent-board'
+const POLL_MS = 1000
+const TOGGLE_KEY = 'ctrl+x a'
+// La banda sigue un minuto después de que termina el último, para ver el cierre.
+const LINGER_MS = 60_000
+// idle: un teammate entre turnos; no terminó.
+const ACTIVE = new Set(['pending', 'running', 'waiting', 'idle'])
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: 'en cola',
+  running: 'corriendo',
+  waiting: 'esperando',
+  idle: 'inactivo',
+  completed: 'terminó',
+  failed: 'falló',
+  killed: 'cortado',
+}
+
+// Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
+const board = atom(
+  { plugin: 'agent-board', key: 'board' } as const,
+  { rows: [], tasks: [], tasksChangedAt: 0, now: 0, isVisible: false, isFinishedCollapsed: false } as Board,
+  { shape: 'board-3' },
+)
+
+const fmtElapsed = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000))
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m${String(s % 60).padStart(2, '0')}s`
+}
+const fmtTokens = (n: number) => (n < 1000 ? `${n}` : n < 1_000_000 ? `${(n / 1000).toFixed(1)}k` : `${(n / 1_000_000).toFixed(2)}M`)
+const fmtCost = (usd: number) => `≈US$${usd.toFixed(2)}`
+// claude-opus-5-5 → Opus 5.5 (sin el sufijo de fecha de algunos ids).
+const prettyModel = (id?: string) => {
+  if (!id) return '?'
+  const [family = '', ...version] = id.replace(/^claude-/, '').split('-').filter(p => !/^\d{8}$/.test(p))
+  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${version.join('.')}`.trim()
+}
+const elapsedOf = (r: AgentRow, now: number) => (r.endedAt ?? now) - r.startedAt
+const isTaskOpen = (t: TaskRow) => t.status !== 'completed'
+
+// Color por posición en la lista: los que corren juntos no se repiten, aunque
+// un agente puede cambiar de color cuando se reordena la lista.
+const AGENT_COLORS = ['#3fb950', '#58a6ff', '#d29922', '#bc8cff', '#f778ba', '#39c5cf']
+
+// El muñequito de la pantalla de inicio de Claude Code, en el color de cada agente.
+const CLAWD_BODY = [' ▐▛███▜▌', '▝▜█████▛▘']
+const CLAWD_LEGS = ['  ▘▘ ▝▝', '  ▝▝ ▘▘']
+
+// Banda: bloques gruesos. Panel: una línea fina.
+function progressBar(done: number, total: number, width: number, [full, empty] = ['█', '░']) {
+  const filled = total ? Math.round((width * done) / total) : 0
+  return full.repeat(filled) + empty.repeat(width - filled)
+}
+const thinBar = (done: number, total: number, width: number) => progressBar(done, total, width, ['━', '╌'])
+
+const toRow = (a: AgentInfo, prev: AgentRow | undefined, now: number): AgentRow => {
+  const isActive = ACTIVE.has(a.status)
+  const usage = a.usage ?? []
+  return {
+    id: a.id,
+    type: a.type,
+    description: a.description,
+    status: a.status,
+    startedAt: a.startTime,
+    // El motor no da hora de fin: se toma la primera vez que se lo ve terminado.
+    endedAt: isActive ? undefined : (prev?.endedAt ?? now),
+    model: a.model,
+    effort: typeof a.effort === 'string' ? a.effort : undefined,
+    contextPct: a.contextWindowSize ? Math.round((100 * a.tokenCount) / a.contextWindowSize) : undefined,
+    tokens: usage.reduce(
+      (n, u) => n + u.input_tokens + u.output_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens,
+      0,
+    ),
+    costUsd: a.cost?.usd,
+  }
+}
+
+async function poll($: EngineInterface) {
+  const [agents, now, prev] = await Promise.all([$.agent.list(), $.clock.now(), read($, board)])
+  const byId = new Map(prev.rows.map(r => [r.id, r]))
+  const seen = new Set<string>()
+  const rows = agents.map(a => {
+    seen.add(a.id)
+    return toRow(a, byId.get(a.id), now)
+  })
+  // Los que el motor ya soltó se muestran hasta un minuto después de terminar.
+  for (const r of prev.rows) {
+    const endedAt = r.endedAt ?? now
+    if (!seen.has(r.id) && now - endedAt < LINGER_MS) rows.push({ ...r, endedAt })
+  }
+
+  const isAgentRunning = rows.some(r => ACTIVE.has(r.status))
+  const hasActive = isAgentRunning || prev.tasks.some(isTaskOpen)
+  const lastEnd = Math.max(0, prev.tasksChangedAt, ...rows.map(r => r.endedAt ?? 0))
+  const hasAny = rows.length > 0 || prev.tasks.length > 0
+  const isVisible = hasActive || (hasAny && now - lastEnd < LINGER_MS)
+  // Las filas se guardan aunque la banda esté oculta: así un terminado que el
+  // motor sigue listando conserva su hora de fin y no vuelve a aparecer.
+  const next: Board = {
+    rows: rows.slice(-50),
+    tasks: prev.tasks,
+    tasksChangedAt: prev.tasksChangedAt,
+    now: isVisible ? now : prev.now,
+    isVisible,
+    isFinishedCollapsed: prev.isFinishedCollapsed,
+  }
+  // Sin cambios no se escribe, para no redibujar de balde.
+  if (JSON.stringify(next) !== JSON.stringify(prev)) await update($, board, () => next)
+  // El panel se abre solo cuando arranca una tanda de subagentes; si el usuario
+  // lo cierra, no se reabre hasta la tanda siguiente.
+  if (isAgentRunning && !prev.rows.some(r => ACTIVE.has(r.status))) await openPane($)
+}
+
+async function setTasks($: EngineInterface, change: (tasks: TaskRow[]) => TaskRow[]) {
+  const now = await $.clock.now()
+  await update($, board, b => {
+    // Una lista nueva arranca de cero si la anterior ya estaba toda terminada.
+    const base = b.tasks.length > 0 && !b.tasks.some(isTaskOpen) ? [] : b.tasks
+    return { ...b, tasks: change(base), tasksChangedAt: now }
+  })
+}
+
+async function isPaneOpen($: EngineInterface) {
+  return (await $.ui.panes()).some(p => p.id === PANE)
+}
+
+async function openPane($: EngineInterface) {
+  if (!(await isPaneOpen($))) await $.ui.open({ id: PANE, title: 'Subagentes' })
+}
+
+async function togglePane($: EngineInterface) {
+  if (await isPaneOpen($)) {
+    await $.ui.close({ id: PANE })
+    return false
+  }
+  await openPane($)
+  return true
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    await $.command.register({ name: 'agentes', description: 'Abre o cierra el panel de subagentes (atajo: ctrl+x a)' })
+    // Sin pantalla (claude -p, SDK) no hay banda ni panel que dibujar.
+    if (!e.isInteractive) return next(e)
+    // Un sondeo por vez: si uno tarda, el siguiente tick se saltea.
+    let isPolling = false
+    $.clock.every(POLL_MS, () => {
+      if (isPolling) return
+      isPolling = true
+      void poll($).finally(() => {
+        isPolling = false
+      })
+    })
+    return next(e)
+  })
+
+  // La lista de tareas de Claude Code: se sigue por sus herramientas, de la sesión
+  // principal o de un subagente.
+  on('tool.call', { tool: 'TaskCreate' }, async ($, e, next) => {
+    const ran = await next(e)
+    const task = (ran.result as ToolResultOf<'TaskCreate'> | undefined)?.task
+    if (task) {
+      await setTasks($, tasks => [
+        ...tasks,
+        { id: task.id, subject: task.subject, activeForm: e.activeForm, status: 'pending' },
+      ])
+    }
+    return ran
+  })
+
+  on('tool.call', { tool: 'TaskUpdate' }, async ($, e, next) => {
+    const ran = await next(e)
+    if ((ran.result as ToolResultOf<'TaskUpdate'> | undefined)?.success) {
+      await setTasks($, tasks =>
+        e.status === 'deleted'
+          ? tasks.filter(t => t.id !== e.taskId)
+          : tasks.map(t =>
+              t.id === e.taskId
+                ? {
+                    ...t,
+                    status: e.status && e.status !== 'deleted' ? e.status : t.status,
+                    subject: e.subject ?? t.subject,
+                    activeForm: e.activeForm ?? t.activeForm,
+                  }
+                : t,
+            ),
+      )
+    }
+    return ran
+  })
+
+  on('tool.call', { tool: 'TodoWrite' }, async ($, e, next) => {
+    const ran = await next(e)
+    if (!ran.deny && !ran.isError) {
+      const tasks = e.todos.map((t, i) => ({
+        id: `todo-${i}`,
+        subject: t.content,
+        activeForm: t.activeForm,
+        status: t.status,
+      }))
+      const now = await $.clock.now()
+      await update($, board, b => ({ ...b, tasks, tasksChangedAt: now }))
+    }
+    return ran
+  })
+
+  // Atajo: ctrl+x a abre o cierra el panel, desde el prompt o con el panel enfocado.
+  on('ui.key', { key: TOGGLE_KEY }, async $ => {
+    await togglePane($)
+    return {}
+  })
+
+  on('command.run', { command: 'agentes' }, async $ => {
+    const isOpen = await togglePane($)
+    return { text: isOpen ? 'Panel de subagentes abierto.' : 'Panel de subagentes cerrado.' }
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const b = await read($, board)
+    if (!b.isVisible || e.props.hasSurvey) return next(e)
+
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const active = b.rows.filter(r => ACTIVE.has(r.status))
+    const done = b.rows.length - active.length
+    const cost = b.rows.reduce((n, r) => n + (r.costUsd ?? 0), 0)
+    const parts = active.slice(0, 3).map(r => `${r.type} ${fmtElapsed(elapsedOf(r, b.now))}`)
+    if (active.length > 3) parts.push(`+${active.length - 3}`)
+    const head =
+      active.length > 0
+        ? `Subagentes: ${active.length} corriendo`
+        : done > 0
+          ? `Subagentes: ${done} terminados`
+          : undefined
+    const doneTasks = b.tasks.filter(t => !isTaskOpen(t)).length
+    const current = b.tasks.find(t => t.status === 'in_progress')
+
+    return (
+      <Box flexDirection="column">
+        {b.tasks.length > 0 && (
+          <Text wrap="truncate-end">
+            Tareas {doneTasks}/{b.tasks.length} <Text color="success">{progressBar(doneTasks, b.tasks.length, 20)}</Text>{' '}
+            {Math.round((100 * doneTasks) / b.tasks.length)}%
+            <Text color="warning">{current ? ` · ${current.activeForm ?? current.subject}` : ''}</Text>
+          </Text>
+        )}
+        <Box>
+          <Text dimColor wrap="truncate-end">
+            {[head, ...parts].filter(Boolean).join(' · ') || 'Sin subagentes'} · {fmtCost(cost)} estimado{' '}
+          </Text>
+          <Button key="detalle" label="detalle" onPress={() => togglePane($)} />
+        </Box>
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const b = await read($, board)
+    if (b.rows.length === 0 && b.tasks.length === 0) {
+      return (
+        <Box>
+          <Text dimColor>Sin subagentes en el último minuto.</Text>
+        </Box>
+      )
+    }
+    const running = b.rows.filter(r => ACTIVE.has(r.status))
+    const finished = b.rows.filter(r => !ACTIVE.has(r.status))
+    const planned = b.tasks.filter(t => t.status === 'pending')
+    const costs = b.rows.flatMap(r => (r.costUsd === undefined ? [] : [r.costUsd]))
+    const tokens = b.rows.reduce((n, r) => n + r.tokens, 0)
+    const firstStart = Math.min(...b.rows.map(r => r.startedAt))
+    const lastEnd = running.length > 0 ? b.now : Math.max(...b.rows.map(r => r.endedAt ?? b.now))
+    const doneTasks = b.tasks.filter(t => !isTaskOpen(t)).length
+    // La barra ocupa el ancho de la tarjeta: el panel menos sus márgenes (1 + 3),
+    // el muñequito (9) y su separación (1).
+    const barWidth = Math.max(10, (e.props.bodyColumns || 40) - 14)
+
+    const stat = (label: string, value: string) => (
+      <Box key={label} flexDirection="column" borderStyle="round" borderDimColor paddingX={1} flexGrow={1}>
+        <Text dimColor>{label}</Text>
+        <Text bold>{value}</Text>
+      </Box>
+    )
+    const agentCard = (r: AgentRow) => {
+      const isActive = ACTIVE.has(r.status)
+      const color = AGENT_COLORS[b.rows.indexOf(r) % AGENT_COLORS.length]
+      // Las patitas alternan cada segundo mientras corre.
+      const legs = CLAWD_LEGS[isActive ? Math.floor(b.now / 1000) % 2 : 0]
+      const glyph = isActive ? '●' : r.status === 'completed' ? '✓' : '✗'
+      return (
+        <Box key={r.id} marginBottom={1}>
+          {/* Sin ancho fijo: el motor mide algunos bloques más anchos de lo que la
+              terminal los dibuja. */}
+          <Box flexDirection="column" flexShrink={0} marginRight={1}>
+            {[...CLAWD_BODY, legs].map((line, i) => (
+              <Text key={String(i)} color={color} dimColor={!isActive}>
+                {line}
+              </Text>
+            ))}
+          </Box>
+          <Box flexDirection="column" width={barWidth}>
+            <Box justifyContent="space-between">
+              <Text bold wrap="truncate-end">
+                {r.description}
+              </Text>
+              <Text color={r.status === 'completed' || isActive ? 'success' : 'error'}> {glyph}</Text>
+            </Box>
+            <Text wrap="truncate-end">
+              <Text color={color}>{r.type}</Text>
+              <Text dimColor>
+                {' '}
+                {prettyModel(r.model)}
+                {r.effort ? ` · ${r.effort}` : ''}
+              </Text>
+            </Text>
+            <Box justifyContent="space-between">
+              <Text dimColor>{STATUS_LABEL[r.status] ?? r.status}</Text>
+              <Text dimColor wrap="truncate-start">
+                ctx {r.contextPct ?? '?'}% · {fmtTokens(r.tokens)}{' '}
+                {r.costUsd === undefined ? '' : `${fmtCost(r.costUsd)} `}
+                {fmtElapsed(elapsedOf(r, b.now))}
+              </Text>
+            </Box>
+            {/* Terminado: barra llena. Corriendo: el contexto usado, atenuado. */}
+            <Text>
+              {isActive ? (
+                <Text dimColor>{thinBar(r.contextPct ?? 0, 100, barWidth)}</Text>
+              ) : (
+                <Text color={r.status === 'completed' ? color : 'error'}>{thinBar(1, 1, barWidth)}</Text>
+              )}
+            </Text>
+          </Box>
+        </Box>
+      )
+    }
+
+    return (
+      <Box flexDirection="column" paddingLeft={1} paddingRight={3}>
+        {b.rows.length > 0 && (
+          <Box marginBottom={1}>
+            {stat('Costo', costs.length > 0 ? fmtCost(costs.reduce((n, c) => n + c, 0)) : 's/d')}
+            {stat('Tokens', fmtTokens(tokens))}
+            {stat('Tiempo', fmtElapsed(lastEnd - firstStart))}
+          </Box>
+        )}
+        {b.tasks.length > 0 && (
+          <Box flexDirection="column" marginBottom={1}>
+            <Text dimColor>
+              Tareas · {doneTasks}/{b.tasks.length}
+            </Text>
+            <Text color="success">{thinBar(doneTasks, b.tasks.length, barWidth + 10)}</Text>
+            {b.tasks
+              .filter(t => t.status !== 'pending')
+              .map(t => (
+                <Text key={t.id} wrap="truncate-end">
+                  <Text color={t.status === 'completed' ? 'success' : 'warning'}>
+                    {t.status === 'completed' ? '✓' : '▶'}
+                  </Text>
+                  <Text dimColor={t.status === 'completed'}> {t.subject}</Text>
+                </Text>
+              ))}
+          </Box>
+        )}
+        {running.length > 0 && <Text dimColor>Corriendo · {running.length}</Text>}
+        {running.map(agentCard)}
+        {finished.length > 0 && (
+          <Button
+            key="toggle-finished"
+            plain
+            label={`${b.isFinishedCollapsed ? '▸' : '▾'} Terminados · ${finished.length}`}
+            onPress={() => update($, board, prev => ({ ...prev, isFinishedCollapsed: !prev.isFinishedCollapsed }))}
+          />
+        )}
+        {!b.isFinishedCollapsed && finished.map(agentCard)}
+        {planned.length > 0 && <Text dimColor>Planeados · {planned.length}</Text>}
+        {planned.map(t => (
+          <Text key={t.id} dimColor wrap="truncate-end">
+            ◷ {t.subject}
+          </Text>
+        ))}
+        <Text dimColor>Costos estimados, no son la factura.</Text>
+      </Box>
+    )
+  })
+}

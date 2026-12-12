@@ -49,8 +49,9 @@ const board = atom(
     opened: [],
     collapsed: ['backlog'],
     draft: '',
+    confirming: '',
   } as Board,
-  { shape: 'board-3' },
+  { shape: 'board-4' },
 )
 
 const toPosix = (p: string) => p.replace(/\\/g, '/')
@@ -193,6 +194,50 @@ async function addToBacklog($: EngineInterface, raw: string) {
   await $.ui.toast(`Anotado en el backlog: ${text}`)
 }
 
+// Saca de `text` el ítem de `section` con esa clave, con sus líneas con sangría; undefined si no está.
+function removeItem(text: string, section: SectionKey, key: string) {
+  const lines = text.split('\n')
+  let current: SectionKey | undefined = section === 'backlog' ? 'backlog' : undefined
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? ''
+    const heading = section === 'backlog' ? null : /^##\s+(.*)$/.exec(line)
+    if (heading) {
+      const name = (heading[1] ?? '').toLowerCase()
+      current = name.startsWith('ahora') ? 'now' : name.startsWith('te toca') ? 'you' : /^pr[oó]ximo/.test(name) ? 'next' : undefined
+      continue
+    }
+    const start = current === section ? /^(?:[-*]|\d+\.)\s+(.*)$/.exec(line.replace(/\r$/, '')) : null
+    if (!start) continue
+    let end = i + 1
+    let body = start[1] ?? ''
+    for (; end < lines.length && /^\s+\S/.test(lines[end] ?? ''); end++) body += ` ${(lines[end] ?? '').trim()}`
+    if (`${section}:${splitItem(body).title}` === key) {
+      lines.splice(i, end - i)
+      return lines.join('\n')
+    }
+  }
+  return undefined
+}
+
+// Borra el ítem de su archivo; con `ifVersion`, si un agente lo tocó mientras tanto, no pisa su cambio.
+async function discardItem($: EngineInterface, section: SectionKey, item: Item) {
+  const path = `${(await read($, board)).root}/${section === 'backlog' ? 'BACKLOG' : 'STATUS'}.local.md`
+  try {
+    const stat = await $.fs.stat(path)
+    const body = removeItem(await $.fs.read(path), section, item.key)
+    if (body === undefined) {
+      await $.ui.toast('No encontré ese pendiente en el archivo: ya cambió.')
+    } else {
+      await $.fs.write(path, body, { ifVersion: stat.version ?? 0 })
+      await $.ui.toast(`Descartado: ${item.title}`)
+    }
+  } catch (err) {
+    await $.ui.toast(`No pude descartar (¿cambió mientras tanto?): ${err instanceof Error ? err.message : String(err)}`)
+  }
+  await update($, board, prev => ({ ...prev, confirming: '' }))
+  await load($)
+}
+
 async function isPaneOpen($: EngineInterface) {
   return (await $.ui.panes()).some(p => p.id === PANE)
 }
@@ -322,11 +367,32 @@ export const register: Register = on => {
                 <Text>{item.title}</Text>
               )}
             </Box>
-            {section !== 'you' && (
-              <Box flexShrink={0} marginLeft={1}>
-                <Button key={`go:${item.key}`} plain label="▶ Start" onPress={() => start(section, item)} />
-              </Box>
-            )}
+            <Box flexShrink={0} marginLeft={1}>
+              {b.confirming === item.key ? (
+                <Box>
+                  <Text color="#f85149">¿Borrar? </Text>
+                  <Button key={`del-yes:${item.key}`} plain label="Sí" onPress={() => discardItem($, section, item)} />
+                  <Text> </Text>
+                  <Button
+                    key={`del-no:${item.key}`}
+                    plain
+                    label="No"
+                    onPress={() => update($, board, prev => ({ ...prev, confirming: '' }))}
+                  />
+                </Box>
+              ) : (
+                <Box>
+                  {section !== 'you' && <Button key={`go:${item.key}`} plain label="🚀" onPress={() => start(section, item)} />}
+                  {section !== 'you' && <Text> </Text>}
+                  <Button
+                    key={`del:${item.key}`}
+                    plain
+                    label="🗑️"
+                    onPress={() => update($, board, prev => ({ ...prev, confirming: item.key }))}
+                  />
+                </Box>
+              )}
+            </Box>
           </Box>
           {item.detail && (
             <Box paddingLeft={3}>

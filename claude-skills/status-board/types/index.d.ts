@@ -22,6 +22,7 @@ export type Board = {
   collapsed: SectionKey[]
   // Lo que se está tipeando para anotar en el backlog.
   draft: string
+  confirming: string
 }
 
 declare module 'claude-code' {

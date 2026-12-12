@@ -128,3 +128,25 @@ test('anota una idea al final del backlog sin pisar lo que había', async ($, on
   expect(JSON.stringify(written)).toContain('"ifVersion":3')
   await ui.unmount()
 })
+
+test('descartar pide confirmación y borra el ítem con sus líneas de continuación', async ($, on) => {
+  const writes: string[] = []
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false, version: 5 } }))
+  on('fs.write', (_, e) => {
+    writes.push(JSON.stringify(e))
+    return { value: undefined as never }
+  })
+  const ui = await openBoard($, on, { 'STATUS.local.md': STATUS, 'BACKLOG.local.md': BACKLOG })
+  await ui.press({ key: 'del:you:Atlassian' })
+  expect(writes).toHaveLength(0)
+  await ui.press({ key: 'del-yes:you:Atlassian' })
+
+  expect(writes).toHaveLength(1)
+  const written = writes[0] ?? ''
+  expect(written).toContain('STATUS.local.md')
+  expect(written).not.toContain('Atlassian')
+  expect(written).not.toContain('Authenticate')
+  expect(written).toContain('Reiniciar Claude Code')
+  expect(written).toContain('"ifVersion":5')
+  await ui.unmount()
+})

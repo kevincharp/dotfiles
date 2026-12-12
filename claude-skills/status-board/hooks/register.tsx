@@ -10,10 +10,10 @@ const SNIPPET_CHARS = 110
 
 const ORDER: SectionKey[] = ['now', 'you', 'next', 'backlog']
 const SECTIONS: Record<SectionKey, { label: string; hint: string; color: string }> = {
-  now: { label: 'AHORA', hint: 'En lo que se está trabajando', color: '#a371f7' },
-  you: { label: 'TE TOCA A VOS', hint: 'Lo que solo vos podés hacer', color: '#d97757' },
-  next: { label: 'PRÓXIMO', hint: 'Lo que sigue, en este orden', color: '#7c8cf8' },
-  backlog: { label: 'BACKLOG', hint: 'Ideas guardadas, sin fecha', color: '#f85149' },
+  now: { label: '🚧 AHORA', hint: 'En lo que se está trabajando', color: '#a371f7' },
+  you: { label: '🙋 TE TOCA A VOS', hint: 'Lo que solo vos podés hacer', color: '#d97757' },
+  next: { label: '🔜 PRÓXIMO', hint: 'Lo que sigue, en este orden', color: '#7c8cf8' },
+  backlog: { label: '📥 BACKLOG', hint: 'Ideas guardadas, sin fecha', color: '#f85149' },
 }
 const SOURCES: Record<SectionKey, string> = {
   now: 'sección Ahora del STATUS.local.md',

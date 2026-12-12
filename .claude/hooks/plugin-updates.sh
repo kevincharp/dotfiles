@@ -42,7 +42,8 @@ refresh() {
             [ -n "$source" ] || continue
             dir="${source#./}"
             latest=$(git -C "$repo" show "FETCH_HEAD:${dir:+${dir%/}/}.claude-plugin/plugin.json" 2>/dev/null | jqr '.version // empty')
-            [ -n "$latest" ] && printf '%s\t%s\t%s\n' "$id" "$marketplace" "$latest" >>"$body"
+            # La versión viene del remoto y termina en el aviso: solo caracteres de versión.
+            [[ $latest =~ ^[0-9A-Za-z.+_-]{1,64}$ ]] && printf '%s\t%s\t%s\n' "$id" "$marketplace" "$latest" >>"$body"
         done < <(jqr --arg m "$marketplace" '.plugins | keys[] | select(endswith("@" + $m))' "$installed")
     done < <(jqr '.extraKnownMarketplaces // {} | to_entries[] | select(.value.autoUpdate == false) | .key' "$config_dir/settings.json")
     # Si ningún remoto respondió, el caché queda como estaba y se reintenta en

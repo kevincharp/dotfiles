@@ -280,7 +280,7 @@ export const register: Register = on => {
             </Box>
             {section !== 'you' && (
               <Box flexShrink={0} marginLeft={1}>
-                <Button key={`go:${item.key}`} plain label="▶ Encarar" onPress={() => start(section, item)} />
+                <Button key={`go:${item.key}`} plain label="▶ Start" onPress={() => start(section, item)} />
               </Box>
             )}
           </Box>

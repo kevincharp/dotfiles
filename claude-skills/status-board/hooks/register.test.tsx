@@ -93,7 +93,7 @@ test('avisa si el proyecto no tiene STATUS ni BACKLOG', async ($, on) => {
   await ui.unmount()
 })
 
-test('Encarar manda el pendiente a la sesión, salvo los que te tocan a vos', async ($, on) => {
+test('Start manda el pendiente a la sesión, salvo los que te tocan a vos', async ($, on) => {
   const sent: string[] = []
   on('prompt.submit', (_, e) => {
     sent.push(e.text)

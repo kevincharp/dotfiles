@@ -102,7 +102,8 @@
     "security-guidance@claude-plugins-official": true,
     "watch@claude-video": true,
     "librarian@kevincharp-dotfiles": true,
-    "agent-board@kevincharp-dotfiles": true
+    "agent-board@kevincharp-dotfiles": true,
+    "cc-plugin-you-should-know@builtin": true
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {

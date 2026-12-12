@@ -294,6 +294,26 @@ otra herramienta en la máquina que lea `CC` (make, cargo build scripts,
 node-gyp…) va a compilar vía zig-como-gnu en vez de cl.exe/MSVC. Aceptado a
 propósito: la alternativa es no tener resaltado de sintaxis en Windows.
 
+#### Parsers que no bajan en Windows: CRYPT_E_NO_REVOCATION_CHECK
+
+Detrás del proxy corporativo, nvim abre con un error por parser:
+`[nvim-treesitter/install/<lang>] error: Error during download: curl: (35)
+schannel ... CRYPT_E_NO_REVOCATION_CHECK`. El curl de Windows usa schannel, que
+consulta la revocación del certificado; el proxy inspecciona TLS con su propia
+CA y esa consulta no se puede hacer, así que la descarga falla y no hay
+resaltado.
+
+`nvim/curl/_curlrc` lleva `ssl-no-revoke`, y `lua/plugins/treesitter.lua` apunta
+`CURL_HOME` a esa carpeta solo en Windows. `CURL_HOME` se setea dentro de nvim y
+lo heredan todos los procesos que nvim lanza (treesitter, Mason, `:!`,
+`:terminal`/toggleterm), no el curl de las terminales abiertas fuera de nvim: no
+se toca `~/.curlrc` ni el resto de la máquina, que sigue chequeando revocación.
+Como curl usa el primer archivo de config que encuentra y `CURL_HOME` va primero,
+dentro de nvim deja de leerse un `%USERPROFILE%\_curlrc` propio (hoy no hay ninguno).
+
+Probado a mano solo el curl suelto: a `https://github.com` pasa de fallar a HTTP
+200 con ese `_curlrc`. Falta comprobar de punta a punta que nvim baje los parsers.
+
 ## Chrome duplicado en "Aplicaciones predeterminadas → Web"
 
 El `.rpm` oficial de Google instala **dos** `.desktop` en

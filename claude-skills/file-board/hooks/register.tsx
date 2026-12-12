@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Activity, Entry, Files, Touch } from '../types'
+import type { Activity, Entry, Files, Tick, Touch } from '../types'
 
 const PANE = 'file-board'
 const MAX_TREE_ROWS = 300
@@ -11,7 +11,7 @@ const MAX_RESULTS = 30
 const SHIMMER_MS = 4000
 const TICK_MS = 100
 
-// Los colores de la leyenda: leído, editado, sin commitear, commiteado.
+// Leído, editado y sin commitear van en la leyenda; commiteado, solo en su etiqueta.
 const READ = '#bc8cff'
 const EDIT = '#f0883e'
 const DIRTY = '#e3b341'
@@ -36,12 +36,14 @@ const files = atom(
     allFiles: [],
     showSizes: false,
     showHidden: true,
-    clock: 0,
   } as Files,
-  { shape: 'files-2' },
+  { shape: 'files-3' },
 )
+const tick = atom({ plugin: 'file-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
+// Sin brillo, el reloj avanza cada medio minuto: alcanza para "hace 3m" y la antigüedad.
+const AGE_TICK_MS = 30_000
 
-// Etiqueta corta y color por extensión, como los íconos del video.
+// Etiqueta corta y color por extensión.
 const EXT_BADGES: Record<string, [string, string]> = {
   js: ['JS', '#e3b341'],
   mjs: ['JS', '#e3b341'],
@@ -74,8 +76,10 @@ const ancestors = (rel: string) => {
   const parts = rel.split('/').slice(0, -1)
   return ['', ...parts.map((_, i) => parts.slice(0, i + 1).join('/'))]
 }
-const isDirty = (f: Files, rel: string) =>
-  f.dirty.some(d => d === rel || (d.endsWith('/') && rel.startsWith(d)) || d.startsWith(`${rel}/`))
+// Una carpeta nueva llega de git como `carpeta/`, sin sus archivos.
+const isDirtyIn = (dirty: readonly string[], rel: string) =>
+  dirty.some(d => d === rel || (d.endsWith('/') && rel.startsWith(d)) || d.startsWith(`${rel}/`))
+const isDirty = (f: Files, rel: string) => isDirtyIn(f.dirty, rel)
 
 const fmtAge = (ms: number) => {
   const m = Math.floor(ms / 60_000)
@@ -97,7 +101,8 @@ async function loadDir($: EngineInterface, root: string, rel: string): Promise<E
 async function refreshGit($: EngineInterface) {
   const f = await read($, files)
   if (!f.root) return
-  const st = await $.process.run(['git', '-C', f.root, 'status', '--porcelain=v1', '-b'])
+  // quotePath=false: sin eso git escapa las tildes (`t\303\251cnicas.md`).
+  const st = await $.process.run(['git', '-C', f.root, '-c', 'core.quotePath=false', 'status', '--porcelain=v1', '-b'])
   if (st.exitCode !== 0) {
     await update($, files, prev => ({ ...prev, isRepo: false, branch: '', dirty: [] }))
     return
@@ -118,13 +123,13 @@ async function refreshGit($: EngineInterface) {
     ahead,
     behind,
     dirty,
-    seenDirty: [...new Set([...prev.seenDirty, ...prev.touched.map(t => t.path).filter(p => dirty.includes(p))])],
+    seenDirty: [...new Set([...prev.seenDirty, ...prev.touched.map(t => t.path).filter(p => isDirtyIn(dirty, p))])],
   }))
 }
 
 async function loadAllFiles($: EngineInterface) {
   const f = await read($, files)
-  const ls = await $.process.run(['git', '-C', f.root, 'ls-files', '--cached', '--others', '--exclude-standard'])
+  const ls = await $.process.run(['git', '-C', f.root, '-c', 'core.quotePath=false', 'ls-files', '--cached', '--others', '--exclude-standard'])
   const allFiles = ls.exitCode === 0 ? ls.stdout.split('\n').filter(Boolean).slice(0, 20_000) : []
   await update($, files, prev => ({ ...prev, allFiles }))
 }
@@ -151,7 +156,6 @@ async function track($: EngineInterface, activity: Activity, touched?: Touch) {
     return {
       ...prev,
       now: activity,
-      clock: activity.at,
       touched: merged ? [merged, ...others].slice(0, 50) : prev.touched,
     }
   })
@@ -159,7 +163,7 @@ async function track($: EngineInterface, activity: Activity, touched?: Touch) {
 
 async function finish($: EngineInterface) {
   const clock = await $.clock.now()
-  await update($, files, prev => (prev.now ? { ...prev, now: { ...prev.now, isDone: true, at: clock }, clock } : prev))
+  await update($, files, prev => (prev.now ? { ...prev, now: { ...prev.now, isDone: true, at: clock } } : prev))
 }
 
 async function beforeFileTool($: EngineInterface, verb: 'read' | 'edit', abs: string) {
@@ -183,45 +187,56 @@ async function isPaneOpen($: EngineInterface) {
   return (await $.ui.panes()).some(p => p.id === PANE)
 }
 
+// Carga la raíz de la sesión desde cero; `$.session.root()` sigue a un /cd.
+async function loadRoot($: EngineInterface, root: string) {
+  const prefix = await $.process.run(['git', '-C', root, 'rev-parse', '--show-prefix'])
+  const listing = await loadDir($, root, '')
+  await update($, files, prev => ({
+    ...prev,
+    root,
+    repoPrefix: prefix.exitCode === 0 ? prefix.stdout.trim() : '',
+    expanded: prev.root === root ? prev.expanded : [],
+    listings: { ...(prev.root === root ? prev.listings : {}), '': listing },
+    allFiles: prev.root === root ? prev.allFiles : [],
+  }))
+}
+
 async function togglePane($: EngineInterface) {
   if (await isPaneOpen($)) {
     await $.ui.close({ id: PANE })
     return false
   }
+  const root = toPosix(await $.session.root())
+  if (root !== (await read($, files)).root) await loadRoot($, root)
   await refreshGit($)
+  const now = await $.clock.now()
+  await update($, tick, () => ({ now }))
   await $.ui.open({ id: PANE, title: 'Archivos' })
   return true
+}
+
+// Con el panel cerrado no escribe nada; abierto, cada 100 ms mientras hay brillo.
+async function advanceClock($: EngineInterface) {
+  if (!(await isPaneOpen($))) return
+  const [f, t, now] = await Promise.all([read($, files), read($, tick), $.clock.now()])
+  const isShimmering = !!f.now && f.now.verb !== 'search' && (!f.now.isDone || now - f.now.at < SHIMMER_MS + TICK_MS)
+  if (isShimmering || now - t.now >= AGE_TICK_MS) await update($, tick, () => ({ now }))
 }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'archivos', description: 'Abre o cierra el panel de archivos (atajo: alt+e)' })
-    // La raíz del proyecto, no el cwd: un /cd o un cd de la terminal no la mueven.
-    const root = toPosix(await $.session.root().catch(() => e.cwd))
-    const prefix = await $.process.run(['git', '-C', root, 'rev-parse', '--show-prefix'])
-    const listing = await loadDir($, root, '')
-    const clock = await $.clock.now()
-    await update($, files, prev => ({
-      ...prev,
-      root,
-      repoPrefix: prefix.exitCode === 0 ? prefix.stdout.trim() : '',
-      listings: { ...prev.listings, '': listing },
-      clock,
-    }))
+    // La raíz de la sesión, no `e.cwd`: ese puede ser donde quedó la terminal de Bash.
+    await loadRoot($, toPosix(await $.session.root().catch(() => e.cwd)))
+    const now = await $.clock.now()
+    await update($, tick, () => ({ now }))
     if (e.isInteractive) {
       await refreshGit($)
-      // El reloj solo avanza mientras hay un brillo que animar: si no, no redibuja.
       let isTicking = false
       $.clock.every(TICK_MS, () => {
         if (isTicking) return
         isTicking = true
-        void (async () => {
-          const f = await read($, files)
-          if (f.now && f.now.verb !== 'search') {
-            const now = await $.clock.now()
-            if (!f.now.isDone || now - f.now.at < SHIMMER_MS + TICK_MS) await update($, files, prev => ({ ...prev, clock: now }))
-          }
-        })().finally(() => {
+        void advanceClock($).finally(() => {
           isTicking = false
         })
       })
@@ -229,42 +244,55 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // try/finally: si la herramienta falla, la tarjeta no queda en "AHORA".
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     const rel = await beforeFileTool($, 'read', e.file_path)
-    const ran = await next(e)
-    await afterFileTool($, 'read', rel)
-    return ran
+    try {
+      return await next(e)
+    } finally {
+      await afterFileTool($, 'read', rel)
+    }
   })
   on('tool.call', { tool: 'Edit' }, async ($, e, next) => {
     const rel = await beforeFileTool($, 'edit', e.file_path)
-    const ran = await next(e)
-    await afterFileTool($, 'edit', rel)
-    return ran
+    try {
+      return await next(e)
+    } finally {
+      await afterFileTool($, 'edit', rel)
+    }
   })
   on('tool.call', { tool: 'Write' }, async ($, e, next) => {
     const rel = await beforeFileTool($, 'edit', e.file_path)
-    const ran = await next(e)
-    await afterFileTool($, 'edit', rel)
-    return ran
+    try {
+      return await next(e)
+    } finally {
+      await afterFileTool($, 'edit', rel)
+    }
   })
   on('tool.call', { tool: 'NotebookEdit' }, async ($, e, next) => {
     const rel = await beforeFileTool($, 'edit', e.notebook_path)
-    const ran = await next(e)
-    await afterFileTool($, 'edit', rel)
-    return ran
+    try {
+      return await next(e)
+    } finally {
+      await afterFileTool($, 'edit', rel)
+    }
   })
 
   on('tool.call', { tool: 'Grep' }, async ($, e, next) => {
     await track($, { verb: 'search', target: e.pattern, at: await $.clock.now(), isDone: false })
-    const ran = await next(e)
-    await finish($)
-    return ran
+    try {
+      return await next(e)
+    } finally {
+      await finish($)
+    }
   })
   on('tool.call', { tool: 'Glob' }, async ($, e, next) => {
     await track($, { verb: 'search', target: e.pattern, at: await $.clock.now(), isDone: false })
-    const ran = await next(e)
-    await finish($)
-    return ran
+    try {
+      return await next(e)
+    } finally {
+      await finish($)
+    }
   })
 
   // Un comando puede commitear, cambiar de rama o crear archivos.
@@ -287,6 +315,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)
     const f = await read($, files)
+    const clock = (await read($, tick)).now
     const width = Math.max(30, (e.props.bodyColumns || 50) - 2)
 
     const extBadge = (name: string) => {
@@ -316,7 +345,7 @@ export const register: Register = on => {
       return isDirty(f, rel) ? DIRTY : undefined
     }
     const isHot = (rel: string) =>
-      !!f.now && f.now.verb !== 'search' && f.now.target === rel && (!f.now.isDone || f.clock - f.now.at < SHIMMER_MS)
+      !!f.now && f.now.verb !== 'search' && f.now.target === rel && (!f.now.isDone || clock - f.now.at < SHIMMER_MS)
     // Una franja clara de tres letras que cruza el nombre en el color de lo que hace.
     const fileName = (rel: string, name: string, bold = false) => {
       if (!isHot(rel)) return (
@@ -325,7 +354,7 @@ export const register: Register = on => {
         </Text>
       )
       const color = f.now?.verb === 'edit' ? EDIT : READ
-      const pos = (Math.floor(f.clock / 60) % (name.length + 8)) - 4
+      const pos = (Math.floor(clock / 60) % (name.length + 8)) - 4
       return (
         <Text bold>
           {[...name].map((ch, i) => (
@@ -350,7 +379,7 @@ export const register: Register = on => {
             </Box>
             <Box flexDirection="column" flexGrow={1}>
               <Text color={nowColor} bold dimColor={f.now.isDone}>
-                {!f.now.isDone ? "AHORA" : f.clock - f.now.at < 60_000 ? "RECIÉN" : `HACE ${fmtAge(f.clock - f.now.at).toUpperCase()}`}
+                {!f.now.isDone ? "AHORA" : clock - f.now.at < 60_000 ? "RECIÉN" : `HACE ${fmtAge(clock - f.now.at).toUpperCase()}`}
               </Text>
               <Text bold wrap="truncate-middle">
                 Claude {f.now.isDone ? doneVerbs[f.now.verb] : `está ${verbs[f.now.verb]}`}{' '}
@@ -439,7 +468,7 @@ export const register: Register = on => {
       const t = f.touched.find(x => x.path === rel)
       if (t && !entry.isDir) return touchState(t)
       if (entry.isDir) return <Text> </Text>
-      return <Text dimColor>{f.showSizes ? fmtSize(entry.size) : fmtAge(f.clock - entry.mtimeMs)}</Text>
+      return <Text dimColor>{f.showSizes ? fmtSize(entry.size) : fmtAge(clock - entry.mtimeMs)}</Text>
     }
 
     // Árbol: solo las carpetas abiertas, con tope de filas para no trabar el panel.
@@ -504,7 +533,8 @@ export const register: Register = on => {
             value={f.query}
             onInput={async value => {
               await update($, files, prev => ({ ...prev, query: value }))
-              if ((await read($, files)).allFiles.length === 0) await loadAllFiles($)
+              const cur = await read($, files)
+              if (cur.isRepo && cur.allFiles.length === 0) await loadAllFiles($)
             }}
             onSubmit={() => undefined}
           />

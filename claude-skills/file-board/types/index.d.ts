@@ -37,11 +37,13 @@ export type Files = {
   allFiles: string[]
   showSizes: boolean
   showHidden: boolean
-  clock: number
 }
+
+// Aparte de Files: el reloj se escribe seguido mientras dura un brillo.
+export type Tick = { now: number }
 
 declare module 'claude-code' {
   interface PluginState {
-    'file-board': { files: Shaped<Files> }
+    'file-board': { files: Shaped<Files>; tick: Shaped<Tick> }
   }
 }

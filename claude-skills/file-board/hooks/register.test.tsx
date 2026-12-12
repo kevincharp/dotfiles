@@ -14,6 +14,7 @@ test('sigue lo que Claude lee, edita y commitea', async ($, on) => {
   const clock = mock.clock(on)
   let status = '## main...origin/main\n'
   on('command.register', () => ({ value: { command: 'archivos' } }))
+  on('ui.panes', () => ({ value: [] }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.list', (_, e) => ({
     value: e.path === '/repo' ? [entry('src', 'dir'), entry('README.md', 'file')] : [entry('app.ts', 'file')],
@@ -74,5 +75,33 @@ test('un archivo fuera del proyecto se muestra en la tarjeta pero no en la lista
   expect((await ui.find({ type: 'Text', text: /Claude leyó hosts/ }))?.text).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /TOCADOS POR CLAUDE/ })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: /sin git/ }))?.text).toBeTruthy()
+  await ui.unmount()
+})
+
+test('un archivo nuevo en una carpeta nueva pasa a commiteado tras el commit', async ($, on) => {
+  mock.clock(on)
+  let status = '## main\n?? nuevo/\n'
+  on('command.register', () => ({ value: { command: 'archivos' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', () => ({ value: [] }))
+  on('process.run', (_, e) => {
+    const stdout = e.argv.includes('status') ? status : ''
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('tool.call', { tool: 'Write' }, () => ({ result: {} }) as never)
+  on('tool.call', { tool: 'Bash' }, () => ({ result: {} }) as never)
+  const callTool = $.tool.call as unknown as (input: Record<string, unknown>) => Promise<unknown>
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: false })
+  // git informa la carpeta nueva entera (`?? nuevo/`), sin listar sus archivos.
+  await callTool({ tool: 'Write', file_path: '/repo/nuevo/mod.ts', content: 'x' })
+  let ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Text', text: /sin commitear/ }))?.text).toBeTruthy()
+  await ui.unmount()
+
+  status = '## main\n'
+  await callTool({ tool: 'Bash', command: 'git commit -m x' })
+  ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Text', text: /commiteado/ }))?.text).toBeTruthy()
   await ui.unmount()
 })

@@ -22,6 +22,8 @@ const SOURCES: Record<SectionKey, string> = {
   backlog: 'BACKLOG.local.md',
 }
 const SHIMMER_TICK_MS = 100
+// Los glifos del spinner de Claude, de ida y vuelta.
+const SPINNER = ['·', '✢', '✳', '∗', '✻', '✽', '✻', '∗', '✳', '✢']
 const CODE = '#39c5cf'
 
 const tick = atom({ plugin: 'status-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
@@ -301,7 +303,7 @@ export const register: Register = on => {
     const itemRow = (section: SectionKey, item: Item, i: number) => {
       const isNow = section === 'now'
       const isOpen = isNow || b.opened.includes(item.key)
-      const mark = section === 'now' ? '▶' : section === 'you' ? '☐' : section === 'next' ? `${item.num ?? i + 1}.` : '○'
+      const mark = section === 'now' ? SPINNER[Math.floor(t.now / 120) % SPINNER.length]! : section === 'you' ? '☐' : section === 'next' ? `${item.num ?? i + 1}.` : '○'
       const snippet = plain(item.detail)
       return (
         <Box key={item.key} flexDirection="column">

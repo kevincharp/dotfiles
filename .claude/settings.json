@@ -66,6 +66,10 @@
           {
             "type": "command",
             "command": "bash ~/.dotfiles/.claude/hooks/read-status.sh"
+          },
+          {
+            "type": "command",
+            "command": "bash ~/.dotfiles/.claude/hooks/plugin-updates.sh"
           }
         ]
       }

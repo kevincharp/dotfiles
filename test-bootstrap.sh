@@ -903,6 +903,40 @@ if has_cmd jq && [[ -f "$_stop" ]]; then
 else
     test_warn "hook Stop" "sin jq: no se probó el comportamiento"
 fi
+
+# Comportamiento del hook de updates de plugins: sin red (remoto file://),
+# avisa de una versión nueva, calla si está al día y sin plugins no falla.
+_upd="$_repo_root/.claude/hooks/plugin-updates.sh"
+if has_cmd jq && [[ -f "$_upd" ]]; then
+    _ud=$(mktemp -d)
+    _cfg="$_ud/config"
+    mkdir -p "$_ud/remote/.claude-plugin" "$_cfg/plugins/marketplaces"
+    printf '{"plugins":[{"name":"demo","source":"./"}]}' >"$_ud/remote/.claude-plugin/marketplace.json"
+    printf '{"name":"demo","version":"2.0.0"}' >"$_ud/remote/.claude-plugin/plugin.json"
+    (cd "$_ud/remote" && git init -q && git add . && git -c user.name=t -c user.email=t@t commit -qm init)
+    git clone -q "file://$_ud/remote" "$_cfg/plugins/marketplaces/mk"
+    printf '{"extraKnownMarketplaces":{"mk":{"autoUpdate":false}}}' >"$_cfg/settings.json"
+    _upd_installed() { printf '{"plugins":{"demo@mk":[{"scope":"user","version":"%s"}]}}' "$1" >"$_cfg/plugins/installed_plugins.json"; }
+    _upd_run() { CLAUDE_CONFIG_DIR="$_cfg" bash "$_upd" 2>/dev/null; echo "rc=$?"; }
+    _upd_fail=0
+    _uexpect() { [[ "$1" == *"$2"* ]] || { test_fail "hook de updates" "$3"; _upd_fail=1; }; }
+    _upd_installed 1.0.0
+    _upd_run >/dev/null
+    # La consulta corre en segundo plano: esperar el caché.
+    for _i in $(seq 50); do [[ -s "$_cfg/plugins/.updates-check" ]] && break; sleep 0.1; done
+    _uexpect "$(_upd_run)" "1.0.0 → 2.0.0" "con versión nueva debía avisar"
+    _upd_installed 2.0.0
+    _out=$(_upd_run)
+    [[ "$_out" == rc=0 ]] || { test_fail "hook de updates" "al día debía callar (salió: $_out)"; _upd_fail=1; }
+    rm -f "$_cfg/plugins/installed_plugins.json"
+    _uexpect "$(_upd_run)" rc=0 "sin plugins instalados debía salir con 0"
+    [[ $_upd_fail -eq 0 ]] && test_ok "hook de updates: avisa de versiones nuevas y calla si está al día"
+    rm -rf "$_ud"
+    unset -f _upd_installed _upd_run _uexpect
+    unset _ud _cfg _upd_fail _out _i
+else
+    test_warn "hook de updates" "sin jq: no se probó el comportamiento"
+fi
 unset _stop
 
 # ==============================================================================

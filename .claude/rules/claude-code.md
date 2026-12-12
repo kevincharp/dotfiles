@@ -65,6 +65,15 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   ítems, los topes de `docs/estado-trabajo.md`; del `BACKLOG.local.md` solo
   imprime cuántos ítems tiene y cuándo se revisó, y avisa si pasaron más de 21
   días),
+  `plugin-updates.sh` (`SessionStart`; avisa con un `systemMessage` si un
+  plugin de un marketplace con `"autoUpdate": false` tiene versión nueva, con
+  el comando para actualizarlo. Una vez por día consulta los remotos en segundo
+  plano con `git fetch` sobre el clon del marketplace (queda en `FETCH_HEAD`,
+  sin mover la rama; ssh sin preguntas y con timeout), así que una versión
+  recién salida se avisa en la sesión siguiente; sin red conserva lo que ya
+  sabía. En cada sesión compara el caché contra `installed_plugins.json`. Solo
+  ve plugins cuya fuente está en el repo del marketplace y que declaran
+  `version` en su `plugin.json`; lo prueba la sección 17 de `test-bootstrap.sh`),
   `verify-on-stop.sh` (`Stop`; si el repo versiona un `.claude/verify.sh`, lo
   corre al terminar cada turno y sale con 2 si falla, para que Claude lo
   arregle antes de terminar; con 1 la tarea quedaría como completa. Solo en

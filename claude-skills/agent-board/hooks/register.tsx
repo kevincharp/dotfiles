@@ -46,9 +46,27 @@ const isTaskOpen = (t: TaskRow) => t.status !== 'completed'
 // un agente puede cambiar de color cuando se reordena la lista.
 const AGENT_COLORS = ['#3fb950', '#58a6ff', '#d29922', '#bc8cff', '#f778ba', '#39c5cf']
 
-// El muñequito de la pantalla de inicio de Claude Code, en el color de cada agente.
-const CLAWD_BODY = [' ▐▛███▜▌', '▝▜█████▛▘']
-const CLAWD_LEGS = ['  ▘▘ ▝▝', '  ▝▝ ▘▘']
+// El muñequito de la pantalla de inicio de Claude Code, en el color de cada agente,
+// con una pose por estado: camina, festeja con los brazos arriba o queda aplastado.
+const CLAWD_WALK = [
+  [' ▐▛███▜▌', '▝▜█████▛▘', '  ▘▘ ▝▝'],
+  [' ▐▛███▜▌', '▝▜█████▛▘', '  ▝▝ ▘▘'],
+]
+const CLAWD_DONE = ['▗▐▛███▜▌▖', ' ▜█████▛', '  ▘▘ ▝▝']
+const CLAWD_FAILED = [' ', ' ▐▛███▜▌', '▝▀▀▀▀▀▀▀▘']
+
+// Un emoji de un solo carácter por tipo: los compuestos se desalinean en la terminal.
+const TYPE_EMOJI: Record<string, string> = {
+  explorer: '🔍',
+  Explore: '🔍',
+  builder: '🔨',
+  verifier: '🧪',
+  reviewer: '👀',
+  security: '🔒',
+  devops: '🚀',
+  Plan: '📐',
+  'web-fetch': '🌐',
+}
 
 // Banda: bloques gruesos. Panel: una línea fina.
 function progressBar(done: number, total: number, width: number, [full, empty] = ['█', '░']) {
@@ -289,8 +307,12 @@ export const register: Register = on => {
     const agentCard = (r: AgentRow) => {
       const isActive = ACTIVE.has(r.status)
       const color = AGENT_COLORS[b.rows.indexOf(r) % AGENT_COLORS.length]
-      // Las patitas alternan cada segundo mientras corre.
-      const legs = CLAWD_LEGS[isActive ? Math.floor(b.now / 1000) % 2 : 0]
+      // Mientras corre, las patitas alternan cada segundo.
+      const sprite = isActive
+        ? CLAWD_WALK[Math.floor(b.now / 1000) % 2]!
+        : r.status === 'completed'
+          ? CLAWD_DONE
+          : CLAWD_FAILED
       const glyph = isActive ? '●' : r.status === 'completed' ? '✓' : '✗'
       return (
         <Box key={r.id} marginBottom={1}>
@@ -298,7 +320,7 @@ export const register: Register = on => {
               terminal los dibuja. La tarjeta tiene 4 filas y el muñequito 3: una
               fila abajo queda más centrado. */}
           <Box flexDirection="column" flexShrink={0} marginRight={1} marginTop={1}>
-            {[...CLAWD_BODY, legs].map((line, i) => (
+            {sprite.map((line, i) => (
               <Text key={String(i)} color={color} dimColor={!isActive}>
                 {line}
               </Text>
@@ -312,6 +334,7 @@ export const register: Register = on => {
               <Text color={r.status === 'completed' || isActive ? 'success' : 'error'}> {glyph}</Text>
             </Box>
             <Text wrap="truncate-end">
+              <Text>{TYPE_EMOJI[r.type] ?? '🤖'} </Text>
               <Text color={color}>{r.type}</Text>
               <Text dimColor>
                 {' '}

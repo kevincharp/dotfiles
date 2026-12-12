@@ -47,10 +47,10 @@ const board = atom(
     backlogDate: '',
     items: { now: [], you: [], next: [], backlog: [] },
     opened: [],
-    isBacklogOpen: false,
+    collapsed: ['backlog'],
     draft: '',
   } as Board,
-  { shape: 'board-2' },
+  { shape: 'board-3' },
 )
 
 const toPosix = (p: string) => p.replace(/\\/g, '/')
@@ -188,7 +188,7 @@ async function addToBacklog($: EngineInterface, raw: string) {
     await $.ui.toast(`No pude anotar en el backlog (¿cambió mientras escribías?): ${err instanceof Error ? err.message : String(err)}`)
     return
   }
-  await update($, board, prev => ({ ...prev, draft: '', isBacklogOpen: true }))
+  await update($, board, prev => ({ ...prev, draft: '', collapsed: prev.collapsed.filter(k => k !== 'backlog') }))
   await load($)
   await $.ui.toast(`Anotado en el backlog: ${text}`)
 }
@@ -346,28 +346,27 @@ export const register: Register = on => {
     const section = (key: SectionKey) => {
       const meta = SECTIONS[key]
       const list = b.items[key]
-      const isBacklog = key === 'backlog'
+      const isFolded = b.collapsed.includes(key)
       return (
         <Box key={key} flexDirection="column" marginBottom={1}>
-          {isBacklog ? (
-            <Button
-              key="toggle-backlog"
-              plain
-              label={`${b.isBacklogOpen ? '▾' : '▸'} ${meta.label} · ${list.length}`}
-              onPress={() => update($, board, prev => ({ ...prev, isBacklogOpen: !prev.isBacklogOpen }))}
-            />
-          ) : (
-            <Text color={meta.color} bold>
-              {meta.label} · {list.length}
-            </Text>
-          )}
+          <Button
+            key={`toggle:${key}`}
+            plain
+            label={`${isFolded ? '▸' : '▾'} ${meta.label} · ${list.length}`}
+            onPress={() =>
+              update($, board, prev => ({
+                ...prev,
+                collapsed: prev.collapsed.includes(key) ? prev.collapsed.filter(k => k !== key) : [...prev.collapsed, key],
+              }))
+            }
+          />
           <Text color={meta.color} dimColor>
             {meta.hint}
           </Text>
           <Text color={meta.color} wrap="truncate-end">
             {'─'.repeat(200)}
           </Text>
-          {(!isBacklog || b.isBacklogOpen) &&
+          {!isFolded &&
             (list.length === 0 ? <Text dimColor>Nada por acá.</Text> : list.map((item, i) => itemRow(key, item, i)))}
         </Box>
       )
@@ -412,7 +411,7 @@ export const register: Register = on => {
           <Button
             key="open-all"
             label="Abrir todo"
-            onPress={() => update($, board, prev => ({ ...prev, opened: withDetail.map(i => i.key), isBacklogOpen: true }))}
+            onPress={() => update($, board, prev => ({ ...prev, opened: withDetail.map(i => i.key), collapsed: [] }))}
           />
           <Button key="close-all" label="Cerrar todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
         </Box>

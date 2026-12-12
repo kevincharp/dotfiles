@@ -19,7 +19,7 @@ export type Board = {
   backlogDate: string
   items: Record<SectionKey, Item[]>
   opened: string[]
-  isBacklogOpen: boolean
+  collapsed: SectionKey[]
   // Lo que se está tipeando para anotar en el backlog.
   draft: string
 }

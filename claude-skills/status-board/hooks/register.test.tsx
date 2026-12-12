@@ -83,7 +83,7 @@ test('muestra cada pendiente con su título y un adelanto del detalle', async ($
 
 test('el backlog arranca plegado', async ($, on) => {
   const ui = await openBoard($, on, { 'STATUS.local.md': STATUS, 'BACKLOG.local.md': BACKLOG })
-  expect(await ui.find({ type: 'Button', key: 'toggle-backlog' })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', key: 'toggle:backlog' })).toBeTruthy()
   expect(await ui.find({ type: 'Button', key: 'item:backlog:terminal-browser (zenbu-labs, MIT)' })).toBeUndefined()
   await ui.unmount()
 })

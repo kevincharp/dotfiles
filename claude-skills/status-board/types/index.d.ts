@@ -9,6 +9,8 @@ export type Item = {
   num?: string
 }
 
+export type Tick = { now: number }
+
 export type Board = {
   root: string
   hasStatus: boolean
@@ -24,6 +26,6 @@ export type Board = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'status-board': { board: Shaped<Board> }
+    'status-board': { board: Shaped<Board>; tick: Shaped<Tick> }
   }
 }

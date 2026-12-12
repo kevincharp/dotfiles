@@ -67,7 +67,8 @@ test('muestra cada pendiente con su título y un adelanto del detalle', async ($
   const has = async (text: RegExp) => !!(await ui.find({ type: 'Text', text }))
   expect(await has(/1 en curso · 3 te tocan · 2 próximos · 2 en backlog/)).toBe(true)
   // El título es lo que va antes de los dos puntos, sin el markdown.
-  expect(await ui.find({ type: 'Button', key: 'item:now:Reglas de verificación (validadas 12/12 con env-load)' })).toBeTruthy()
+  // En curso: título animado letra por letra, sin botón, con el detalle siempre abierto.
+  expect(await ui.find({ type: 'Button', key: 'item:now:Reglas de verificación (validadas 12/12 con env-load)' })).toBeUndefined()
   expect(await ui.find({ type: 'Button', key: 'item:you:Windows, tras git pull y una PowerShell nueva' })).toBeTruthy()
   expect(await ui.find({ type: 'Button', key: 'item:you:Atlassian' })).toBeTruthy()
   // Sin dos puntos y corto, todo el texto es el título y no hay botón.

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Board, Item, SectionKey } from '../types'
+import type { Board, Item, SectionKey, Tick } from '../types'
 
 const PANE = 'status-board'
 const POLL_MS = 2000
@@ -21,7 +21,18 @@ const SOURCES: Record<SectionKey, string> = {
   next: 'sección Próximo del STATUS.local.md',
   backlog: 'BACKLOG.local.md',
 }
+const SHIMMER_TICK_MS = 100
 const CODE = '#39c5cf'
+
+const tick = atom({ plugin: 'status-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
+
+// Mezcla dos colores #rrggbb; k=0 da el primero, k=1 el segundo.
+function mixHex(from: string, to: string, k: number) {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16)
+  return `#${[0, 1, 2]
+    .map(i => Math.round(channel(from, i) + (channel(to, i) - channel(from, i)) * k).toString(16).padStart(2, '0'))
+    .join('')}`
+}
 
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
 const board = atom(
@@ -200,6 +211,18 @@ export const register: Register = on => {
     await update($, board, prev => ({ ...prev, root: toPosix(e.cwd) }))
     if (e.isInteractive) {
       // Con el panel cerrado no lee nada: el archivo se vuelve a leer solo mientras se mira.
+      // El brillo de lo que está en curso: solo escribe con el panel abierto y algo en Ahora.
+      let isTicking = false
+      $.clock.every(SHIMMER_TICK_MS, () => {
+        if (isTicking) return
+        isTicking = true
+        void (async () => {
+          const [b, now] = await Promise.all([read($, board), $.clock.now()])
+          if (b.items.now.length > 0 && (await isPaneOpen($))) await update($, tick, () => ({ now }))
+        })().finally(() => {
+          isTicking = false
+        })
+      })
       let isLoading = false
       $.clock.every(POLL_MS, () => {
         if (isLoading) return
@@ -227,6 +250,17 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)
     const b = await read($, board)
+    const t = await read($, tick)
+
+    // Una franja clara que cruza el título de lo que está en curso.
+    const shimmer = (text: string, color: string, now: number) => {
+      const pos = (Math.floor(now / 50) % (text.length + 12)) - 6
+      return [...text].map((ch, i) => (
+        <Text key={String(i)} color={mixHex(color, '#ffffff', Math.max(0, 1 - Math.abs(i - pos) / 4))} bold>
+          {ch}
+        </Text>
+      ))
+    }
 
     // `código` y **negrita** del markdown, con color.
     const inline = (text: string) =>
@@ -265,7 +299,8 @@ export const register: Register = on => {
     }
 
     const itemRow = (section: SectionKey, item: Item, i: number) => {
-      const isOpen = b.opened.includes(item.key)
+      const isNow = section === 'now'
+      const isOpen = isNow || b.opened.includes(item.key)
       const mark = section === 'now' ? '▶' : section === 'you' ? '☐' : section === 'next' ? `${item.num ?? i + 1}.` : '○'
       const snippet = plain(item.detail)
       return (
@@ -277,7 +312,9 @@ export const register: Register = on => {
                   {mark}
                 </Text>
               </Box>
-              {item.detail ? (
+              {isNow ? (
+                <Text wrap="truncate-end">{shimmer(item.title, SECTIONS.now.color, t.now)}</Text>
+              ) : item.detail ? (
                 <Button key={`item:${item.key}`} plain label={item.title} onPress={() => toggleItem(item.key)} />
               ) : (
                 <Text>{item.title}</Text>

@@ -107,7 +107,8 @@
     "watch@claude-video": true,
     "librarian@kevincharp-dotfiles": true,
     "agent-board@kevincharp-dotfiles": true,
-    "cc-plugin-you-should-know@builtin": true
+    "cc-plugin-you-should-know@builtin": true,
+    "filetree@claude-code-filetree": true
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {
@@ -153,6 +154,13 @@
       "source": {
         "source": "github",
         "repo": "bradautomates/claude-video"
+      },
+      "autoUpdate": false
+    },
+    "claude-code-filetree": {
+      "source": {
+        "source": "github",
+        "repo": "data-goblin/claude-code-filetree"
       },
       "autoUpdate": false
     }

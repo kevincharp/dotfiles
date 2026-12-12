@@ -160,7 +160,10 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   - **`"autoUpdate": true`** en cada entrada de `extraKnownMarketplaces` —
     hay que ponerlo **a mano** en marketplaces de terceros: el default sale de
     una allowlist de nombres oficiales hardcodeada en el binario. Cualquier
-    otro nombre arranca en `false`, en silencio.
+    otro nombre arranca en `false`, en silencio. Excepción: los plugins que
+    corren código propio con tus permisos y no se re-auditan solos (`watch`,
+    `filetree`) van con `false` explícito; `plugin-updates.sh` avisa cuando
+    tienen versión nueva.
   - `claude plugin marketplace update [nombre]` refresca el índice;
     `claude plugin update <plugin>` actualiza el código, de a uno — no existe
     un "update all" de plugins.

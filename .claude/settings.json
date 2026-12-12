@@ -108,7 +108,6 @@
     "librarian@kevincharp-dotfiles": true,
     "agent-board@kevincharp-dotfiles": true,
     "cc-plugin-you-should-know@builtin": true,
-    "filetree@claude-code-filetree": true,
     "blast-radius@kevincharp-dotfiles": true
   },
   "extraKnownMarketplaces": {
@@ -155,13 +154,6 @@
       "source": {
         "source": "github",
         "repo": "bradautomates/claude-video"
-      },
-      "autoUpdate": false
-    },
-    "claude-code-filetree": {
-      "source": {
-        "source": "github",
-        "repo": "data-goblin/claude-code-filetree"
       },
       "autoUpdate": false
     }

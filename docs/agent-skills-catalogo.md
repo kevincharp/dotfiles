@@ -46,7 +46,6 @@ están en `"off"` en `skillOverrides` (siguen activas en claude.ai). Solo queda
 | `librarian` | `librarian` (`/librarian`) | Recomienda plugins, skills y repos para el proyecto actual y, con `/skill-doctor`, señala lo cargado sin uso (lo desactiva en alcance local si confirmás): lee **todas** tus estrellas de GitHub en vivo (sin la lista **Descartados**), filtra por palabras, lee el README de los finalistas y evalúa invasividad, costo y solapamiento en el momento; instala por proyecto tras confirmación informa la licencia de cada repo (copyleft o sin licencia = leer como referencia, no copiar código), analiza repos de solo lectura como referencia si se lo pedís y, con tu confirmación, suma un repo a *Descartados*. skills.sh solo si no hay nada guardado | **Propia** (`claude-skills/librarian`) |
 | `agent-board` | *(mod, sin skills)* | Banda sobre el prompt con la barra de tareas (TaskCreate/TodoWrite) y los subagentes que corren, y panel lateral que se abre solo al arrancar una tanda (o con `/agentes` y `alt+a`): por subagente, tipo, modelo y esfuerzo, estado, contexto, tokens, costo estimado y tiempo. Solo lee `$.agent.list()` y las llamadas a las herramientas de tareas; sin red, archivos ni procesos. La barra de tareas necesita `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (en `env`) en los modelos nuevos | **Propia** (`claude-skills/agent-board`) |
 | `cc-plugin-you-should-know` | *(mod incorporado, sin skills)* | Mod oficial de Anthropic que viene con Claude Code, apagado por defecto: deja avisos sobre cosas que se te pueden pasar ("Notes on what you might miss"; categoría notices). Se prende con `claude plugin enable cc-plugin-you-should-know@builtin`, que lo escribe en `enabledPlugins` | Oficial (`@builtin`) |
-| `filetree` | *(mod, sin skills; `/filetree`)* | Árbol de archivos en un panel con estado de git, líneas cambiadas y brillo sobre lo que Claude toca; marcar con `x` protege un archivo de ediciones | Tercero (`data-goblin/claude-code-filetree`, MIT), marketplace propio `claude-code-filetree` con **`autoUpdate` desactivado** |
 | `blast-radius` | *(mod, sin skills)* | Frena los comandos riesgosos de Bash (`rm -r`/`-f`, `git reset --hard`, `git checkout -- .`, `git clean`, push forzado, migraciones), muestra qué archivos o commits tocarían y espera Proceed o Cancel (Cancel tiene el foco). Mide con `git` de lectura, `find`/`du` y, ante una migración, el comando de estado del proyecto | Oficial de ejemplo (`anthropics/claude-code-playground`, Apache-2.0), en el marketplace propio con `git-subdir` **fijado a un sha** |
 
 ## Biblioteca (se instalan por proyecto)
@@ -89,19 +88,6 @@ pasaron al checklist del `reviewer`. El original sigue en `cursor/plugins`.
 `the-architect` se desinstaló y se quitó su marketplace (`soyenriquerocha`):
 se solapa con `superpowers` y la experiencia de uso fue mala. Sigue en las
 estrellas de GitHub (`Hainrixz/the-architect`).
-
-### Notas sobre `filetree` (claude-code-filetree)
-
-- **Revisado antes de sumarlo** (v0.11.0, commit `487f327`, solo lectura y
-  `claude plugin validate`): sin red. Corre comandos con tus permisos (`git`,
-  `find`, `du`, `inotifywait`, `zoxide`, `sh -c`, `python3`, `rm -f` de sus
-  temporales), suma al prompt los archivos marcados en el árbol, puede negar
-  ediciones sobre lo que marcás con `x` y escribe los atajos de la terminal
-  solo tras preguntar. Lee variables de entorno de terminal y editor, no tokens.
-- **`autoUpdate: false`:** el repo mergea solo los PR que aprueba un bot de
-  revisión, así que un cambio sin revisión humana llegaría con permisos de
-  ejecución. `plugin-updates.sh` avisa de cada versión nueva: mirar el diff
-  antes de actualizar.
 
 ### Notas sobre `blast-radius`
 

@@ -63,7 +63,7 @@
     {
       "name": "agent-board",
       "source": "./claude-skills/agent-board",
-      "description": "Mod: banda sobre el prompt con las tareas y los subagentes, y panel (/agentes o ctrl+x a) con tipo, estado, modelo, contexto, tokens y costo estimado de cada uno.",
+      "description": "Mod: banda sobre el prompt con las tareas y los subagentes, y panel (/agentes o alt+a) con tipo, estado, modelo, contexto, tokens y costo estimado de cada uno.",
       "keywords": ["mod", "subagentes", "panel", "progreso"],
       "category": "productivity"
     },

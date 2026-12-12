@@ -5,7 +5,6 @@ import type { AgentRow, Board, TaskRow } from '../types'
 
 const PANE = 'agent-board'
 const POLL_MS = 1000
-const TOGGLE_KEY = 'ctrl+x a'
 // La banda sigue un minuto después de que termina el último, para ver el cierre.
 const LINGER_MS = 60_000
 // idle: un teammate entre turnos; no terminó.
@@ -144,7 +143,7 @@ async function togglePane($: EngineInterface) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'agentes', description: 'Abre o cierra el panel de subagentes (atajo: ctrl+x a)' })
+    await $.command.register({ name: 'agentes', description: 'Abre o cierra el panel de subagentes (atajo: alt+a)' })
     // Sin pantalla (claude -p, SDK) no hay banda ni panel que dibujar.
     if (!e.isInteractive) return next(e)
     // Un sondeo por vez: si uno tarda, el siguiente tick se saltea.
@@ -209,8 +208,9 @@ export const register: Register = on => {
     return ran
   })
 
-  // Atajo: ctrl+x a abre o cierra el panel, desde el prompt o con el panel enfocado.
-  on('ui.key', { key: TOGGLE_KEY }, async $ => {
+  // Atajo: alt+a abre o cierra el panel, desde el prompt o con el panel enfocado.
+  // ctrl+x no sirve: el motor se queda con todo lo que empieza así.
+  on('ui.key', { key: 'a', meta: true }, async $ => {
     await togglePane($)
     return {}
   })

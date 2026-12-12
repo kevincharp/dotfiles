@@ -1105,7 +1105,7 @@ vault-sync() {
     #    el local puede tener tokens mas nuevos; para subirlo: env-save)
     if [[ -f "$VAULT_DIR/env/env.age" ]]; then
         if [[ -f "$HOME/.env" ]]; then
-            echo "~/.env ya existe (no se pisa). Para subir cambios al vault: env-save"
+            echo "~/.env ya existe (no se pisa). Para subir cambios al vault: env-save; para traer los del vault: env-load"
         else
             echo "Restaurando ~/.env desde el vault:"
             if ( umask 077; age -d -o "$HOME/.env" "$VAULT_DIR/env/env.age" ); then
@@ -1141,6 +1141,61 @@ env-save() {
     echo "~/.env guardado cifrado en el vault (env/env.age)."
     echo "Falta commitear/pushear el vault:"
     echo "  git -C \"$VAULT_DIR\" commit -m \"chore(env): actualizo env\" && git -C \"$VAULT_DIR\" push"
+}
+
+# Trae a esta PC el ~/.env que otra guardó con env-save (vault-sync no pisa uno
+# existente). Antes de reemplazar muestra qué nombres cambian, nunca los valores.
+# --- [dotfiles] env-load: pull del vault y reemplaza ~/.env con env/env.age | uso: env-load ---
+env-load() {
+    command -v age &>/dev/null || { echo "Falta 'age' (bootstrap: --tools=age)" >&2; return 1; }
+    [[ -d "$VAULT_DIR/.git" ]] || { echo "No hay repo git en $VAULT_DIR (falta el vault?)" >&2; return 1; }
+    git -C "$VAULT_DIR" pull --rebase --autostash || { echo "Fallo el git pull del vault; ~/.env quedo como estaba." >&2; return 1; }
+    local src="$VAULT_DIR/env/env.age"
+    [[ -f "$src" ]] || { echo "El vault no tiene env/env.age (correr env-save en la otra PC)." >&2; return 1; }
+    # Subshell con trap: el temporal descifrado se borra al salir, también con Ctrl+C.
+    (
+        tmp="$HOME/.env.vault.tmp"
+        trap 'rm -f "$tmp"' EXIT
+        trap 'exit 130' INT TERM
+        umask 077
+        age -d -o "$tmp" "$src" || { echo "Fallo el descifrado (passphrase incorrecta?); ~/.env quedo como estaba." >&2; exit 1; }
+        if [[ -f "$HOME/.env" ]]; then
+            # Las líneas dentro de un valor entre comillas de varias líneas (una
+            # clave PEM) son parte del valor, no nombres: nunca se imprimen.
+            changes="$(awk '
+                function record(k, v) {
+                    if (first) { old[k] = v; return }
+                    seen[k] = 1
+                    if (!(k in old)) print "  + " k " (nuevo)"
+                    else if (old[k] != v) print "  ~ " k " (cambia)"
+                }
+                FNR == 1 { quote = "" }
+                { first = (FILENAME == ARGV[1]); sub(/\r$/, "") }
+                quote != "" {
+                    val = val "\n" $0
+                    if (substr($0, length($0)) == quote) { quote = ""; record(key, val) }
+                    next
+                }
+                { sub(/^[[:space:]]*export[[:space:]]+/, "") }
+                index($0, "=") {
+                    k = substr($0, 1, index($0, "=") - 1); v = substr($0, index($0, "=") + 1)
+                    sub(/[[:space:]]+$/, "", k); sub(/^[[:space:]]+/, "", v)
+                    if (k !~ /^[A-Za-z_][A-Za-z0-9_]*$/) next
+                    q = substr(v, 1, 1)
+                    if ((q == "\"" || q == "'\''") && (length(v) == 1 || substr(v, length(v)) != q)) {
+                        quote = q; key = k; val = v; next
+                    }
+                    record(k, v)
+                }
+                END { for (k in old) if (!(k in seen)) print "  - " k " (se borra)" }' "$HOME/.env" "$tmp")"
+            [[ -n "$changes" ]] || { echo "~/.env ya esta igual al del vault."; exit 0; }
+            printf 'Cambios en ~/.env (solo nombres):\n%s\n' "$changes"
+            printf 'Reemplazar ~/.env? [s/N] '; read -r ans
+            [[ "$ans" == [sS]* ]] || { echo "Cancelado; ~/.env quedo como estaba."; exit 1; }
+        fi
+        mv -f "$tmp" "$HOME/.env" && chmod 600 "$HOME/.env"
+        echo "~/.env actualizado desde el vault (conenv ya usa los valores nuevos)."
+    )
 }
 
 # ==============================================================================

@@ -61,7 +61,9 @@ Cualquier función o alias que se toque en un shell **debe replicarse en los otr
   en bootstrap, uninstall y tests.
 - **`~/.env` en el vault:** opcional, cifrado con age en `env/env.age` (lo
   escribe `env-save`, paridad bash/zsh/pwsh). Bootstrap y `vault-sync` lo
-  restauran **solo si falta** — nunca pisan un `~/.env` local.
+  restauran **solo si falta** — nunca pisan un `~/.env` local; para traer
+  uno rotado en otra PC está `env-load`, que muestra qué nombres cambian y pide
+  confirmación.
 - **Globs de `hasconfig`** (wildmatch): `*` no cruza `/` y `**` solo es especial
   delimitado por `/`. Para URLs scp (`user/repo`) usar `:*/*` y `:**/**` —
   nunca `:**` pelado (no matchea).

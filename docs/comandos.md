@@ -61,6 +61,7 @@ Requieren el vault (ahí viven los nombres y emails).
 | `ssh-newkey <nombre>` | Genera un par ed25519, lo cifra con age y lo deja listo en el vault (con alta opcional en `ssh/config`) |
 | `vault-sync` | Pull del vault + aplica `ssh/config` + desencripta las claves que falten + restaura `~/.env` si falta |
 | `env-save` | Cifra `~/.env` con age y lo guarda en el vault (`env/env.age`); correrlo al agregar o rotar un token |
+| `env-load` | Pull del vault y reemplaza `~/.env` con `env/env.age` (en la otra PC, tras rotar); antes muestra qué nombres cambian y pide confirmación |
 | `conenv NOMBRE... -- comando` | Corre el comando con solo esas variables de `~/.env` (en PowerShell: `conenv NOMBRE { comando }`) |
 
 ## Sistema / procesos

@@ -1786,7 +1786,7 @@ function vault-sync {
     $envDst = Join-Path $HOME '.env'
     if (Test-Path $envAge) {
         if (Test-Path $envDst) {
-            Write-Host "~/.env ya existe (no se pisa). Para subir cambios al vault: env-save"
+            Write-Host "~/.env ya existe (no se pisa). Para subir cambios al vault: env-save; para traer los del vault: env-load"
         } else {
             Write-Host "Restaurando ~/.env desde el vault:"
             age -d -o $envDst $envAge
@@ -1826,6 +1826,71 @@ function env-save {
     Write-Host "~/.env guardado cifrado en el vault (env/env.age)."
     Write-Host "Falta commitear/pushear el vault:"
     Write-Host "  git -C `"$script:VAULT_DIR`" commit -m `"chore(env): actualizo env`" ; git -C `"$script:VAULT_DIR`" push"
+}
+
+# env-load — trae a esta PC el ~/.env que otra guardo con env-save (vault-sync no
+# pisa uno existente). Antes de reemplazar muestra que nombres cambian, nunca los valores.
+<#
+.SYNOPSIS pull del vault y reemplaza ~/.env con env/env.age
+.EXAMPLE env-load
+#>
+function env-load {
+    if (-not (Get-Command age -EA SilentlyContinue)) { Write-Host "Falta 'age' (winget install FiloSottile.age)" -ForegroundColor Red; return }
+    if (-not (Test-Path (Join-Path $script:VAULT_DIR '.git'))) { Write-Host "No hay repo git en $script:VAULT_DIR (falta el vault?)" -ForegroundColor Red; return }
+    git -C $script:VAULT_DIR pull --rebase --autostash
+    if ($LASTEXITCODE -ne 0) { Write-Host "Fallo el git pull del vault; ~/.env quedo como estaba." -ForegroundColor Red; return }
+    $src = Join-Path $script:VAULT_DIR 'env\env.age'
+    if (-not (Test-Path $src)) { Write-Host "El vault no tiene env/env.age (correr env-save en la otra PC)." -ForegroundColor Red; return }
+    $dst = Join-Path $HOME '.env'
+    $tmp = "$dst.vault.tmp"
+    # finally borra el temporal descifrado en cualquier salida, también con Ctrl+C.
+    try {
+        age -d -o $tmp $src
+        if ($LASTEXITCODE -ne 0) { Write-Host "Fallo el descifrado (passphrase incorrecta?); ~/.env quedo como estaba." -ForegroundColor Red; return }
+        Protect-DotEnv $tmp
+        if (Test-Path $dst) {
+            # Las lineas dentro de un valor entre comillas de varias lineas (una
+            # clave PEM) son parte del valor, no nombres: nunca se imprimen.
+            $readEnv = {
+                param($path)
+                $vars = @{}
+                $quote = $null
+                foreach ($line in Get-Content $path) {
+                    if ($quote) {
+                        $vars[$key] += "`n$line"
+                        if ($line.EndsWith($quote)) { $quote = $null }
+                        continue
+                    }
+                    $line = $line -replace '^\s*export\s+', ''
+                    $i = $line.IndexOf('=')
+                    if ($i -le 0 -or $line.Substring(0, $i).TrimEnd() -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') { continue }
+                    $key = $line.Substring(0, $i).TrimEnd()
+                    $value = $line.Substring($i + 1).TrimStart()
+                    $vars[$key] = $value
+                    $q = if ($value.Length -gt 0) { $value[0].ToString() } else { '' }
+                    if (($q -eq '"' -or $q -eq "'") -and ($value.Length -eq 1 -or -not $value.EndsWith($q))) { $quote = $q }
+                }
+                $vars
+            }
+            $old = & $readEnv $dst
+            $new = & $readEnv $tmp
+            $changes = @(
+                foreach ($k in $new.Keys) {
+                    if (-not $old.ContainsKey($k)) { "  + $k (nuevo)" }
+                    elseif ($old[$k] -cne $new[$k]) { "  ~ $k (cambia)" }
+                }
+                foreach ($k in $old.Keys) { if (-not $new.ContainsKey($k)) { "  - $k (se borra)" } }
+            )
+            if ($changes.Count -eq 0) { Write-Host "~/.env ya esta igual al del vault."; return }
+            Write-Host "Cambios en ~/.env (solo nombres):"
+            $changes | ForEach-Object { Write-Host $_ }
+            if ((Read-Host "Reemplazar ~/.env? [s/N]") -notmatch '^[sS]') { Write-Host "Cancelado; ~/.env quedo como estaba."; return }
+        }
+        Move-Item -Force $tmp $dst
+        Write-Host "~/.env actualizado desde el vault (conenv ya usa los valores nuevos)."
+    } finally {
+        Remove-Item -Force -EA SilentlyContinue $tmp
+    }
 }
 
 <#

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface, Register, ToolResultOf } from 'claude-code'
 
-import type { AgentRow, Board, TaskRow } from '../types'
+import type { AgentRow, Board, TaskRow, Tick } from '../types'
 
 const PANE = 'agent-board'
 const POLL_MS = 1000
@@ -66,6 +66,18 @@ const TYPE_EMOJI: Record<string, string> = {
   devops: '🚀',
   Plan: '📐',
   'web-fetch': '🌐',
+}
+
+// Aparte de board: se escribe cada 100 ms mientras dura el brillo.
+const tick = atom({ plugin: 'agent-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
+const SHIMMER_TICK_MS = 100
+
+// Mezcla dos colores #rrggbb; k=0 da el primero, k=1 el segundo.
+function mixHex(from: string, to: string, k: number) {
+  const channel = (hex: string, i: number) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16)
+  return `#${[0, 1, 2]
+    .map(i => Math.round(channel(from, i) + (channel(to, i) - channel(from, i)) * k).toString(16).padStart(2, '0'))
+    .join('')}`
 }
 
 // Banda: bloques gruesos. Panel: una línea fina.
@@ -164,6 +176,18 @@ export const register: Register = on => {
     await $.command.register({ name: 'agentes', description: 'Abre o cierra el panel de subagentes (atajo: alt+a)' })
     // Sin pantalla (claude -p, SDK) no hay banda ni panel que dibujar.
     if (!e.isInteractive) return next(e)
+    // El brillo de los nombres: solo escribe con el panel abierto y algo corriendo.
+    let isTicking = false
+    $.clock.every(SHIMMER_TICK_MS, () => {
+      if (isTicking) return
+      isTicking = true
+      void (async () => {
+        const [b, now] = await Promise.all([read($, board), $.clock.now()])
+        if (b.rows.some(r => ACTIVE.has(r.status)) && (await isPaneOpen($))) await update($, tick, () => ({ now }))
+      })().finally(() => {
+        isTicking = false
+      })
+    })
     // Un sondeo por vez: si uno tarda, el siguiente tick se saltea.
     let isPolling = false
     $.clock.every(POLL_MS, () => {
@@ -279,6 +303,16 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const b = await read($, board)
+    const t = await read($, tick)
+    // Una franja que pasa del color del agente a blanco y vuelve, cruzando el nombre.
+    const shimmer = (text: string, color: string, now: number) => {
+      const pos = (Math.floor(now / 50) % (text.length + 12)) - 6
+      return [...text].map((ch, i) => (
+        <Text key={String(i)} color={mixHex(color, '#ffffff', Math.max(0, 1 - Math.abs(i - pos) / 4))}>
+          {ch}
+        </Text>
+      ))
+    }
     if (b.rows.length === 0 && b.tasks.length === 0) {
       return (
         <Box>
@@ -306,7 +340,7 @@ export const register: Register = on => {
     )
     const agentCard = (r: AgentRow) => {
       const isActive = ACTIVE.has(r.status)
-      const color = AGENT_COLORS[b.rows.indexOf(r) % AGENT_COLORS.length]
+      const color = AGENT_COLORS[b.rows.indexOf(r) % AGENT_COLORS.length]!
       // Mientras corre, las patitas alternan cada segundo.
       const sprite = isActive
         ? CLAWD_WALK[Math.floor(b.now / 1000) % 2]!
@@ -329,7 +363,7 @@ export const register: Register = on => {
           <Box flexDirection="column" width={barWidth}>
             <Box justifyContent="space-between">
               <Text bold wrap="truncate-end">
-                {r.description}
+                {isActive ? shimmer(r.description, color, t.now) : r.description}
               </Text>
               <Text color={r.status === 'completed' || isActive ? 'success' : 'error'}> {glyph}</Text>
             </Box>

@@ -28,8 +28,11 @@ export type Board = {
   isFinishedCollapsed: boolean
 }
 
+// Aparte de Board: el reloj del brillo se escribe seguido.
+export type Tick = { now: number }
+
 declare module 'claude-code' {
   interface PluginState {
-    'agent-board': { board: Shaped<Board> }
+    'agent-board': { board: Shaped<Board>; tick: Shaped<Tick> }
   }
 }

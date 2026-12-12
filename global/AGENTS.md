@@ -55,8 +55,9 @@ Un ticket está terminado cuando se cumplen estos pasos, en orden:
 2. Pasa la revisión con contexto limpio: primero `verifier` si hay
    comportamiento que pueda ejecutar solo (si solo se prueba a mano, el
    orquestador deja los pasos de prueba para el usuario), después `reviewer`,
-   y `security` si toca login, permisos, pagos o algo expuesto. En riesgo Bajo
-   el `reviewer` corre solo si el cambio toca instrucciones que siguen los
+   y `security` si el riesgo es Alto (login, permisos, pagos, datos,
+   infraestructura, borrados) o si el cambio expone algo a internet. En riesgo
+   Bajo el `reviewer` corre solo si el cambio toca instrucciones que siguen los
    agentes (`AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, reglas, definiciones de
    agentes, skills o sus plantillas), porque un error ahí se repite en cada
    sesión, o si se ve en la interfaz (el reviewer la mira en el navegador).

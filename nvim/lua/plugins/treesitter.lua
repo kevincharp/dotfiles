@@ -38,6 +38,11 @@ return {
   lazy = false,
   build = ':TSUpdate',
   config = function()
+    -- Detrás del proxy corporativo, el curl de Windows (schannel) no puede chequear la
+    -- revocación del certificado y no bajan los parsers. Solo afecta a procesos de nvim.
+    if vim.fn.has('win32') == 1 then
+      vim.env.CURL_HOME = vim.fn.stdpath('config') .. '/curl'
+    end
     local ts = require('nvim-treesitter')
 
     ts.setup({

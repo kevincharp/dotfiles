@@ -146,7 +146,8 @@ function wrapItem(text: string) {
   const lines: string[] = []
   let line = ''
   for (const word of text.split(' ')) {
-    if (line && line.length + 1 + word.length > 78) {
+    // `line.length > 2`: no dejar el "- " solo en su línea si la primera palabra es larguísima.
+    if (line.length > 2 && line.length + 1 + word.length > 78) {
       lines.push(line)
       line = `  ${word}`
     } else {
@@ -170,8 +171,8 @@ async function addToBacklog($: EngineInterface, raw: string) {
     const stamp = `${String(day.getDate()).padStart(2, '0')}/${String(day.getMonth() + 1).padStart(2, '0')}`
     const body = current.endsWith('\n') ? current : `${current}\n`
     await $.fs.write(path, `${body}${wrapItem(`- ${text} (${stamp})`)}\n`, { ifVersion: stat.version ?? 0 })
-  } catch {
-    await $.ui.toast('No pude anotar: el backlog cambió mientras escribías. Probá de nuevo.')
+  } catch (err) {
+    await $.ui.toast(`No pude anotar en el backlog (¿cambió mientras escribías?): ${err instanceof Error ? err.message : String(err)}`)
     return
   }
   await update($, board, prev => ({ ...prev, draft: '', isBacklogOpen: true }))
@@ -252,11 +253,15 @@ export const register: Register = on => {
         opened: prev.opened.includes(key) ? prev.opened.filter(k => k !== key) : [...prev.opened, key],
       }))
 
-    // Manda el pendiente a la sesión como si lo hubieras escrito; el turno arranca cuando está libre.
+    // Sin `asUser`: el detalle sale de archivos que editan agentes, no lo tipeó la persona.
     const start = async (section: SectionKey, item: Item) => {
       const text = `Encaremos este pendiente (${SOURCES[section]}): «${item.title}».${item.detail ? `\n\n${item.detail}` : ''}`
-      void $.prompt.submit({ text, asUser: true })
-      await $.ui.toast(`Enviado a la sesión: ${item.title}`)
+      try {
+        await $.prompt.submit({ text })
+        await $.ui.toast(`Enviado a la sesión: ${item.title}`)
+      } catch {
+        await $.ui.toast(`No pude enviar a la sesión: ${item.title}`)
+      }
     }
 
     const itemRow = (section: SectionKey, item: Item, i: number) => {
@@ -317,7 +322,9 @@ export const register: Register = on => {
               {meta.label} · {list.length}
             </Text>
           )}
-          <Text dimColor>{meta.hint}</Text>
+          <Text color={meta.color} dimColor>
+            {meta.hint}
+          </Text>
           {(!isBacklog || b.isBacklogOpen) &&
             (list.length === 0 ? <Text dimColor>Nada por acá.</Text> : list.map((item, i) => itemRow(key, item, i)))}
         </Box>
@@ -337,11 +344,25 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={2}>
         <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
-          <Text bold>
-            ☑ PENDIENTES <Text dimColor>· {baseOf(b.root)}</Text>
+          <Text bold color={CODE}>
+            ☑ PENDIENTES <Text color="#8b949e">· {baseOf(b.root)}</Text>
           </Text>
-          <Text dimColor>
-            {count('now')} en curso · {count('you')} te tocan · {count('next')} próximos · {count('backlog')} en backlog
+          <Text>
+            <Text color={SECTIONS.now.color} bold>
+              {count('now')} en curso
+            </Text>
+            <Text dimColor> · </Text>
+            <Text color={SECTIONS.you.color} bold>
+              {count('you')} te tocan
+            </Text>
+            <Text dimColor> · </Text>
+            <Text color={SECTIONS.next.color} bold>
+              {count('next')} próximos
+            </Text>
+            <Text dimColor> · </Text>
+            <Text color={SECTIONS.backlog.color} bold>
+              {count('backlog')} en backlog
+            </Text>
           </Text>
           <Text dimColor>Tocá un título para ver el detalle.</Text>
         </Box>

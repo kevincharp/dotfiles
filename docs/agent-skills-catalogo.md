@@ -47,6 +47,7 @@ están en `"off"` en `skillOverrides` (siguen activas en claude.ai). Solo queda
 | `agent-board` | *(mod, sin skills)* | Banda sobre el prompt con la barra de tareas (TaskCreate/TodoWrite) y los subagentes que corren, y panel lateral que se abre solo al arrancar una tanda (o con `/agentes` y `ctrl+x a`): por subagente, tipo, modelo y esfuerzo, estado, contexto, tokens, costo estimado y tiempo. Solo lee `$.agent.list()` y las llamadas a las herramientas de tareas; sin red, archivos ni procesos. La barra de tareas necesita `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` (en `env`) en los modelos nuevos | **Propia** (`claude-skills/agent-board`) |
 | `cc-plugin-you-should-know` | *(mod incorporado, sin skills)* | Mod oficial de Anthropic que viene con Claude Code, apagado por defecto: deja avisos sobre cosas que se te pueden pasar ("Notes on what you might miss"; categoría notices). Se prende con `claude plugin enable cc-plugin-you-should-know@builtin`, que lo escribe en `enabledPlugins` | Oficial (`@builtin`) |
 | `filetree` | *(mod, sin skills; `/filetree`)* | Árbol de archivos en un panel con estado de git, líneas cambiadas y brillo sobre lo que Claude toca; marcar con `x` protege un archivo de ediciones | Tercero (`data-goblin/claude-code-filetree`, MIT), marketplace propio `claude-code-filetree` con **`autoUpdate` desactivado** |
+| `blast-radius` | *(mod, sin skills)* | Frena los comandos riesgosos de Bash (`rm -r`/`-f`, `git reset --hard`, `git checkout -- .`, `git clean`, push forzado, migraciones), muestra qué archivos o commits tocarían y espera Proceed o Cancel (Cancel tiene el foco). Mide con `git` de lectura, `find`/`du` y, ante una migración, el comando de estado del proyecto | Oficial de ejemplo (`anthropics/claude-code-playground`, Apache-2.0), en el marketplace propio con `git-subdir` **fijado a un sha** |
 
 ## Biblioteca (se instalan por proyecto)
 
@@ -101,6 +102,24 @@ estrellas de GitHub (`Hainrixz/the-architect`).
   revisión, así que un cambio sin revisión humana llegaría con permisos de
   ejecución. `plugin-updates.sh` avisa de cada versión nueva: mirar el diff
   antes de actualizar.
+
+### Notas sobre `blast-radius`
+
+- **Leído entero antes de sumarlo** (sha `569c528`): un solo hook `tool.call`
+  sobre Bash más el dibujo del panel y la banda. Para medir corre `sleep`, `git`
+  de lectura y dos `bash -c` (resolver el `cd` del comando y listar con
+  `find`/`du` lo que borraría un `rm`); no hace pedidos de red propios.
+- **Migraciones:** antes de que elijas, corre el comando de estado del proyecto
+  (`manage.py showmigrations`, `alembic history`, `rails db:migrate:status`,
+  `npx --no-install prisma migrate status`): ejecuta código del proyecto y
+  puede conectarse a su base de datos, que puede ser remota.
+- **Por qué fijado a un sha:** Anthropic lo publica "as-is" como ejemplo. Va en
+  el marketplace propio con `git-subdir` para fijarlo a lo que se leyó sin
+  sumar el marketplace de ejemplos entero; no cambia hasta mover el `sha` a
+  mano, y `plugin-updates.sh` no lo cubre.
+- **Con subagentes en segundo plano:** espera solo el subagente del comando
+  riesgoso (y otros comandos riesgosos, en cola); sin respuesta en 10 minutos,
+  el comando se rechaza solo.
 
 ### Notas sobre `watch` (claude-video)
 

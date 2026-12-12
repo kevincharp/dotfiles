@@ -108,7 +108,8 @@
     "librarian@kevincharp-dotfiles": true,
     "agent-board@kevincharp-dotfiles": true,
     "cc-plugin-you-should-know@builtin": true,
-    "filetree@claude-code-filetree": true
+    "filetree@claude-code-filetree": true,
+    "blast-radius@kevincharp-dotfiles": true
   },
   "extraKnownMarketplaces": {
     "anthropic-agent-skills": {

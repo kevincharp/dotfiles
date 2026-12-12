@@ -130,7 +130,10 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
     → commit → push → reiniciar Claude Code.
   - **Nada se pinea a un sha** (a diferencia del marketplace oficial): se sigue
     la rama por default de cada repo upstream. El costo es que un cambio
-    upstream entra sin revisión — son repos de terceros.
+    upstream entra sin revisión — son repos de terceros. Excepción: un plugin
+    que corre código con tus permisos y cuya fuente está fuera del repo del
+    marketplace (`plugin-updates.sh` no lo vigila), como `blast-radius`, va con
+    `sha`, que se mueve a mano después de leer el diff.
 - **Catálogo de skills:** `docs/agent-skills-catalogo.md` documenta el detalle
   técnico de qué está **instalado** hoy y por qué (hooks, invocación,
   solapamientos finos). Lo evaluado y lo descartado no se documenta: lo evalúa

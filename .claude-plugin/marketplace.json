@@ -66,6 +66,23 @@
       "description": "Mod: banda sobre el prompt con las tareas y los subagentes, y panel (/agentes o ctrl+x a) con tipo, estado, modelo, contexto, tokens y costo estimado de cada uno.",
       "keywords": ["mod", "subagentes", "panel", "progreso"],
       "category": "productivity"
+    },
+    {
+      "name": "blast-radius",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/anthropics/claude-code-playground.git",
+        "path": "claude-code/mods/blast-radius",
+        "sha": "569c5283d9a0a7ee7938df85bb32e4f48cbb8c86"
+      },
+      "description": "Mod de ejemplo de Anthropic: frena los comandos riesgosos (rm -rf, git reset --hard, git clean, push forzado, migraciones), muestra que tocarian y pide Proceed o Cancel.",
+      "keywords": ["mod", "seguridad", "git"],
+      "author": {
+        "name": "Claude Code DevRel (Anthropic)",
+        "url": "https://github.com/anthropics"
+      },
+      "license": "Apache-2.0",
+      "category": "security"
     }
   ]
 }

@@ -295,8 +295,9 @@ export const register: Register = on => {
       return (
         <Box key={r.id} marginBottom={1}>
           {/* Sin ancho fijo: el motor mide algunos bloques más anchos de lo que la
-              terminal los dibuja. */}
-          <Box flexDirection="column" flexShrink={0} marginRight={1}>
+              terminal los dibuja. La tarjeta tiene 4 filas y el muñequito 3: una
+              fila abajo queda más centrado. */}
+          <Box flexDirection="column" flexShrink={0} marginRight={1} marginTop={1}>
             {[...CLAWD_BODY, legs].map((line, i) => (
               <Text key={String(i)} color={color} dimColor={!isActive}>
                 {line}

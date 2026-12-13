@@ -538,6 +538,8 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={1}>
         {header}
+        {nowCard}
+        {touchedCard}
         <Box flexDirection="column" borderStyle="round" borderColor={ACTIONS} paddingX={1} marginBottom={1}>
           <Text color={ACTIONS} bold>
             🔧 ACCIONES
@@ -557,8 +559,6 @@ export const register: Register = on => {
           </Box>
           {toolbar}
         </Box>
-        {nowCard}
-        {touchedCard}
         {query ? (
           <Box flexDirection="column">
             <Text dimColor bold>

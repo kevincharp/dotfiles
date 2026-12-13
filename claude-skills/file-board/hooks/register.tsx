@@ -43,25 +43,14 @@ const tick = atom({ plugin: 'file-board', key: 'tick' } as const, { now: 0 } as 
 // Sin brillo, el reloj avanza cada medio minuto: alcanza para "hace 3m" y la antigüedad.
 const AGE_TICK_MS = 30_000
 
-// Etiqueta corta y color por extensión.
-const EXT_BADGES: Record<string, [string, string]> = {
-  js: ['JS', '#e3b341'],
-  mjs: ['JS', '#e3b341'],
-  ts: ['TS', '#58a6ff'],
-  tsx: ['TSX', '#58a6ff'],
-  jsx: ['JSX', '#39c5cf'],
-  json: ['{}', '#e3b341'],
-  md: ['MD', '#8b949e'],
-  sh: ['SH', '#3fb950'],
-  ps1: ['PS', '#58a6ff'],
-  py: ['PY', '#58a6ff'],
-  lua: ['LUA', '#58a6ff'],
-  toml: ['TML', '#f0883e'],
-  yml: ['YML', '#f778ba'],
-  yaml: ['YML', '#f778ba'],
-  css: ['CSS', '#bc8cff'],
-  html: ['HTM', '#f0883e'],
+// Emoji por extensión.
+const FILE_ICONS: Record<string, string> = {
+  js: '📜', mjs: '📜', ts: '🔷', tsx: '⚛️', jsx: '⚛️', json: '🧾', md: '📝', sh: '🐚', ps1: '🐚',
+  py: '🐍', lua: '🌙', toml: '⚙️', yml: '⚙️', yaml: '⚙️', css: '🎨', html: '🌐', lock: '🔒',
+  png: '🖼️', jpg: '🖼️', jpeg: '🖼️', gif: '🖼️', svg: '🖼️', webp: '🖼️', pdf: '📕', txt: '📄',
+  env: '🔑', gitignore: '🙈', rs: '🦀', go: '🐹', sql: '🗄️', zip: '📦', tar: '📦', gz: '📦',
 }
+const iconOf = (name: string) => FILE_ICONS[name.split('.').pop()?.toLowerCase() ?? ''] ?? '📄'
 
 const toPosix = (p: string) => p.replace(/\\/g, '/')
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
@@ -318,14 +307,7 @@ export const register: Register = on => {
     const clock = (await read($, tick)).now
     const width = Math.max(30, (e.props.bodyColumns || 50) - 2)
 
-    const extBadge = (name: string) => {
-      const [label, color] = EXT_BADGES[name.split('.').pop()?.toLowerCase() ?? ''] ?? ['··', '#6e7681']
-      return (
-        <Text color={color} bold>
-          {label.padEnd(4)}
-        </Text>
-      )
-    }
+    const extBadge = (name: string) => <Text>{iconOf(name)} </Text>
     const pill = (label: string, color: string) => (
       <Text color={color} bold>
         {' '}
@@ -514,7 +496,7 @@ export const register: Register = on => {
               <Button
                 key={`dir:${rel}`}
                 plain
-                label={`${indent}${isOpen ? '▾' : '▸'} ▢ ${entry.name}`}
+                label={`${indent}${isOpen ? '▾ 📂' : '▸ 📁'} ${entry.name}`}
                 onPress={async () => {
                   if (isOpen) {
                     await update($, files, prev => ({

@@ -622,6 +622,7 @@ export const register: Register = on => {
                       key="new-branch"
                       autoFocus
                       placeholder="➕ new branch"
+                      submitLabel="create"
                       value={g.newBranch}
                       onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
                       onSubmit={() => createBranch($)}

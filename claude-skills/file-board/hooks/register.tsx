@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Activity, Entry, Files, Tick, Touch } from '../types'
+import type { Activity, Entry, Files, GitView, Tick, Touch } from '../types'
 
 const PANE = 'file-board'
 const MAX_TREE_ROWS = 300
@@ -14,7 +14,7 @@ const TICK_MS = 100
 // Leído, editado y sin commitear van en la leyenda; commiteado, solo en su etiqueta.
 const READ = '#bc8cff'
 const ACTIVITY = '#a371f7'
-const ACTIONS = '#d97757'
+const ACTIONS = '#f85149'
 const EDIT = '#f0883e'
 const DIRTY = '#e3b341'
 const CLEAN = '#3fb950'
@@ -38,9 +38,19 @@ const files = atom(
     allFiles: [],
     showSizes: false,
     showHidden: true,
+    isTreeOpen: true,
   } as Files,
-  { shape: 'files-3' },
+  { shape: 'files-4' },
 )
+const git = atom(
+  { plugin: 'file-board', key: 'git' } as const,
+  { isOpen: true, staged: [], unstaged: [], log: [], busy: '', confirm: '', diffFor: '', diff: '' } as GitView,
+  { shape: 'git-1' },
+)
+const GIT = '#f0883e'
+// Sin pedir nada por la terminal: si falta una clave o una contraseña, falla en vez de colgarse.
+const GIT_NET_ENV = { GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' }
+const MAX_DIFF_LINES = 40
 const tick = atom({ plugin: 'file-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
 // Sin brillo, el reloj avanza cada medio minuto: alcanza para "hace 3m" y la antigüedad.
 const AGE_TICK_MS = 30_000
@@ -110,6 +120,15 @@ async function refreshGit($: EngineInterface) {
     .map(l => l.slice(3).split(' -> ').pop()!.replace(/^"|"$/g, ''))
     .filter(p => p.startsWith(f.repoPrefix))
     .map(p => p.slice(f.repoPrefix.length))
+  // XY de `status --porcelain`: X es el stage, Y el árbol de trabajo; `??` es archivo nuevo.
+  const entries = lines
+    .filter(Boolean)
+    .map(l => ({ x: l[0] ?? ' ', y: l[1] ?? ' ', path: l.slice(3).split(' -> ').pop()!.replace(/^"|"$/g, '') }))
+    .filter(e => e.path.startsWith(f.repoPrefix))
+    .map(e => ({ ...e, path: e.path.slice(f.repoPrefix.length) }))
+  const staged = entries.filter(e => e.x !== ' ' && e.x !== '?').map(e => e.path)
+  const unstaged = entries.filter(e => e.y !== ' ' || e.x === '?').map(e => e.path)
+  await update($, git, prev => ({ ...prev, staged, unstaged }))
   await update($, files, prev => ({
     ...prev,
     isRepo: true,
@@ -119,6 +138,56 @@ async function refreshGit($: EngineInterface) {
     dirty,
     seenDirty: [...new Set([...prev.seenDirty, ...prev.touched.map(t => t.path).filter(p => isDirtyIn(dirty, p))])],
   }))
+}
+
+const gitIn = async ($: EngineInterface, args: string[], isNetwork = false) => {
+  const f = await read($, files)
+  return $.process.run(['git', '-C', f.root, '-c', 'core.quotePath=false', ...args], {
+    timeoutMs: isNetwork ? 90_000 : 30_000,
+    ...(isNetwork ? { env: GIT_NET_ENV } : {}),
+  })
+}
+
+async function loadGitLog($: EngineInterface) {
+  const r = await gitIn($, ['log', '-n', '8', '--pretty=format:%h%x09%s%x09%cr']).catch(() => undefined)
+  const log = r?.exitCode === 0 ? r.stdout.split('\n').filter(Boolean).map(l => {
+    const [hash = '', subject = '', when = ''] = l.split('\t')
+    return { hash, subject, when }
+  }) : []
+  await update($, git, prev => ({ ...prev, log }))
+}
+
+// Corre una operación de git sin trabar el panel: marca `busy`, avisa el resultado y relee el estado.
+async function runGitAction($: EngineInterface, name: string, args: string[], isNetwork = false) {
+  await update($, git, prev => ({ ...prev, busy: name, confirm: '' as const }))
+  try {
+    const r = await gitIn($, args, isNetwork)
+    const detail = (r.stderr || r.stdout).trim().split('\n')[0] ?? ''
+    await $.ui.toast(r.exitCode === 0 ? `git ${name}: listo${detail ? ` · ${detail}` : ''}` : `git ${name} falló: ${detail}`)
+  } catch (err) {
+    await $.ui.toast(`git ${name} no terminó: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  await update($, git, prev => ({ ...prev, busy: '' }))
+  await refreshGit($)
+  await loadGitLog($)
+}
+
+async function pushBranch($: EngineInterface) {
+  const f = await read($, files)
+  const upstream = await gitIn($, ['rev-parse', '--abbrev-ref', '@{u}']).catch(() => undefined)
+  await runGitAction($, 'push', upstream?.exitCode === 0 ? ['push'] : ['push', '-u', 'origin', f.branch], true)
+}
+
+async function showDiff($: EngineInterface, path: string) {
+  const g = await read($, git)
+  if (g.diffFor === path) {
+    await update($, git, prev => ({ ...prev, diffFor: '', diff: '' }))
+    return
+  }
+  const r = await gitIn($, g.staged.includes(path) ? ['diff', '--cached', '--', path] : ['diff', '--', path]).catch(() => undefined)
+  const lines = (r?.stdout ?? '').split('\n')
+  const diff = lines.length > 1 ? lines.slice(0, MAX_DIFF_LINES).join('\n') + (lines.length > MAX_DIFF_LINES ? '\n…' : '') : '(archivo nuevo o sin cambios que mostrar)'
+  await update($, git, prev => ({ ...prev, diffFor: path, diff }))
 }
 
 async function loadAllFiles($: EngineInterface) {
@@ -214,6 +283,7 @@ async function loadOnOpen($: EngineInterface) {
   const root = toPosix(await $.session.root())
   if (root !== (await read($, files)).root) await loadRoot($, root)
   await refreshGit($)
+  await loadGitLog($)
   const now = await $.clock.now()
   await update($, tick, () => ({ now }))
 }
@@ -322,6 +392,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)
     const f = await read($, files)
+    const g = await read($, git)
     const clock = (await read($, tick)).now
     const width = Math.max(30, (e.props.bodyColumns || 50) - 2)
 
@@ -370,6 +441,81 @@ export const register: Register = on => {
     const verbs = { read: 'leyendo', edit: 'editando', search: 'buscando' } as const
     const doneVerbs = { read: 'leyó', edit: 'editó', search: 'buscó' } as const
     const nowColor = f.now?.verb === 'edit' ? EDIT : READ
+    const gitButton = (key: string, label: string, onPress: () => void) => (
+      <Button key={key} label={g.busy ? '⏳' : label} onPress={g.busy ? () => undefined : onPress} />
+    )
+    const gitRow = (path: string, isStaged: boolean) => (
+      <Box key={`${isStaged ? 's' : 'u'}:${path}`} justifyContent="space-between">
+        <Button key={`diff:${isStaged ? 's' : 'u'}:${path}`} plain label={`${iconOf(path)} ${path}`} onPress={() => showDiff($, path)} />
+        <Button
+          key={`${isStaged ? 'unstage' : 'stage'}:${path}`}
+          plain
+          label={isStaged ? '➖' : '➕'}
+          onPress={() => runGitAction($, isStaged ? 'unstage' : 'stage', isStaged ? ['restore', '--staged', '--', path] : ['add', '--', path])}
+        />
+      </Box>
+    )
+    const gitSection = f.isRepo && (
+      <Box flexDirection="column" borderStyle="round" borderColor={GIT} paddingX={1} marginBottom={1}>
+        <Button
+          key="git-toggle"
+          plain
+          label={`${g.isOpen ? '▾' : '▸'} 🔀 GIT · ${f.branch}${f.ahead ? ` ↑${f.ahead}` : ''}${f.behind ? ` ↓${f.behind}` : ''}`}
+          onPress={() => update($, git, prev => ({ ...prev, isOpen: !prev.isOpen }))}
+        />
+        {g.isOpen && (
+          <Box flexDirection="column">
+            <Box columnGap={1}>
+              {gitButton('git-fetch', '🔄 Fetch', () => runGitAction($, 'fetch', ['fetch', '--prune'], true))}
+              {gitButton('git-pull', '⬇ Pull', () => update($, git, prev => ({ ...prev, confirm: 'pull' as const })))}
+              {gitButton('git-push', '⬆ Push', () => update($, git, prev => ({ ...prev, confirm: 'push' as const })))}
+            </Box>
+            {g.confirm && (
+              <Box>
+                <Text color="#e3b341">
+                  {g.confirm === 'pull' ? `¿Pull (solo avance) de ${f.branch}? ` : `¿Push de ${f.branch} a origin? `}
+                </Text>
+                <Button
+                  key="git-yes"
+                  plain
+                  label="Sí"
+                  onPress={() => (g.confirm === 'pull' ? runGitAction($, 'pull', ['pull', '--ff-only'], true) : pushBranch($))}
+                />
+                <Text> </Text>
+                <Button key="git-no" plain label="No" onPress={() => update($, git, prev => ({ ...prev, confirm: '' as const }))} />
+              </Box>
+            )}
+            <Text color={GIT} bold>
+              ✅ EN STAGE · {g.staged.length}
+            </Text>
+            {g.staged.length === 0 ? <Text dimColor>Nada preparado para commitear.</Text> : g.staged.map(p => gitRow(p, true))}
+            <Text color={GIT} bold>
+              ✏️ CAMBIOS · {g.unstaged.length}
+            </Text>
+            {g.unstaged.length === 0 ? <Text dimColor>Sin cambios.</Text> : g.unstaged.map(p => gitRow(p, false))}
+            {g.diffFor && (
+              <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+                {g.diff.split('\n').map((l, i) => (
+                  <Text key={String(i)} wrap="truncate-end" color={l.startsWith('+') ? CLEAN : l.startsWith('-') ? '#f85149' : undefined} dimColor={l.startsWith('@@')}>
+                    {l}
+                  </Text>
+                ))}
+              </Box>
+            )}
+            <Text color={GIT} bold>
+              🕘 ÚLTIMOS COMMITS
+            </Text>
+            {g.log.map(c => (
+              <Text key={c.hash} wrap="truncate-end">
+                <Text dimColor>{c.hash} </Text>
+                {c.subject}
+                <Text dimColor> · {c.when}</Text>
+              </Text>
+            ))}
+          </Box>
+        )}
+      </Box>
+    )
     const edits = f.touched.filter(t => t.kind === 'edit')
     const committed = edits.filter(t => !isDirty(f, t.path) && f.seenDirty.includes(t.path)).length
     const kpi = (emoji: string, label: string, n: number, color: string) => (
@@ -556,6 +702,7 @@ export const register: Register = on => {
         {header}
         {nowCard}
         {touchedCard}
+        {gitSection}
         <Box flexDirection="column" borderStyle="round" borderColor={ACTIONS} paddingX={1} marginBottom={1}>
           <Text color={ACTIONS} bold>
             🔧 ACCIONES
@@ -592,16 +739,19 @@ export const register: Register = on => {
         ) : (
           <Box flexDirection="column">
             <Box justifyContent="space-between">
-              <Text dimColor bold>
-                🌳 TODOS LOS ARCHIVOS
-              </Text>
+              <Button
+                key="tree-toggle"
+                plain
+                label={`${f.isTreeOpen ? '▾' : '▸'} 🌳 TODOS LOS ARCHIVOS`}
+                onPress={() => update($, files, prev => ({ ...prev, isTreeOpen: !prev.isTreeOpen }))}
+              />
               <Text dimColor bold>
                 {baseOf(f.root).toUpperCase()}
               </Text>
             </Box>
-            {rows}
-            {rows.length >= MAX_TREE_ROWS && <Text dimColor>… más filas: contraé carpetas para verlas.</Text>}
-            {legend}
+            {f.isTreeOpen && rows}
+            {f.isTreeOpen && rows.length >= MAX_TREE_ROWS && <Text dimColor>… más filas: contraé carpetas para verlas.</Text>}
+            {f.isTreeOpen && legend}
           </Box>
         )}
       </Box>

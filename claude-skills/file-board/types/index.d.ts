@@ -37,6 +37,23 @@ export type Files = {
   allFiles: string[]
   showSizes: boolean
   showHidden: boolean
+  isTreeOpen: boolean
+}
+
+export type GitCommit = { hash: string; subject: string; when: string }
+
+// Lo que muestra y hace la sección GIT; se lee de git al abrir el panel y tras cada acción.
+export type GitView = {
+  isOpen: boolean
+  staged: string[]
+  unstaged: string[]
+  log: GitCommit[]
+  // Acción en curso (`fetch`, `pull`, `push`, `stage`); vacío si no hay.
+  busy: string
+  // Operación que espera un sí o un no.
+  confirm: '' | 'pull' | 'push'
+  diffFor: string
+  diff: string
 }
 
 // Aparte de Files: el reloj se escribe seguido mientras dura un brillo.
@@ -44,6 +61,6 @@ export type Tick = { now: number }
 
 declare module 'claude-code' {
   interface PluginState {
-    'file-board': { files: Shaped<Files>; tick: Shaped<Tick> }
+    'file-board': { files: Shaped<Files>; tick: Shaped<Tick>; git: Shaped<GitView> }
   }
 }

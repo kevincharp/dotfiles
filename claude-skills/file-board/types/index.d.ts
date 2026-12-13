@@ -60,6 +60,7 @@ export type GitView = {
   message: string
   // Nombre de la rama que se está escribiendo para crear.
   newBranch: string
+  isCreatingBranch: boolean
   // Operación que espera un sí o un no.
   confirm: '' | 'pull' | 'push'
   diffFor: string

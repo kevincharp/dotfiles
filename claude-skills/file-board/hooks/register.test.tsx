@@ -258,6 +258,7 @@ test('crear rama usa switch -c con el nombre escrito y rechaza nombres vacíos o
   const ui = await $.ui.mount(PANE)
   await ui.press({ key: 'git-toggle' })
   await ui.press({ key: 'git-branch-btn' })
+  await ui.press({ key: 'branch-create-toggle' })
 
   await ui.press({ key: 'git-create-branch-btn' })
   await ui.input({ key: 'new-branch', text: '--force', kind: 'change' })

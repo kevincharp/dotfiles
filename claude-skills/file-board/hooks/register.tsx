@@ -45,8 +45,8 @@ const files = atom(
 )
 const git = atom(
   { plugin: 'file-board', key: 'git' } as const,
-  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, folded: ['log'], busy: '', message: '', newBranch: '', confirm: '', diffFor: '', diff: '' } as GitView,
-  { shape: 'git-5' },
+  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, folded: ['log'], busy: '', message: '', newBranch: '', isCreatingBranch: false, confirm: '', diffFor: '', diff: '' } as GitView,
+  { shape: 'git-6' },
 )
 const GIT = '#f0883e'
 // Sin pedir nada por la terminal: si falta una clave o una contraseña, falla en vez de colgarse.
@@ -605,6 +605,44 @@ export const register: Register = on => {
               {gitButton('git-pull', '⬇️', 'Pull', '#3fb950', () => update($, git, prev => ({ ...prev, confirm: 'pull' as const })))}
               {gitButton('git-push', '⬆️', 'Push', '#a371f7', () => update($, git, prev => ({ ...prev, confirm: 'push' as const })))}
             </Box>
+            {g.isBranchesOpen && (
+              <Box flexDirection="column" marginLeft={2} marginTop={1}>
+                <Button
+                  key="branch-create-toggle"
+                  plain
+                  onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
+                >
+                  <Text color={CLEAN} bold>
+                    ➕ Create new branch
+                  </Text>
+                </Button>
+                {g.isCreatingBranch && (
+                  <Box flexDirection="column" marginLeft={2}>
+                    <Box borderStyle="round" borderDimColor paddingX={1}>
+                      <Input
+                        key="new-branch"
+                        placeholder="🌿 Name (starts from the current branch)"
+                        value={g.newBranch}
+                        onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
+                        onSubmit={() => createBranch($)}
+                      />
+                    </Box>
+                    <Box>{gitButton('git-create-branch', '➕', 'Create', CLEAN, () => createBranch($))}</Box>
+                  </Box>
+                )}
+                {g.branches.map(name => (
+                  <Box key={`branch:${name}`}>
+                    {name === f.branch ? (
+                      <Text color={CLEAN} bold>
+                        🌿 {name} ● current
+                      </Text>
+                    ) : (
+                      <Button key={`switch:${name}`} plain label={`🌿 ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
+                    )}
+                  </Box>
+                ))}
+              </Box>
+            )}
             {g.confirm && (
               <Box marginTop={1}>
                 <Text color="#e3b341">
@@ -649,32 +687,6 @@ export const register: Register = on => {
                 ))}
               </Box>
             )}
-            {g.isBranchesOpen && (
-              <Box flexDirection="column" marginLeft={1}>
-                <Box borderStyle="round" borderDimColor paddingX={1}>
-                  <Input
-                    key="new-branch"
-                    placeholder="🌿 New branch name (from the current one)"
-                    value={g.newBranch}
-                    onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
-                    onSubmit={() => createBranch($)}
-                  />
-                </Box>
-                <Box>{gitButton('git-create-branch', '➕', 'Create', CLEAN, () => createBranch($))}</Box>
-              </Box>
-            )}
-            {g.isBranchesOpen &&
-              g.branches.map(name => (
-                <Box key={`branch:${name}`} marginLeft={1}>
-                  {name === f.branch ? (
-                    <Text color={CLEAN} bold>
-                      🌿 {name} ● current
-                    </Text>
-                  ) : (
-                    <Button key={`switch:${name}`} plain label={`🌿 ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
-                  )}
-                </Box>
-              ))}
             {gitHeading('log', `🕘 LATEST COMMITS · ${g.log.length}`)}
             {!isFolded('log') &&
               g.log.map(c => (

@@ -44,8 +44,8 @@ const files = atom(
 )
 const git = atom(
   { plugin: 'file-board', key: 'git' } as const,
-  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, busy: '', confirm: '', diffFor: '', diff: '' } as GitView,
-  { shape: 'git-2' },
+  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, folded: ['log'], busy: '', confirm: '', diffFor: '', diff: '' } as GitView,
+  { shape: 'git-3' },
 )
 const GIT = '#f0883e'
 // Sin pedir nada por la terminal: si falta una clave o una contraseña, falla en vez de colgarse.
@@ -454,11 +454,18 @@ export const register: Register = on => {
         </Button>
       </Box>
     )
-    const gitHeading = (text: string) => (
-      <Box marginTop={1}>
-        <Text color={GIT} bold>
-          {text}
-        </Text>
+    const isFolded = (name: string) => g.folded.includes(name)
+    const gitHeading = (name: string, text: string) => (
+      <Box key={`fold:${name}`} marginTop={1}>
+        <Button
+          key={`fold-btn:${name}`}
+          plain
+          onPress={() => update($, git, prev => ({ ...prev, folded: isFolded(name) ? prev.folded.filter(n => n !== name) : [...prev.folded, name] }))}
+        >
+          <Text color={GIT} bold>
+            {isFolded(name) ? '▸' : '▾'} {text}
+          </Text>
+        </Button>
       </Box>
     )
     const gitRow = (path: string, isStaged: boolean) => (
@@ -509,10 +516,12 @@ export const register: Register = on => {
                 <Button key="git-no" plain label="No" onPress={() => update($, git, prev => ({ ...prev, confirm: '' as const }))} />
               </Box>
             )}
-            {gitHeading(`✅ EN STAGE · ${g.staged.length}`)}
-            {g.staged.length === 0 ? <Text dimColor>Nada preparado para commitear.</Text> : g.staged.map(p => gitRow(p, true))}
-            {gitHeading(`✏️ CAMBIOS · ${g.unstaged.length}`)}
-            {g.unstaged.length === 0 ? <Text dimColor>Sin cambios.</Text> : g.unstaged.map(p => gitRow(p, false))}
+            {gitHeading('stage', `✅ EN STAGE · ${g.staged.length}`)}
+            {!isFolded('stage') &&
+              (g.staged.length === 0 ? <Text dimColor>Nada preparado para commitear.</Text> : g.staged.map(p => gitRow(p, true)))}
+            {gitHeading('changes', `✏️ CAMBIOS · ${g.unstaged.length}`)}
+            {!isFolded('changes') &&
+              (g.unstaged.length === 0 ? <Text dimColor>Sin cambios.</Text> : g.unstaged.map(p => gitRow(p, false)))}
             {g.diffFor && (
               <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginTop={1}>
                 {g.diff.split('\n').map((l, i) => (
@@ -534,8 +543,9 @@ export const register: Register = on => {
                   )}
                 </Box>
               ))}
-            {gitHeading('🕘 ÚLTIMOS COMMITS')}
-            {g.log.map(c => (
+            {gitHeading('log', `🕘 ÚLTIMOS COMMITS · ${g.log.length}`)}
+            {!isFolded('log') &&
+              g.log.map(c => (
               <Text key={c.hash} wrap="truncate-end">
                 <Text dimColor>{c.hash} </Text>
                 {c.subject}

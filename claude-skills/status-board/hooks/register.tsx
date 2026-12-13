@@ -382,14 +382,21 @@ export const register: Register = on => {
                 </Box>
               ) : (
                 <Box>
-                  {section !== 'you' && <Button key={`go:${item.key}`} plain label="🚀" onPress={() => start(section, item)} />}
+                  {section !== 'you' && <Button key={`go:${item.key}`} plain onPress={() => start(section, item)}>
+                      <Text color="#a371f7" bold>
+                        ▶
+                      </Text>
+                    </Button>}
                   {section !== 'you' && <Text> </Text>}
                   <Button
                     key={`del:${item.key}`}
                     plain
-                    label="🗑️"
                     onPress={() => update($, board, prev => ({ ...prev, confirming: item.key }))}
-                  />
+                  >
+                    <Text color="#f85149" bold>
+                      ✕
+                    </Text>
+                  </Button>
                 </Box>
               )}
             </Box>

@@ -496,7 +496,9 @@ export const register: Register = on => {
 
   // Al salir del campo de nueva rama (otro elemento o fuera del panel) vuelve el botón.
   on('ui.focus', async ($, e, next) => {
-    if (e.requestId === PANE && e.element !== 'new-branch' && (await read($, git)).isCreatingBranch) {
+    // Solo cuando la persona mueve el foco a otro elemento: al tocar el botón, el motor también lo mueve.
+    const isElsewhere = e.origin.kind === 'person' && !!e.element && e.element !== 'new-branch' && e.element !== 'branch-create-toggle'
+    if (e.requestId === PANE && isElsewhere && (await read($, git)).isCreatingBranch) {
       await update($, git, prev => ({ ...prev, isCreatingBranch: false, newBranch: '' }))
     }
     return next(e)
@@ -617,12 +619,13 @@ export const register: Register = on => {
                   </Button>
                 </Box>
                 <Text dimColor>| </Text>
-                {/* Sin foco el campo vacío no se ve: en ese caso vuelve el botón. */}
-                {g.isCreatingBranch && e.props.isFocused ? (
+                {g.isCreatingBranch ? (
                   <Box width={30}>
                     <Input
                       key="new-branch"
                       autoFocus
+                      // Sin etiqueta, un campo vacío y sin foco no se ve.
+                      label="🌿 "
                       submitLabel="create"
                       value={g.newBranch}
                       onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}

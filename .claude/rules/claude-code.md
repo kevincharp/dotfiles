@@ -191,5 +191,9 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   avisos), aunque el usuario hable español, para que los tres paneles sean
   coherentes. Siguen en español lo que el mod lee de archivos del usuario
   (encabezados de `STATUS.local.md`) y los prompts que envía al agente.
+- **Mods en varios archivos** (como `file-board/hooks/git.tsx`): el validador
+  exige que cada archivo declare con `atom(...)` los atoms que lee o escribe
+  (se comparte el valor inicial, no el atom), y que una función importada que
+  recibe `$` sea una declaración (`function f($)`), no una flecha.
 - **Atajos de los mods:** `alt+f`, `alt+b` y `alt+t` los usa Claude Code; los
   de los mods (`alt+s`, `alt+a`, `alt+e`) se prueban en Linux y Windows.

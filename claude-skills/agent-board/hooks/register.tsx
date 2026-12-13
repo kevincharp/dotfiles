@@ -44,7 +44,7 @@ const isTaskOpen = (t: TaskRow) => t.status !== 'completed'
 
 // Color por posición en la lista: los que corren juntos no se repiten, aunque
 // un agente puede cambiar de color cuando se reordena la lista.
-const AGENT_COLORS = ['#3fb950', '#58a6ff', '#d29922', '#bc8cff', '#f778ba', '#39c5cf']
+const AGENT_COLORS = ['#3fb950', '#58a6ff', '#d29922', '#bc8cff', '#f778ba', '#ff7b72']
 
 // El muñequito de la pantalla de inicio de Claude Code, en el color de cada agente,
 // con una pose por estado: camina, festeja con los brazos arriba o queda aplastado.

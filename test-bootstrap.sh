@@ -165,6 +165,18 @@ if has_cmd zsh; then
     done
 fi
 
+# Overrides que deduplican Chrome y Google Maps en GNOME: si esta el .desktop
+# del sistema, el bootstrap tuvo que dejar su copia con Hidden=true.
+for _app in com.google.Chrome google-maps-geo-handler; do
+    [[ -f "/usr/share/applications/$_app.desktop" ]] || continue
+    if grep -q '^Hidden=true' "$HOME/.local/share/applications/$_app.desktop" 2>/dev/null; then
+        test_ok "override $_app.desktop con Hidden=true"
+    else
+        test_fail "override $_app.desktop" "falta o no tiene Hidden=true (correr bootstrap)"
+    fi
+done
+unset _app
+
 # ==============================================================================
 # 3. COMANDOS EN PATH
 # ==============================================================================

@@ -58,10 +58,13 @@ const toPosix = (p: string) => p.replace(/\\/g, '/')
 const join = (dir: string, name: string) => (dir ? `${dir}/${name}` : name)
 const dirOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '')
 const baseOf = (rel: string) => rel.slice(rel.lastIndexOf('/') + 1)
+// En Windows la letra de unidad puede llegar como c: o C:; se compara sin distinguir mayúsculas.
+const lowerDrive = (p: string) => (/^[A-Za-z]:/.test(p) ? p.charAt(0).toLowerCase() + p.slice(1) : p)
 const relTo = (root: string, abs: string) => {
-  const p = toPosix(abs)
-  if (p === root) return ''
-  return p.startsWith(`${root}/`) ? p.slice(root.length + 1) : undefined
+  const p = lowerDrive(toPosix(abs))
+  const base = lowerDrive(root)
+  if (p === base) return ''
+  return p.startsWith(`${base}/`) ? toPosix(abs).slice(root.length + 1) : undefined
 }
 const ancestors = (rel: string) => {
   const parts = rel.split('/').slice(0, -1)

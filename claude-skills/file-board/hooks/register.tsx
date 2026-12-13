@@ -483,6 +483,13 @@ export const register: Register = on => {
         {g.isOpen && (
           <Box flexDirection="column" marginTop={1}>
             <Box>
+              <Box key="git-branch" flexDirection="column" borderStyle="round" borderColor={GIT} paddingX={2} marginRight={1}>
+                <Button key="git-branch-btn" plain onPress={() => update($, git, prev => ({ ...prev, isBranchesOpen: !prev.isBranchesOpen }))}>
+                  <Text color={GIT} bold>
+                    🌿 {f.branch} {g.isBranchesOpen ? '▾' : '▸'}
+                  </Text>
+                </Button>
+              </Box>
               {gitButton('git-fetch', '🔄', 'Fetch', '#58a6ff', () => runGitAction($, 'fetch', ['fetch', '--prune'], true))}
               {gitButton('git-pull', '⬇️', 'Pull', '#3fb950', () => update($, git, prev => ({ ...prev, confirm: 'pull' as const })))}
               {gitButton('git-push', '⬆️', 'Push', '#a371f7', () => update($, git, prev => ({ ...prev, confirm: 'push' as const })))}
@@ -515,17 +522,6 @@ export const register: Register = on => {
                 ))}
               </Box>
             )}
-            <Box marginTop={1}>
-              <Button
-                key="branches-toggle"
-                plain
-                onPress={() => update($, git, prev => ({ ...prev, isBranchesOpen: !prev.isBranchesOpen }))}
-              >
-                <Text color={GIT} bold>
-                  {g.isBranchesOpen ? '▾' : '▸'} 🌿 RAMAS · {g.branches.length}
-                </Text>
-              </Button>
-            </Box>
             {g.isBranchesOpen &&
               g.branches.map(name => (
                 <Box key={`branch:${name}`} marginLeft={1}>

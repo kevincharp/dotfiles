@@ -151,7 +151,7 @@ test('descartar pide confirmación y borra el ítem con sus líneas de continuac
   await ui.unmount()
 })
 
-test('"Que la sesión la ordene" manda la idea cruda a la sesión sin escribir el archivo', async ($, on) => {
+test('"Enviar al agente" manda la idea cruda a la sesión sin escribir el archivo', async ($, on) => {
   const sent: string[] = []
   const writes: string[] = []
   on('prompt.submit', (_, e) => {
@@ -164,7 +164,7 @@ test('"Que la sesión la ordene" manda la idea cruda a la sesión sin escribir e
   })
   const ui = await openBoard($, on, { 'STATUS.local.md': STATUS, 'BACKLOG.local.md': BACKLOG })
   await ui.input({ key: 'new-backlog', text: 'idea suelta sobre mods', kind: 'change' })
-  await ui.press({ key: 'shape-idea' })
+  await ui.press({ key: 'send-agent' })
 
   expect(sent).toHaveLength(1)
   expect(sent[0]).toContain('«idea suelta sobre mods»')
@@ -185,5 +185,28 @@ test('la prioridad elegida al cargar queda como [!] en el backlog', async ($, on
 
   expect(writes).toHaveLength(1)
   expect(writes[0]).toMatch(/- \[!\] Rotar el token expuesto \(\d\d\/\d\d\)/)
+  await ui.unmount()
+})
+
+test('"Enviar a tablero" le pide a la sesión crear el ticket y no escribe el archivo', async ($, on) => {
+  const sent: string[] = []
+  const writes: string[] = []
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+    return { text: e.text }
+  })
+  on('fs.write', (_, e) => {
+    writes.push(JSON.stringify(e))
+    return { value: undefined as never }
+  })
+  const ui = await openBoard($, on, { 'STATUS.local.md': STATUS })
+  await ui.press({ key: 'priority:high' })
+  await ui.input({ key: 'new-backlog', text: 'idea para el tablero', kind: 'change' })
+  await ui.press({ key: 'send-board' })
+
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toContain('Creá el ticket en el tablero')
+  expect(sent[0]).toContain('Prioridad alta')
+  expect(writes).toHaveLength(0)
   await ui.unmount()
 })

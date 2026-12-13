@@ -261,25 +261,38 @@ async function discardItem($: EngineInterface, section: SectionKey, item: Item) 
   await load($)
 }
 
-// Manda la idea cruda a la sesión para que la redacte y la anote en el backlog.
+// Manda la idea cruda a la sesión: `agent` la redacta y la anota en BACKLOG.local.md (si el
+// proyecto lo tiene); `board` crea el ticket en el tablero del proyecto, donde ya no hay backlog.
 // Va como palabras de la persona (`asUser`): es lo que ella tipeó, no texto de un archivo.
-async function shapeIdea($: EngineInterface, raw: string, priority: Board['draftPriority']) {
+async function sendIdea(
+  $: EngineInterface,
+  raw: string,
+  priority: Board['draftPriority'],
+  target: 'agent' | 'board',
+  hasBacklog: boolean,
+) {
   const text = raw.replace(/\s+/g, ' ').trim()
   if (!text) {
     await $.ui.toast('Escribí la idea en el campo primero.')
     return
   }
+  const rule = priority
+    ? `Prioridad ${PRIORITY_NAME[priority]}.`
+    : 'Asignale prioridad (alta, media o baja) según lo que te cuento.'
+  const ask =
+    target === 'board'
+      ? `Tengo esta idea: «${text}». Creá el ticket en el tablero de este proyecto, con título breve y criterios de aceptación. ${rule} Si ya hay uno parecido, avisame en vez de duplicarlo.`
+      : hasBacklog
+        ? `Tengo esta idea para el backlog: «${text}». Ordenala y redactala breve, y anotala en BACKLOG.local.md con el formato del archivo; ${
+            priority
+              ? `empezá el ítem con ${PRIORITY_MARK[priority]}`
+              : 'al comienzo [!] si es alta, [~] si es media, [-] si es baja'
+          }. Si encaja en un pendiente que ya está, avisame en vez de duplicarla.`
+        : `Tengo esta idea: «${text}». Ordenala y redactala breve, y decime dónde conviene anotarla. ${rule}`
   try {
-    await $.prompt.submit({
-      text: `Tengo esta idea para el backlog: «${text}». Ordenala y redactala breve, y anotala en BACKLOG.local.md con el formato del archivo. ${
-        priority
-          ? `Prioridad ${PRIORITY_NAME[priority]}: empezá el ítem con ${PRIORITY_MARK[priority]}.`
-          : 'Asignale prioridad: [!] al comienzo si es alta, [~] si es media, [-] si es baja.'
-      } Si encaja en un pendiente que ya está, avisame en vez de duplicarla.`,
-      asUser: true,
-    })
+    await $.prompt.submit({ text: ask, asUser: true })
     await update($, board, prev => ({ ...prev, draft: '', draftPriority: '' as const }))
-    await $.ui.toast('Idea enviada a la sesión para que la ordene.')
+    await $.ui.toast(target === 'board' ? 'Idea enviada a la sesión para el tablero.' : 'Idea enviada a la sesión para que la ordene.')
   } catch {
     await $.ui.toast('No pude enviar la idea a la sesión.')
   }
@@ -519,36 +532,49 @@ export const register: Register = on => {
           </Box>
           <Text dimColor>Tocá un título para ver el detalle.</Text>
         </Box>
-        {b.hasBacklog && (
-          <Box flexDirection="column" borderStyle="round" borderColor={SECTIONS.backlog.color} paddingX={1} marginBottom={1}>
-            <Text color={SECTIONS.backlog.color} bold>
-              📥 NUEVA IDEA PARA EL BACKLOG
-            </Text>
-            <Text dimColor>Elegí prioridad, escribila y Enter. O que la sesión la ordene.</Text>
-            <Box>
-              {(['high', 'mid', 'low'] as const).map(level => (
-                <Button
-                  key={`priority:${level}`}
-                  label={`${b.draftPriority === level ? '●' : '○'} ${PRIORITY_DOT[level]} ${PRIORITY_NAME[level].charAt(0).toUpperCase()}${PRIORITY_NAME[level].slice(1)}`}
-                  onPress={() => update($, board, prev => ({ ...prev, draftPriority: prev.draftPriority === level ? ('' as const) : level }))}
-                />
-              ))}
-            </Box>
-            <Box borderStyle="round" borderDimColor paddingX={1}>
-              <Input
-                key="new-backlog"
-                placeholder="＋ Anotar una idea en el backlog (Enter la guarda tal cual)"
-                submitLabel="anotar"
-                value={b.draft}
-                onInput={value => update($, board, prev => ({ ...prev, draft: value }))}
-                onSubmit={value => addToBacklog($, value, b.draftPriority)}
+        <Box flexDirection="column" borderStyle="round" borderColor={SECTIONS.backlog.color} paddingX={1} marginBottom={1}>
+          <Text color={SECTIONS.backlog.color} bold>
+            📥 NUEVA IDEA
+          </Text>
+          <Text dimColor>
+            {b.hasBacklog
+              ? 'Elegí prioridad y escribila. Enter la guarda en el backlog tal cual.'
+              : 'Elegí prioridad y escribila. Enter la manda al tablero del proyecto.'}
+          </Text>
+          <Box>
+            {(['high', 'mid', 'low'] as const).map(level => (
+              <Button
+                key={`priority:${level}`}
+                label={`${b.draftPriority === level ? '●' : '○'} ${PRIORITY_DOT[level]} ${PRIORITY_NAME[level].charAt(0).toUpperCase()}${PRIORITY_NAME[level].slice(1)}`}
+                onPress={() => update($, board, prev => ({ ...prev, draftPriority: prev.draftPriority === level ? ('' as const) : level }))}
               />
-            </Box>
-            <Box>
-              <Button key="shape-idea" label="✨ Que la sesión la ordene" onPress={() => shapeIdea($, b.draft, b.draftPriority)} />
-            </Box>
+            ))}
           </Box>
-        )}
+          <Box borderStyle="round" borderDimColor paddingX={1}>
+            <Input
+              key="new-backlog"
+              placeholder="＋ Escribí la idea"
+              submitLabel={b.hasBacklog ? 'anotar' : 'al tablero'}
+              value={b.draft}
+              onInput={value => update($, board, prev => ({ ...prev, draft: value }))}
+              onSubmit={value =>
+                b.hasBacklog ? addToBacklog($, value, b.draftPriority) : sendIdea($, value, b.draftPriority, 'board', false)
+              }
+            />
+          </Box>
+          <Box>
+            <Button
+              key="send-agent"
+              label="🤖 Enviar al agente"
+              onPress={() => sendIdea($, b.draft, b.draftPriority, 'agent', b.hasBacklog)}
+            />
+            <Button
+              key="send-board"
+              label="📋 Enviar a tablero"
+              onPress={() => sendIdea($, b.draft, b.draftPriority, 'board', b.hasBacklog)}
+            />
+          </Box>
+        </Box>
         <Box marginBottom={1}>
           <Button
             key="open-all"

@@ -63,6 +63,9 @@ DOTFILES_TARGETS=(
     # Override generado (no symlink) para que los lanzadores abran Ptyxis en
     # ventana nueva; sin el, vuelve a regir el .desktop del sistema.
     "$HOME/.local/share/applications/org.gnome.Ptyxis.desktop"
+    # Overrides con Hidden=true que deduplican Chrome y Google Maps en GNOME.
+    "$HOME/.local/share/applications/com.google.Chrome.desktop"
+    "$HOME/.local/share/applications/google-maps-geo-handler.desktop"
     "$HOME/.local/share/nautilus/scripts"
     "$HOME/.config/nautilus/scripts-accels"
     "$HOME/.config/yazi/yazi.toml"
@@ -244,8 +247,6 @@ else
     if [[ "$PKG_MANAGER" != "none" ]]; then
         for entry in "${TOOLS_CATALOG[@]}"; do
             IFS='|' read -r id _ cmd pkg _ <<< "$entry"
-            # Override local de Chrome que genera el bootstrap: se quita aunque no este el paquete.
-            [[ "$id" == chrome ]] && rm -f "$HOME/.local/share/applications/com.google.Chrome.desktop"
             pkg_present "$id" "$cmd" "$pkg" || continue
             case "$id" in
                 lazyssh|lazysql)

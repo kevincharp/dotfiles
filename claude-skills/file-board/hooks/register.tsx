@@ -58,6 +58,9 @@ const tick = atom({ plugin: 'file-board', key: 'tick' } as const, { now: 0 } as 
 const AGE_TICK_MS = 30_000
 // Con el panel abierto, trae las ramas remotas cada tanto para que ↓N vea lo que se pushea desde otra PC.
 const AUTO_FETCH_MS = 60_000
+// Con el panel abierto relee `git status` seguido, para ver también lo que se edita fuera de Claude.
+const STATUS_POLL_MS = 3_000
+const LOG_POLL_MS = 15_000
 
 // Emoji por extensión.
 const FILE_ICONS: Record<string, string> = {
@@ -311,6 +314,23 @@ async function loadOnOpen($: EngineInterface) {
 
 let lastFetchAt = 0
 let isFetching = false
+let lastStatusAt = 0
+let lastLogAt = 0
+let isPolling = false
+
+// Lectura de solo lectura, en segundo plano; sin solaparse con la anterior.
+async function pollGit($: EngineInterface, withLog: boolean) {
+  isPolling = true
+  try {
+    if (!(await read($, files)).isRepo) return
+    await refreshGit($)
+    if (withLog) await loadGitLog($)
+  } catch {
+    // Un fallo suelto de git se reintenta en la próxima vuelta.
+  } finally {
+    isPolling = false
+  }
+}
 
 // Fetch en segundo plano y en silencio: no avisa si falla (sin red, sin clave).
 async function autoFetch($: EngineInterface) {
@@ -330,11 +350,20 @@ async function advanceClock($: EngineInterface) {
   if (!(await isPaneOpen($))) return
   if (needsLoad) {
     needsLoad = false
+    const now0 = await $.clock.now()
     await loadOnOpen($)
     lastFetchAt = 0
+    lastStatusAt = now0
+    lastLogAt = now0
   }
   const [f, t, now] = await Promise.all([read($, files), read($, tick), $.clock.now()])
   const isShimmering = !!f.now && f.now.verb !== 'search' && (!f.now.isDone || now - f.now.at < SHIMMER_MS + TICK_MS)
+  if (!isPolling && now - lastStatusAt >= STATUS_POLL_MS) {
+    const withLog = now - lastLogAt >= LOG_POLL_MS
+    lastStatusAt = now
+    if (withLog) lastLogAt = now
+    void pollGit($, withLog)
+  }
   if (!isFetching && now - lastFetchAt >= AUTO_FETCH_MS) {
     lastFetchAt = now
     void autoFetch($)

@@ -163,6 +163,7 @@ async function loadGitLog($: EngineInterface) {
 
 // Corre una operación de git sin trabar el panel: marca `busy`, avisa el resultado y relee el estado.
 async function runGitAction($: EngineInterface, name: string, args: string[], isNetwork = false) {
+  if ((await read($, git)).busy) return
   await update($, git, prev => ({ ...prev, busy: name, confirm: '' as const }))
   try {
     const r = await gitIn($, args, isNetwork)
@@ -170,28 +171,31 @@ async function runGitAction($: EngineInterface, name: string, args: string[], is
     await $.ui.toast(r.exitCode === 0 ? `git ${name}: listo${detail ? ` · ${detail}` : ''}` : `git ${name} falló: ${detail}`)
   } catch (err) {
     await $.ui.toast(`git ${name} no terminó: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    await update($, git, prev => ({ ...prev, busy: '' }))
   }
-  await update($, git, prev => ({ ...prev, busy: '' }))
   await refreshGit($)
   await loadGitLog($)
+  await loadAllFiles($)
 }
 
 async function pushBranch($: EngineInterface) {
   const f = await read($, files)
   const upstream = await gitIn($, ['rev-parse', '--abbrev-ref', '@{u}']).catch(() => undefined)
-  await runGitAction($, 'push', upstream?.exitCode === 0 ? ['push'] : ['push', '-u', 'origin', f.branch], true)
+  await runGitAction($, 'push', upstream?.exitCode === 0 ? ['-c', 'push.default=simple', 'push'] : ['push', '-u', 'origin', f.branch], true)
 }
 
-async function showDiff($: EngineInterface, path: string) {
+async function showDiff($: EngineInterface, path: string, isStaged: boolean) {
   const g = await read($, git)
-  if (g.diffFor === path) {
+  const id = `${isStaged ? 's' : 'u'}:${path}`
+  if (g.diffFor === id) {
     await update($, git, prev => ({ ...prev, diffFor: '', diff: '' }))
     return
   }
-  const r = await gitIn($, g.staged.includes(path) ? ['diff', '--cached', '--', path] : ['diff', '--', path]).catch(() => undefined)
+  const r = await gitIn($, isStaged ? ['diff', '--no-color', '--cached', '--', path] : ['diff', '--no-color', '--', path]).catch(() => undefined)
   const lines = plain(r?.stdout ?? '').split('\n')
   const diff = lines.length > 1 ? lines.slice(0, MAX_DIFF_LINES).join('\n') + (lines.length > MAX_DIFF_LINES ? '\n…' : '') : '(archivo nuevo o sin cambios que mostrar)'
-  await update($, git, prev => ({ ...prev, diffFor: path, diff }))
+  await update($, git, prev => ({ ...prev, diffFor: id, diff }))
 }
 
 async function loadAllFiles($: EngineInterface) {
@@ -470,7 +474,7 @@ export const register: Register = on => {
     )
     const gitRow = (path: string, isStaged: boolean) => (
       <Box key={`${isStaged ? 's' : 'u'}:${path}`} justifyContent="space-between" marginLeft={1}>
-        <Button key={`diff:${isStaged ? 's' : 'u'}:${path}`} plain label={`${iconOf(path)} ${path}`} onPress={() => showDiff($, path)} />
+        <Button key={`diff:${isStaged ? 's' : 'u'}:${path}`} plain label={`${iconOf(path)} ${path}`} onPress={() => showDiff($, path, isStaged)} />
         <Button
           key={`${isStaged ? 'unstage' : 'stage'}:${path}`}
           plain
@@ -503,7 +507,7 @@ export const register: Register = on => {
             {g.confirm && (
               <Box marginTop={1}>
                 <Text color="#e3b341">
-                  {g.confirm === 'pull' ? `¿Pull (solo avance) de ${f.branch}? ` : `¿Push de ${f.branch} a origin? `}
+                  {g.confirm === 'pull' ? `¿Pull (solo avance) de ${f.branch}? ` : `¿Push de ${f.branch}? `}
                 </Text>
                 <Button
                   key="git-yes"

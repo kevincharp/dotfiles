@@ -52,7 +52,7 @@ export type GitView = {
   isBranchesOpen: boolean
   // Subsecciones plegadas, por nombre (`stage`, `changes`, `log`).
   folded: string[]
-  // Acción en curso (`fetch`, `pull`, `push`, `stage`); vacío si no hay.
+  // Acción en curso (`fetch`, `pull`, `push`, `stage`, `unstage`, `switch`); vacío si no hay.
   busy: string
   // Operación que espera un sí o un no.
   confirm: '' | 'pull' | 'push'

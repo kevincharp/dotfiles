@@ -601,27 +601,27 @@ export const register: Register = on => {
               </Button>
               {g.isBranchesOpen && (
                 <Box flexDirection="column" marginLeft={3}>
-                  <Box alignItems="center">
-                    <Button
-                      key="branch-create-toggle"
-                      plain
-                      onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
-                    >
-                      <Text color={CLEAN} bold>
-                        ➕ Create new branch
-                      </Text>
-                    </Button>
+                  <Box>
+                    <Box marginTop={g.isCreatingBranch ? 1 : 0}>
+                      <Button
+                        key="branch-create-toggle"
+                        plain
+                        onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
+                      >
+                        <Text color={CLEAN} bold>
+                          ➕ Create new branch
+                        </Text>
+                      </Button>
+                    </Box>
                     {g.isCreatingBranch && (
-                      <Box flexGrow={1} marginLeft={1} alignItems="center">
-                        <Box flexGrow={1} borderStyle="round" borderDimColor paddingX={1}>
-                          <Input
-                            key="new-branch"
-                            placeholder="🌿 name (Enter to create)"
-                            value={g.newBranch}
-                            onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
-                            onSubmit={() => createBranch($)}
-                          />
-                        </Box>
+                      <Box flexGrow={1} marginLeft={1}>
+                        <Input
+                          key="new-branch"
+                          placeholder="🌿 name (Enter to create)"
+                          value={g.newBranch}
+                          onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
+                          onSubmit={() => createBranch($)}
+                        />
                       </Box>
                     )}
                   </Box>

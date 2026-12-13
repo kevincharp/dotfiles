@@ -150,3 +150,24 @@ test('descartar pide confirmación y borra el ítem con sus líneas de continuac
   expect(written).toContain('"ifVersion":5')
   await ui.unmount()
 })
+
+test('"Que la sesión la ordene" manda la idea cruda a la sesión sin escribir el archivo', async ($, on) => {
+  const sent: string[] = []
+  const writes: string[] = []
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+    return { text: e.text }
+  })
+  on('fs.write', (_, e) => {
+    writes.push(JSON.stringify(e))
+    return { value: undefined as never }
+  })
+  const ui = await openBoard($, on, { 'STATUS.local.md': STATUS, 'BACKLOG.local.md': BACKLOG })
+  await ui.input({ key: 'new-backlog', text: 'idea suelta sobre mods', kind: 'change' })
+  await ui.press({ key: 'shape-idea' })
+
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toContain('«idea suelta sobre mods»')
+  expect(writes).toHaveLength(0)
+  await ui.unmount()
+})

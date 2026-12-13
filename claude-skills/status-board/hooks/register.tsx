@@ -241,6 +241,26 @@ async function discardItem($: EngineInterface, section: SectionKey, item: Item) 
   await load($)
 }
 
+// Manda la idea cruda a la sesión para que la redacte y la anote en el backlog.
+// Va como palabras de la persona (`asUser`): es lo que ella tipeó, no texto de un archivo.
+async function shapeIdea($: EngineInterface, raw: string) {
+  const text = raw.replace(/\s+/g, ' ').trim()
+  if (!text) {
+    await $.ui.toast('Escribí la idea en el campo primero.')
+    return
+  }
+  try {
+    await $.prompt.submit({
+      text: `Tengo esta idea para el backlog: «${text}». Ordenala y redactala breve, y anotala en BACKLOG.local.md con el formato del archivo; si encaja en un pendiente que ya está, avisame en vez de duplicarla.`,
+      asUser: true,
+    })
+    await update($, board, prev => ({ ...prev, draft: '' }))
+    await $.ui.toast('Idea enviada a la sesión para que la ordene.')
+  } catch {
+    await $.ui.toast('No pude enviar la idea a la sesión.')
+  }
+}
+
 async function isPaneOpen($: EngineInterface) {
   return (await $.ui.panes()).some(p => p.id === PANE)
 }
@@ -479,15 +499,20 @@ export const register: Register = on => {
           <Button key="close-all" label="Cerrar todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
         </Box>
         {b.hasBacklog && (
-          <Box borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
-            <Input
-              key="new-backlog"
-              placeholder="＋ Anotar una idea en el backlog"
-              submitLabel="anotar"
-              value={b.draft}
-              onInput={value => update($, board, prev => ({ ...prev, draft: value }))}
-              onSubmit={value => addToBacklog($, value)}
-            />
+          <Box flexDirection="column" marginBottom={1}>
+            <Box borderStyle="round" borderDimColor paddingX={1}>
+              <Input
+                key="new-backlog"
+                placeholder="＋ Anotar una idea en el backlog (Enter la guarda tal cual)"
+                submitLabel="anotar"
+                value={b.draft}
+                onInput={value => update($, board, prev => ({ ...prev, draft: value }))}
+                onSubmit={value => addToBacklog($, value)}
+              />
+            </Box>
+            <Box>
+              <Button key="shape-idea" label="✨ Que la sesión la ordene" onPress={() => shapeIdea($, b.draft)} />
+            </Box>
           </Box>
         )}
         {ORDER.map(section)}

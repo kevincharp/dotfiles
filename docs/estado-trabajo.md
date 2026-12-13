@@ -60,8 +60,9 @@ Por eso el backlog no se inyecta: el hook solo dice cuántos ítems tiene y
 cuándo se revisó.
 
 - **Formato:** primera línea `Revisado el AAAA-MM-DD`; después una lista, un
-  ítem por idea con su fecha, un título y hasta 3 líneas. Sin prioridad: la
-  prioridad la da pasarlo a Próximo.
+  ítem por idea con su fecha, un título y hasta 3 líneas. La prioridad la da
+  pasarlo a Próximo; el panel `status-board` además lee una marca opcional al
+  inicio del ítem: `[!]` alta, `[~]` media, `[-]` baja (no reordena Próximo).
 - **Cuándo se lee:** al cerrar un tema o un ticket, cuando Próximo queda vacío,
   cuando el usuario pregunta qué sigue y antes de anotar una idea (para no
   duplicarla). Las ideas nuevas van ahí, nunca al STATUS.

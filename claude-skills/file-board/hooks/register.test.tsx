@@ -105,3 +105,37 @@ test('un archivo nuevo en una carpeta nueva pasa a commiteado tras el commit', a
   expect((await ui.find({ type: 'Text', text: /commiteado/ }))?.text).toBeTruthy()
   await ui.unmount()
 })
+
+test('la sección GIT separa stage y cambios, y push pide confirmación', async ($, on) => {
+  mock.clock(on)
+  const runs: string[][] = []
+  on('command.register', () => ({ value: { command: 'files-board' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', () => ({ value: [] }))
+  on('ui.toast', () => ({ value: undefined }) as never)
+  on('process.run', (_, e) => {
+    runs.push([...e.argv])
+    const stdout = e.argv.includes('status') ? '## main...origin/main [ahead 1]\nM  a.ts\n M b.ts\n?? c.ts\n' : ''
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  expect((await ui.find({ type: 'Text', text: /1 en stage · 2 cambios/ }))?.text).toBeTruthy()
+
+  await ui.press({ key: 'git-toggle' })
+  expect((await ui.find({ type: 'Text', text: /EN STAGE · 1/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /CAMBIOS · 2/ }))?.text).toBeTruthy()
+
+  await ui.press({ key: 'stage:b.ts' })
+  expect(runs.some(a => a.includes('add') && a.includes('b.ts'))).toBe(true)
+
+  runs.length = 0
+  await ui.press({ key: 'git-push-btn' })
+  expect(runs.some(a => a.includes('push'))).toBe(false)
+  expect((await ui.find({ type: 'Text', text: /¿Push de main/ }))?.text).toBeTruthy()
+  await ui.press({ key: 'git-yes' })
+  expect(runs.some(a => a.includes('push') && a.includes('-u'))).toBe(false)
+  expect(runs.some(a => a.includes('push'))).toBe(true)
+  await ui.unmount()
+})

@@ -211,7 +211,7 @@ async function togglePane($: EngineInterface) {
   await refreshGit($)
   const now = await $.clock.now()
   await update($, tick, () => ({ now }))
-  await $.ui.open({ id: PANE, title: 'Archivos' })
+  await $.ui.open({ id: PANE, title: 'Files' })
   return true
 }
 
@@ -370,6 +370,37 @@ export const register: Register = on => {
     const verbs = { read: 'leyendo', edit: 'editando', search: 'buscando' } as const
     const doneVerbs = { read: 'leyó', edit: 'editó', search: 'buscó' } as const
     const nowColor = f.now?.verb === 'edit' ? EDIT : READ
+    const edits = f.touched.filter(t => t.kind === 'edit')
+    const committed = edits.filter(t => !isDirty(f, t.path) && f.seenDirty.includes(t.path)).length
+    const kpi = (emoji: string, label: string, n: number, color: string) => (
+      <Box key={label} flexDirection="column" borderStyle="round" borderColor={color} paddingX={1} marginRight={1}>
+        <Text color={color} bold>
+          {emoji} {n}
+        </Text>
+        <Text color={color} dimColor>
+          {label}
+        </Text>
+      </Box>
+    )
+    const header = (
+      <Box flexDirection="column" marginBottom={1}>
+        <Text bold>
+          FILES
+          <Text dimColor> | </Text>📁 {baseOf(f.root)}
+          {f.isRepo && (
+            <Text color="#8b949e">
+              <Text dimColor> | </Text>🌿 {f.branch}
+            </Text>
+          )}
+        </Text>
+        <Box marginTop={1}>
+          {kpi('✏️', 'editados', edits.length - committed, EDIT)}
+          {kpi('👀', 'leídos', f.touched.length - edits.length, READ)}
+          {kpi('✅', 'commiteados', committed, CLEAN)}
+          {kpi('🟡', 'sin commitear', f.dirty.length, DIRTY)}
+        </Box>
+      </Box>
+    )
     const nowCard = (
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
         {f.now ? (
@@ -393,10 +424,7 @@ export const register: Register = on => {
         )}
         <Text dimColor>{'─'.repeat(Math.max(10, width - 4))}</Text>
         <Box justifyContent="space-between">
-          <Text bold>
-            <Text color="#58a6ff">⎇ </Text>
-            {f.isRepo ? f.branch : 'sin git'}
-          </Text>
+          <Text dimColor>{f.isRepo ? 'git' : 'sin git'}</Text>
           <Text dimColor>
             {!f.isRepo ? '' : f.dirty.length === 0 ? 'limpio, sin cambios' : `${f.dirty.length} sin commitear`}
             {f.ahead ? ` ↑${f.ahead}` : ''}
@@ -445,7 +473,7 @@ export const register: Register = on => {
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
         <Box justifyContent="space-between">
           <Text dimColor bold>
-            TOCADOS POR CLAUDE
+            🛠 TOCADOS POR CLAUDE
           </Text>
           <Text dimColor bold>
             {f.touched.length} {f.touched.length === 1 ? 'ARCHIVO' : 'ARCHIVOS'}
@@ -525,6 +553,7 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={1}>
+        {header}
         {nowCard}
         <Box borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
           <Input
@@ -544,7 +573,7 @@ export const register: Register = on => {
         {query ? (
           <Box flexDirection="column">
             <Text dimColor bold>
-              RESULTADOS · {results.length}
+              🔎 RESULTADOS · {results.length}
             </Text>
             {!f.isRepo && <Text dimColor>El buscador usa git: fuera de un repo no encuentra nada.</Text>}
             {results.map(p => (
@@ -559,7 +588,7 @@ export const register: Register = on => {
           <Box flexDirection="column">
             <Box justifyContent="space-between">
               <Text dimColor bold>
-                TODOS LOS ARCHIVOS
+                🌳 TODOS LOS ARCHIVOS
               </Text>
               <Text dimColor bold>
                 {baseOf(f.root).toUpperCase()}

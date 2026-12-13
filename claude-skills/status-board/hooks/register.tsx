@@ -529,6 +529,15 @@ export const register: Register = on => {
         </Box>
         {b.hasBacklog && (
           <Box flexDirection="column" marginBottom={1}>
+            <Box>
+              {(['high', 'mid', 'low'] as const).map(level => (
+                <Button
+                  key={`priority:${level}`}
+                  label={`${b.draftPriority === level ? '●' : '○'} ${PRIORITY_DOT[level]} ${PRIORITY_NAME[level].charAt(0).toUpperCase()}${PRIORITY_NAME[level].slice(1)}`}
+                  onPress={() => update($, board, prev => ({ ...prev, draftPriority: prev.draftPriority === level ? ('' as const) : level }))}
+                />
+              ))}
+            </Box>
             <Box borderStyle="round" borderDimColor paddingX={1}>
               <Input
                 key="new-backlog"
@@ -538,15 +547,6 @@ export const register: Register = on => {
                 onInput={value => update($, board, prev => ({ ...prev, draft: value }))}
                 onSubmit={value => addToBacklog($, value, b.draftPriority)}
               />
-            </Box>
-            <Box>
-              {(['high', 'mid', 'low'] as const).map(level => (
-                <Button
-                  key={`priority:${level}`}
-                  label={`${b.draftPriority === level ? '●' : '○'} ${PRIORITY_DOT[level]} ${PRIORITY_NAME[level].charAt(0).toUpperCase()}${PRIORITY_NAME[level].slice(1)}`}
-                  onPress={() => update($, board, prev => ({ ...prev, draftPriority: prev.draftPriority === level ? ('' as const) : level }))}
-                />
-              ))}
             </Box>
             <Box>
               <Button key="shape-idea" label="✨ Que la sesión la ordene" onPress={() => shapeIdea($, b.draft, b.draftPriority)} />

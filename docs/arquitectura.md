@@ -130,8 +130,9 @@ reglas por área (`.claude/rules/`) — acá el mapa:
   `chafa` como fallback; Windows Terminal ya trae Sixel.
 - **Flameshot por atajo** (`Super+Shift+S`): es un daemon de bandeja y GNOME no
   tiene tray — lanzarlo «como app» no muestra nada; el atajo vive en dconf.
-- **Un launcher por SO**: Ulauncher (Linux, con tema Liquid Glass + Blur My
-  Shell) y Flow Launcher (Windows). En Wayland el hotkey interno de Ulauncher
+- **Un launcher por SO**: Ulauncher (Linux, con el tema Liquid Glass; el
+  vidrio de Blur My Shell hoy no está activo, ver `launcher.md`) y Flow
+  Launcher (Windows). En Wayland el hotkey interno de Ulauncher
   no funciona: lo dispara un atajo de GNOME.
 
 ## Estructura del repo

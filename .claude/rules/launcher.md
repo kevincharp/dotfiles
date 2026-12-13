@@ -16,6 +16,9 @@ Lanzador estilo Spotlight, **uno por SO** (ninguno cruza): Linux → Ulauncher
 - `flowlauncher/Settings.json` → `%APPDATA%\FlowLauncher\Settings\Settings.json`
   (hotkey, tema, idioma, plugins activos) y un `Settings.json` por plugin nativo
   en `flowlauncher/Plugins/<plugin>/` (p. ej. los buscadores de Web Searches).
+- Temas propios en `flowlauncher/Themes/*.xaml` (hoy `Claude Code.xaml`): un
+  symlink por archivo a `%APPDATA%\FlowLauncher\Themes\`, porque esa carpeta
+  también guarda los temas que baja la GUI.
   Lo que se cambie desde la GUI de Flow Launcher cae en el repo a través del
   symlink — igual que Windows Terminal.
 - **Se versiona solo la config**, no el historial (`History.json`,
@@ -47,6 +50,7 @@ Ulauncher tiene tres piezas, versionadas distinto:
   esmerilado real lo da la extensión GNOME **Blur My Shell**, config en
   `gnome/blur-my-shell.dconf`. En Wayland una extensión recién instalada no
   carga hasta reiniciar sesión. **Hoy ese vidrio no está activo:** el blur de
-  `applications` está en `false` y el paquete de Fedora 45 trae Blur My Shell
+  `applications` queda en `false` (el valor por defecto: el dump no escribe
+  esa clave) y el paquete de Fedora 45 trae Blur My Shell
   sin su carpeta `styles/`
   ([notas](../../docs/notas-tecnicas.md#dock-y-barra-superior-en-gnome-51-dash-to-dock-blur-my-shell-y-sus-trampas)).

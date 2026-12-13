@@ -214,3 +214,30 @@ test('fetch, pull, push sin upstream y cambio de rama corren el git correcto', a
   expect(ran('fetch')).toBe(true)
   await ui.unmount()
 })
+
+test('tocar un archivo muestra Open y Ask Claude, y Open usa el programa por defecto', async ($, on) => {
+  mock.clock(on)
+  const runs: string[][] = []
+  const prompts: string[] = []
+  on('command.register', () => ({ value: { command: 'files-board' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', () => ({ value: [entry('README.md', 'file')] }))
+  on('ui.toast', () => ({ value: undefined }) as never)
+  on('prompt.submit', (_, e) => {
+    prompts.push(e.text)
+    return { text: e.text }
+  })
+  on('process.run', (_, e) => {
+    runs.push([...e.argv])
+    return { value: { exitCode: 0, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'file:README.md' })
+  await ui.press({ key: 'open:README.md' })
+  expect(runs.find(a => a[0] === 'xdg-open')).toEqual(['xdg-open', '/repo/README.md'])
+  await ui.press({ key: 'ask:README.md' })
+  expect(prompts.some(t => t.includes('@README.md'))).toBe(true)
+  await ui.unmount()
+})

@@ -39,8 +39,9 @@ const files = atom(
     showSizes: false,
     showHidden: true,
     isTreeOpen: true,
+    selected: '',
   } as Files,
-  { shape: 'files-4' },
+  { shape: 'files-5' },
 )
 const git = atom(
   { plugin: 'file-board', key: 'git' } as const,
@@ -212,6 +213,25 @@ async function showDiff($: EngineInterface, path: string, isStaged: boolean) {
   const lines = plain(r?.stdout ?? '').split('\n')
   const diff = lines.length > 1 ? lines.slice(0, MAX_DIFF_LINES).join('\n') + (lines.length > MAX_DIFF_LINES ? '\n…' : '') : '(new file or no changes to show)'
   await update($, git, prev => ({ ...prev, diffFor: id, diff }))
+}
+
+// Abre el archivo con el programa que el sistema tiene asociado a su tipo (el que elegiste vos).
+async function openWithDefault($: EngineInterface, rel: string) {
+  const { root } = await read($, files)
+  const path = `${root}/${rel}`
+  const argv = /^[A-Za-z]:/.test(root) ? ['explorer.exe', path.replace(/\//g, '\\')] : ['xdg-open', path]
+  const r = await $.process.run(argv, { timeoutMs: 10_000 }).catch(() => undefined)
+  // explorer.exe devuelve 1 aunque abra bien.
+  if (!r || (r.exitCode !== 0 && argv[0] === 'xdg-open')) await $.ui.toast(`Could not open ${rel} with the default app.`)
+}
+
+// Sin `asUser`: lo escribe el panel, no la persona.
+async function askAboutFile($: EngineInterface, rel: string) {
+  try {
+    await $.prompt.submit({ text: `Leé @${rel} y resumime de qué trata.` })
+  } catch {
+    await $.ui.toast(`Could not send ${rel} to the session.`)
+  }
 }
 
 async function loadAllFiles($: EngineInterface) {
@@ -767,6 +787,25 @@ export const register: Register = on => {
       return <Text dimColor>{f.showSizes ? fmtSize(entry.size) : fmtAge(clock - entry.mtimeMs)}</Text>
     }
 
+    const fileLine = (rel: string, name: string, indent: string, isResult: boolean) => (
+      <Box key={`file-line:${rel}`} flexDirection="column">
+        <Button key={`file:${rel}`} plain onPress={() => update($, files, prev => ({ ...prev, selected: prev.selected === rel ? '' : rel }))}>
+          <Text wrap={isResult ? 'truncate-start' : 'truncate-end'}>
+            {indent}
+            {extBadge(name)}
+            {fileName(rel, name)}
+            {isResult && <Text dimColor> {dirOf(rel)}</Text>}
+          </Text>
+        </Button>
+        {f.selected === rel && (
+          <Box marginLeft={4}>
+            <Button key={`open:${rel}`} label="📂 Open" onPress={() => openWithDefault($, rel)} />
+            <Button key={`ask:${rel}`} label="🤖 Ask Claude" onPress={() => askAboutFile($, rel)} />
+          </Box>
+        )}
+      </Box>
+    )
+
     // Árbol: solo las carpetas abiertas, con tope de filas para no trabar el panel.
     const rows: JSX.Element[] = []
     const walk = (dir: string, depth: number) => {
@@ -801,12 +840,7 @@ export const register: Register = on => {
                 }}
               />
             ) : (
-              <Text wrap="truncate-end">
-                {indent}
-                {'  '}
-                {extBadge(entry.name)}
-                {fileName(rel, entry.name)}
-              </Text>
+              fileLine(rel, entry.name, `${indent}  `, false)
             )}
             {right(entry, rel)}
           </Box>,
@@ -850,13 +884,7 @@ export const register: Register = on => {
               🔎 RESULTS · {results.length}
             </Text>
             {!f.isRepo && <Text dimColor>Search uses git: outside a repo it finds nothing.</Text>}
-            {results.map(p => (
-              <Text key={p} wrap="truncate-start">
-                {extBadge(p)}
-                {fileName(p, baseOf(p))}
-                <Text dimColor> {dirOf(p)}</Text>
-              </Text>
-            ))}
+            {results.map(p => fileLine(p, baseOf(p), '', true))}
           </Box>
         ) : (
           <Box flexDirection="column">

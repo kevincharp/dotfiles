@@ -38,6 +38,8 @@ export type Files = {
   showSizes: boolean
   showHidden: boolean
   isTreeOpen: boolean
+  // Archivo tocado en el árbol o en los resultados, con sus acciones a la vista.
+  selected: string
 }
 
 export type GitCommit = { hash: string; subject: string; when: string }

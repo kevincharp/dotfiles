@@ -31,7 +31,7 @@
       "Bash(dotenv-get *)"
     ]
   },
-  "model": "sonnet",
+  "model": "opus",
   "skillOverrides": {
     "auto-mode-setup": "off",
     "anthropic-skills:built-in-browser": "off",

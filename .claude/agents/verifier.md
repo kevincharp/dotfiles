@@ -60,6 +60,15 @@ El plan o los criterios de aceptación, y cómo levantar y manejar el proyecto
   main" o "intermitente".
 - No ensanchar plazos de pruebas que miden un requisito (tiempos, latencia).
 
+## Cuando el cambio maneja secretos
+Si el diff toca tokens, claves, `~/.env`, archivos temporales con valores o
+cifrado, además del plan probá los casos adversariales: interrupción
+(Ctrl+C / `SIGINT`) a mitad de la operación y que no quede un temporal con
+valores; formatos raros de entrada (vacío, con comillas, saltos de línea,
+caracteres especiales, nombres repetidos); y que ningún valor aparezca en la
+salida, en los logs ni en el historial. Lo que encuentres va en el informe como
+hallazgo aparte, sin imprimir el valor.
+
 ## Cambios visuales
 Si el diff toca estilos o componentes: capturas Playwright de `main` y de la
 rama, más un control `main` contra `main` para medir el ruido, y compararlas

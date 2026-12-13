@@ -56,6 +56,8 @@ const plain = (text: string) => text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '
 const tick = atom({ plugin: 'file-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
 // Sin brillo, el reloj avanza cada medio minuto: alcanza para "hace 3m" y la antigüedad.
 const AGE_TICK_MS = 30_000
+// Con el panel abierto, trae las ramas remotas cada tanto para que ↓N vea lo que se pushea desde otra PC.
+const AUTO_FETCH_MS = 120_000
 
 // Emoji por extensión.
 const FILE_ICONS: Record<string, string> = {
@@ -296,15 +298,36 @@ async function loadOnOpen($: EngineInterface) {
   await update($, tick, () => ({ now }))
 }
 
+let lastFetchAt = 0
+let isFetching = false
+
+// Fetch en segundo plano y en silencio: no avisa si falla (sin red, sin clave).
+async function autoFetch($: EngineInterface) {
+  isFetching = true
+  try {
+    const f = await read($, files)
+    if (!f.isRepo || (await read($, git)).busy) return
+    const r = await gitIn($, ['fetch', '--quiet'], true).catch(() => undefined)
+    if (r?.exitCode === 0) await refreshGit($)
+  } finally {
+    isFetching = false
+  }
+}
+
 // Con el panel cerrado no escribe nada; abierto, cada 100 ms mientras hay brillo.
 async function advanceClock($: EngineInterface) {
   if (!(await isPaneOpen($))) return
   if (needsLoad) {
     needsLoad = false
     await loadOnOpen($)
+    lastFetchAt = 0
   }
   const [f, t, now] = await Promise.all([read($, files), read($, tick), $.clock.now()])
   const isShimmering = !!f.now && f.now.verb !== 'search' && (!f.now.isDone || now - f.now.at < SHIMMER_MS + TICK_MS)
+  if (!isFetching && now - lastFetchAt >= AUTO_FETCH_MS) {
+    lastFetchAt = now
+    void autoFetch($)
+  }
   if (isShimmering || now - t.now >= AGE_TICK_MS) await update($, tick, () => ({ now }))
 }
 

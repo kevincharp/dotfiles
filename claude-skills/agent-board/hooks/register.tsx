@@ -144,7 +144,9 @@ async function poll($: EngineInterface) {
     hiddenIds: prev.hiddenIds,
   }
   // Sin cambios no se escribe, para no redibujar de balde.
-  if (JSON.stringify(next) !== JSON.stringify(prev)) await update($, board, () => next)
+  // Lo que la persona toca mientras `agent.list` responde (buscador, limpiar, plegar) gana sobre `prev`.
+  if (JSON.stringify(next) !== JSON.stringify(prev))
+    await update($, board, p => ({ ...next, query: p.query, hiddenIds: p.hiddenIds, isFinishedCollapsed: p.isFinishedCollapsed }))
   // El panel se abre solo cuando arranca una tanda de subagentes; si el usuario
   // lo cierra, no se reabre hasta la tanda siguiente.
   if (isAgentRunning && !prev.rows.some(r => ACTIVE.has(r.status))) await openPane($)

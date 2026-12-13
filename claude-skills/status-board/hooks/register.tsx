@@ -23,7 +23,7 @@ const SOURCES: Record<SectionKey, string> = {
 const SHIMMER_TICK_MS = 100
 // Los glifos del spinner de Claude, de ida y vuelta.
 const SPINNER = ['·', '✢', '✳', '∗', '✻', '✽', '✻', '∗', '✳', '✢']
-const RANK = { high: 0, mid: 1, none: 2 }
+const RANK = { high: 0, mid: 1, low: 2, none: 3 }
 const KPI_LABEL: Record<SectionKey, string> = { now: 'en curso', you: 'te tocan', next: 'próximos', backlog: 'backlog' }
 const CODE = '#39c5cf'
 
@@ -78,13 +78,15 @@ function cutAt(text: string, marks: string[]) {
 }
 
 // El título es lo que va antes de los dos puntos; lo demás queda como detalle.
-// Prioridad: `[!]` alta y `[~]` media al comienzo del ítem; sin marca es normal.
-const PRIORITY_MARK: Record<'high' | 'mid', string> = { high: '[!]', mid: '[~]' }
+// Prioridad al comienzo del ítem: `[!]` alta, `[~]` media, `[-]` baja; sin marca, sin prioridad.
+const PRIORITY_MARK = { high: '[!]', mid: '[~]', low: '[-]' } as const
+const PRIORITY_DOT = { high: '🔴', mid: '🟡', low: '🟢' } as const
+const PRIORITY_NAME = { high: 'alta', mid: 'media', low: 'baja' } as const
 
 function splitItem(raw: string) {
   const all = raw.replace(/\s+/g, ' ').trim()
-  const mark = /^\[([!~])\]\s*/.exec(all)
-  const priority: 'high' | 'mid' | undefined = mark ? (mark[1] === '!' ? 'high' : 'mid') : undefined
+  const mark = /^\[([!~-])\]\s*/.exec(all)
+  const priority: 'high' | 'mid' | 'low' | undefined = mark ? (mark[1] === '!' ? 'high' : mark[1] === '~' ? 'mid' : 'low') : undefined
   const { title, detail } = splitText(mark ? all.slice(mark[0].length) : all)
   return { title, detail, priority }
 }
@@ -271,8 +273,8 @@ async function shapeIdea($: EngineInterface, raw: string, priority: Board['draft
     await $.prompt.submit({
       text: `Tengo esta idea para el backlog: «${text}». Ordenala y redactala breve, y anotala en BACKLOG.local.md con el formato del archivo. ${
         priority
-          ? `Prioridad ${priority === 'high' ? 'alta' : 'media'}: empezá el ítem con ${PRIORITY_MARK[priority]}.`
-          : 'Asignale prioridad: [!] al comienzo si es alta, [~] si es media, sin marca si es normal.'
+          ? `Prioridad ${PRIORITY_NAME[priority]}: empezá el ítem con ${PRIORITY_MARK[priority]}.`
+          : 'Asignale prioridad: [!] al comienzo si es alta, [~] si es media, [-] si es baja.'
       } Si encaja en un pendiente que ya está, avisame en vez de duplicarla.`,
       asUser: true,
     })
@@ -405,7 +407,7 @@ export const register: Register = on => {
               </Box>
               {item.priority && (
                 <Box flexShrink={0} marginRight={1}>
-                  <Text>{item.priority === 'high' ? '🔴' : '🟡'}</Text>
+                  <Text>{PRIORITY_DOT[item.priority]}</Text>
                 </Box>
               )}
               {isNow ? (
@@ -538,11 +540,11 @@ export const register: Register = on => {
               />
             </Box>
             <Box>
-              {(['high', 'mid', ''] as const).map(level => (
+              {(['high', 'mid', 'low'] as const).map(level => (
                 <Button
-                  key={`priority:${level || 'none'}`}
-                  label={`${b.draftPriority === level ? '●' : '○'} ${level === 'high' ? '🔴 Alta' : level === 'mid' ? '🟡 Media' : 'Normal'}`}
-                  onPress={() => update($, board, prev => ({ ...prev, draftPriority: level }))}
+                  key={`priority:${level}`}
+                  label={`${b.draftPriority === level ? '●' : '○'} ${PRIORITY_DOT[level]} ${PRIORITY_NAME[level].charAt(0).toUpperCase()}${PRIORITY_NAME[level].slice(1)}`}
+                  onPress={() => update($, board, prev => ({ ...prev, draftPriority: prev.draftPriority === level ? ('' as const) : level }))}
                 />
               ))}
             </Box>

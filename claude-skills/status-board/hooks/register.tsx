@@ -23,6 +23,7 @@ const SOURCES: Record<SectionKey, string> = {
 const SHIMMER_TICK_MS = 100
 // Los glifos del spinner de Claude, de ida y vuelta.
 const SPINNER = ['·', '✢', '✳', '∗', '✻', '✽', '✻', '∗', '✳', '✢']
+const KPI_LABEL: Record<SectionKey, string> = { now: 'en curso', you: 'te tocan', next: 'próximos', backlog: 'backlog' }
 const CODE = '#39c5cf'
 
 const tick = atom({ plugin: 'status-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
@@ -453,23 +454,18 @@ export const register: Register = on => {
             📁 {baseOf(b.root)}
             {b.branch && <Text color="#8b949e">  🌿 {b.branch}</Text>}
           </Text>
-          <Text>
-            <Text color={SECTIONS.now.color} bold>
-              🚧 {count('now')} en curso
-            </Text>
-            <Text dimColor> · </Text>
-            <Text color={SECTIONS.you.color} bold>
-              🙋 {count('you')} te tocan
-            </Text>
-            <Text dimColor> · </Text>
-            <Text color={SECTIONS.next.color} bold>
-              🔜 {count('next')} próximos
-            </Text>
-            <Text dimColor> · </Text>
-            <Text color={SECTIONS.backlog.color} bold>
-              📥 {count('backlog')} en backlog
-            </Text>
-          </Text>
+          <Box>
+            {ORDER.map(k => (
+              <Box key={`kpi:${k}`} flexDirection="column" borderStyle="round" borderColor={SECTIONS[k].color} paddingX={1} marginRight={1}>
+                <Text color={SECTIONS[k].color} bold>
+                  {SECTIONS[k].label.split(' ')[0]} {count(k)}
+                </Text>
+                <Text color={SECTIONS[k].color} dimColor>
+                  {KPI_LABEL[k]}
+                </Text>
+              </Box>
+            ))}
+          </Box>
           <Text dimColor>Tocá un título para ver el detalle.</Text>
         </Box>
         <Box marginBottom={1}>

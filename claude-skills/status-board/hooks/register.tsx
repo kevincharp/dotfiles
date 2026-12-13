@@ -26,6 +26,7 @@ const SPINNER = ['·', '✢', '✳', '∗', '✻', '✽', '✻', '∗', '✳', '
 const RANK = { high: 0, mid: 1, low: 2, none: 3 }
 const KPI_LABEL: Record<SectionKey, string> = { now: 'en curso', you: 'te tocan', next: 'próximos', backlog: 'backlog' }
 const CODE = '#f778ba'
+const ACTIONS = '#f85149'
 
 const tick = atom({ plugin: 'status-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
 
@@ -53,8 +54,9 @@ const board = atom(
     confirming: '',
     branch: '',
     draftPriority: '',
+    query: '',
   } as Board,
-  { shape: 'board-6' },
+  { shape: 'board-7' },
 )
 
 const toPosix = (p: string) => p.replace(/\\/g, '/')
@@ -488,8 +490,10 @@ export const register: Register = on => {
 
     const section = (key: SectionKey) => {
       const meta = SECTIONS[key]
-      const list = b.items[key]
-      const isFolded = b.collapsed.includes(key)
+      const needle = b.query.trim().toLowerCase()
+      const list = needle ? b.items[key].filter(i => `${i.title}\n${i.detail ?? ''}`.toLowerCase().includes(needle)) : b.items[key]
+      if (needle && list.length === 0) return null
+      const isFolded = !needle && b.collapsed.includes(key)
       return (
         <Box key={key} flexDirection="column" marginBottom={1}>
           <Button
@@ -594,13 +598,30 @@ export const register: Register = on => {
             />
           </Box>
         </Box>
-        <Box marginBottom={1}>
-          <Button
-            key="open-all"
-            label="Abrir todo"
-            onPress={() => update($, board, prev => ({ ...prev, opened: withDetail.map(i => i.key), collapsed: [] }))}
-          />
-          <Button key="close-all" label="Cerrar todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
+        <Box flexDirection="column" borderStyle="round" borderColor={ACTIONS} paddingX={1} marginBottom={1}>
+          <Text color={ACTIONS} bold>
+            🔧 ACCIONES
+          </Text>
+          <Box>
+            <Box flexGrow={1} marginRight={1}>
+              <Input
+                key="search"
+                placeholder="🔎 Buscar tareas o ideas…"
+                value={b.query}
+                onInput={value => update($, board, prev => ({ ...prev, query: value }))}
+                onSubmit={() => undefined}
+              />
+            </Box>
+            {b.opened.length > 0 ? (
+              <Button key="close-all" label="Contraer todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
+            ) : (
+              <Button
+                key="open-all"
+                label="Abrir todo"
+                onPress={() => update($, board, prev => ({ ...prev, opened: withDetail.map(i => i.key), collapsed: [] }))}
+              />
+            )}
+          </Box>
         </Box>
         {ORDER.map(section)}
         <Text dimColor>

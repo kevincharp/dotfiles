@@ -27,6 +27,8 @@ export type Board = {
   branch: string
   // Prioridad elegida para la idea que se está tipeando.
   draftPriority: '' | 'high' | 'mid' | 'low'
+  // Texto del buscador de tareas e ideas.
+  query: string
 }
 
 declare module 'claude-code' {

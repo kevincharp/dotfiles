@@ -199,7 +199,12 @@ async function commitStaged($: EngineInterface) {
 // Crea la rama desde donde está parado y se pasa a ella; git valida el nombre.
 async function createBranch($: EngineInterface) {
   const name = (await read($, git)).newBranch.trim()
-  if (!name || name.startsWith('-')) {
+  // Enter con el campo vacío cancela y vuelve al botón.
+  if (!name) {
+    await update($, git, prev => ({ ...prev, isCreatingBranch: false }))
+    return
+  }
+  if (name.startsWith('-')) {
     await $.ui.toast('Write a valid branch name first.')
     return
   }
@@ -601,25 +606,26 @@ export const register: Register = on => {
               </Button>
               {g.isBranchesOpen && (
                 <Box flexDirection="column" marginLeft={3}>
-                  <Button
-                    key="branch-create-toggle"
-                    plain
-                    onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
-                  >
-                    <Text color={CLEAN} bold>
-                      ➕ Create new branch
-                    </Text>
-                  </Button>
-                  {g.isCreatingBranch && (
-                    <Box marginLeft={3} borderStyle="round" borderDimColor paddingX={1}>
+                  {g.isCreatingBranch ? (
+                    <Box borderStyle="round" borderColor={CLEAN} paddingX={1}>
                       <Input
                         key="new-branch"
-                        placeholder="🌿 name (Enter to create)"
+                        placeholder="🌿 new branch name (Enter to create, empty to cancel)"
                         value={g.newBranch}
                         onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
                         onSubmit={() => createBranch($)}
                       />
                     </Box>
+                  ) : (
+                    <Button
+                      key="branch-create-toggle"
+                      plain
+                      onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: true }))}
+                    >
+                      <Text color={CLEAN} bold>
+                        ➕ Create new branch
+                      </Text>
+                    </Button>
                   )}
                   {g.branches
                     .filter(name => name !== f.branch)

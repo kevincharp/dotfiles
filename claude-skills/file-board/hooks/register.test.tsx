@@ -260,7 +260,11 @@ test('crear rama usa switch -c con el nombre escrito y rechaza nombres vacíos o
   await ui.press({ key: 'git-branch-btn' })
   await ui.press({ key: 'branch-create-toggle' })
 
+  // Enter vacío cancela: vuelve el botón.
   await ui.input({ key: 'new-branch', text: '', kind: 'submit' })
+  expect(await ui.find({ type: 'Button', key: 'branch-create-toggle' })).toBeTruthy()
+  await ui.press({ key: 'branch-create-toggle' })
+  await ui.input({ key: 'new-branch', text: '--force', kind: 'change' })
   await ui.input({ key: 'new-branch', text: '--force', kind: 'submit' })
   expect(runs.some(a => a.includes('-c') && a.includes('switch'))).toBe(false)
 

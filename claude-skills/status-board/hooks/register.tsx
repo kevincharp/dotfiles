@@ -6,7 +6,6 @@ import type { Board, Item, SectionKey, Tick } from '../types'
 const PANE = 'status-board'
 const POLL_MS = 2000
 const MAX_TITLE = 90
-const SNIPPET_CHARS = 110
 
 const ORDER: SectionKey[] = ['now', 'you', 'next', 'backlog']
 const SECTIONS: Record<SectionKey, { label: string; hint: string; color: string }> = {
@@ -349,7 +348,6 @@ export const register: Register = on => {
       const isNow = section === 'now'
       const isOpen = isNow || b.opened.includes(item.key)
       const mark = section === 'now' ? SPINNER[Math.floor(t.now / 120) % SPINNER.length]! : section === 'you' ? '☐' : section === 'next' ? `${item.num ?? i + 1}.` : '○'
-      const snippet = plain(item.detail)
       return (
         <Box key={item.key} flexDirection="column">
           <Box justifyContent="space-between">
@@ -394,15 +392,9 @@ export const register: Register = on => {
               )}
             </Box>
           </Box>
-          {item.detail && (
+          {item.detail && isOpen && (
             <Box paddingLeft={3}>
-              {isOpen ? (
-                <Text>{inline(item.detail)}</Text>
-              ) : (
-                <Text dimColor wrap="truncate-end">
-                  {snippet.length > SNIPPET_CHARS ? `${snippet.slice(0, SNIPPET_CHARS)}…` : snippet}
-                </Text>
-              )}
+              <Text>{inline(item.detail)}</Text>
             </Box>
           )}
         </Box>

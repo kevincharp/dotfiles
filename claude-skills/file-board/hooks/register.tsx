@@ -608,13 +608,14 @@ export const register: Register = on => {
           <Box flexDirection="column" marginTop={1}>
             <Box flexDirection="column" borderStyle="round" borderColor={GIT} paddingX={1}>
               <Box>
-                <Box marginRight={2}>
+                <Box marginRight={1}>
                   <Button key="git-branch-btn" plain onPress={() => update($, git, prev => ({ ...prev, isBranchesOpen: !prev.isBranchesOpen }))}>
                     <Text color={GIT} bold>
                       {g.isBranchesOpen ? '▾' : '▸'} 🌿 {f.branch}
                     </Text>
                   </Button>
                 </Box>
+                <Text dimColor>| </Text>
                 {g.isCreatingBranch ? (
                   <Box width={30}>
                     <Input

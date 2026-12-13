@@ -447,12 +447,14 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={2}>
         <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
-          <Text bold color={CODE}>
-            STATUS
-          </Text>
           <Text bold>
-            📁 {baseOf(b.root)}
-            {b.branch && <Text color="#8b949e">  🌿 {b.branch}</Text>}
+            <Text color={CODE}>STATUS</Text>
+            <Text dimColor> | </Text>📁 {baseOf(b.root)}
+            {b.branch && (
+              <Text color="#8b949e">
+                <Text dimColor> | </Text>🌿 {b.branch}
+              </Text>
+            )}
           </Text>
           <Box>
             {ORDER.map(k => (

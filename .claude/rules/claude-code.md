@@ -185,3 +185,9 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   API incluidas. El handler abre o cierra el panel y nada más: cargar archivos o
   correr `git` va después, sin esperarlo. Por qué:
   [`docs/notas-tecnicas.md`](../../docs/notas-tecnicas.md#atajos-de-los-mods-el-límite-de-50-ms-de-uikey).
+- **Textos de los paneles de los mods en inglés** (secciones, botones, KPI,
+  avisos), aunque el usuario hable español, para que los tres paneles sean
+  coherentes. Siguen en español lo que el mod lee de archivos del usuario
+  (encabezados de `STATUS.local.md`) y los prompts que envía al agente.
+- **Atajos de los mods:** `alt+f`, `alt+b` y `alt+t` los usa Claude Code; los
+  de los mods (`alt+s`, `alt+a`, `alt+e`) se prueban en Linux y Windows.

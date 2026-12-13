@@ -204,7 +204,7 @@ async function createBranch($: EngineInterface) {
     return
   }
   await runGitAction($, 'switch -c', ['switch', '-c', name])
-  await update($, git, prev => (prev.branches.includes(name) ? { ...prev, newBranch: '' } : prev))
+  await update($, git, prev => (prev.branches.includes(name) ? { ...prev, newBranch: '', isCreatingBranch: false } : prev))
 }
 
 async function pushBranch($: EngineInterface) {
@@ -601,29 +601,33 @@ export const register: Register = on => {
               </Button>
               {g.isBranchesOpen && (
                 <Box flexDirection="column" marginLeft={3}>
-                  <Button
-                    key="branch-create-toggle"
-                    plain
-                    onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
-                  >
-                    <Text color={CLEAN} bold>
-                      ➕ Create new branch
-                    </Text>
-                  </Button>
-                  {g.isCreatingBranch && (
-                    <Box flexDirection="column" marginLeft={3}>
-                      <Box borderStyle="round" borderDimColor paddingX={1}>
+                  <Box>
+                    <Button
+                      key="branch-create-toggle"
+                      plain
+                      onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
+                    >
+                      <Text color={CLEAN} bold>
+                        ➕ Create new branch
+                      </Text>
+                    </Button>
+                    {g.isCreatingBranch && (
+                      <Box flexGrow={1} marginLeft={1}>
                         <Input
                           key="new-branch"
-                          placeholder="🌿 Name (starts from the current branch)"
+                          placeholder="🌿 name"
                           value={g.newBranch}
                           onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
                           onSubmit={() => createBranch($)}
                         />
+                        <Button key="git-create-branch-btn" plain onPress={() => createBranch($)}>
+                          <Text color={CLEAN} bold>
+                            {g.busy ? ' ⏳' : ' ✅ Create'}
+                          </Text>
+                        </Button>
                       </Box>
-                      <Box>{gitButton('git-create-branch', '✅', 'Create', CLEAN, () => createBranch($))}</Box>
-                    </Box>
-                  )}
+                    )}
+                  </Box>
                   {g.branches
                     .filter(name => name !== f.branch)
                     .map(name => (

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { AgentInfo, EngineInterface, Register, ToolResultOf } from 'claude-code'
 
-import type { AgentRow, Board, TaskRow, Tick } from '../types'
+import type { AgentRow, Board, Place, TaskRow, Tick } from '../types'
 
 const PANE = 'agent-board'
 const POLL_MS = 1000
@@ -71,6 +71,9 @@ const TYPE_EMOJI: Record<string, string> = {
 // Aparte de board: se escribe cada 100 ms mientras dura el brillo.
 const tick = atom({ plugin: 'agent-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
 const SHIMMER_TICK_MS = 100
+const place = atom({ plugin: 'agent-board', key: 'place' } as const, { root: '', branch: '' } as Place, { shape: 'place-1' })
+const RUNNING_COLOR = '#a371f7'
+const baseOf = (p: string) => p.slice(p.replace(/\\/g, '/').lastIndexOf('/') + 1)
 
 // Mezcla dos colores #rrggbb; k=0 da el primero, k=1 el segundo.
 function mixHex(from: string, to: string, k: number) {
@@ -158,8 +161,19 @@ async function isPaneOpen($: EngineInterface) {
   return (await $.ui.panes()).some(p => p.id === PANE)
 }
 
+// Proyecto y rama para el encabezado; se leen al abrir el panel.
+async function loadPlace($: EngineInterface) {
+  const root = await $.session.root().catch(() => '')
+  const head = root ? await $.process.run(['git', '-C', root, 'rev-parse', '--abbrev-ref', 'HEAD']).catch(() => undefined) : undefined
+  const branch = head?.exitCode === 0 ? head.stdout.trim() : ''
+  await update($, place, () => ({ root, branch }))
+}
+
 async function openPane($: EngineInterface) {
-  if (!(await isPaneOpen($))) await $.ui.open({ id: PANE, title: 'Subagentes' })
+  if (!(await isPaneOpen($))) {
+    await loadPlace($)
+    await $.ui.open({ id: PANE, title: 'Subagents' })
+  }
 }
 
 async function togglePane($: EngineInterface) {
@@ -274,9 +288,9 @@ export const register: Register = on => {
     if (active.length > 3) parts.push(`+${active.length - 3}`)
     const head =
       active.length > 0
-        ? `Subagentes: ${active.length} corriendo`
+        ? `Subagents: ${active.length} corriendo`
         : done > 0
-          ? `Subagentes: ${done} terminados`
+          ? `Subagents: ${done} terminados`
           : undefined
     const doneTasks = b.tasks.filter(t => !isTaskOpen(t)).length
     const current = b.tasks.find(t => t.status === 'in_progress')
@@ -304,6 +318,7 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const b = await read($, board)
     const t = await read($, tick)
+    const where = await read($, place)
     // Una franja que pasa del color del agente a blanco y vuelve, cruzando el nombre.
     const shimmer = (text: string, color: string, now: number) => {
       const pos = (Math.floor(now / 50) % (text.length + 12)) - 6
@@ -332,6 +347,28 @@ export const register: Register = on => {
     // el muñequito (9) y su separación (1).
     const barWidth = Math.max(10, (e.props.bodyColumns || 40) - 14)
 
+    // Título de sección como en status-board: emoji, nombre, contador y una línea del color.
+    const heading = (emoji: string, label: string, n: number, color: string) => (
+      <Box key={label} flexDirection="column">
+        <Text color={color} bold>
+          {emoji} {label} · {n}
+        </Text>
+        <Text color={color} wrap="truncate-end">
+          {'─'.repeat(200)}
+        </Text>
+      </Box>
+    )
+    const kpi = (emoji: string, label: string, n: number, color: string) => (
+      <Box key={label} flexDirection="column" borderStyle="round" borderColor={color} paddingX={1} marginRight={1}>
+        <Text color={color} bold>
+          {emoji} {n}
+        </Text>
+        <Text color={color} dimColor>
+          {label}
+        </Text>
+      </Box>
+    )
+    const failed = finished.filter(r => r.status !== 'completed').length
     const stat = (label: string, value: string) => (
       <Box key={label} flexDirection="column" borderStyle="round" borderDimColor paddingX={1} flexGrow={1}>
         <Text dimColor>{label}</Text>
@@ -399,17 +436,36 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={3}>
+        <Text bold>
+          SUBAGENTS
+          {where.root && (
+            <Text>
+              <Text dimColor> | </Text>📁 {baseOf(where.root)}
+            </Text>
+          )}
+          {where.branch && (
+            <Text color="#8b949e">
+              <Text dimColor> | </Text>🌿 {where.branch}
+            </Text>
+          )}
+        </Text>
+        <Box marginTop={1}>
+          {kpi('🏃', 'en curso', running.length, RUNNING_COLOR)}
+          {kpi('✅', 'terminados', finished.length - failed, '#3fb950')}
+          {kpi('❌', 'fallidos', failed, '#f85149')}
+        </Box>
         {b.rows.length > 0 && (
           <Box marginBottom={1}>
-            {stat('Costo', costs.length > 0 ? fmtCost(costs.reduce((n, c) => n + c, 0)) : 's/d')}
-            {stat('Tokens', fmtTokens(tokens))}
-            {stat('Tiempo', fmtElapsed(lastEnd - firstStart))}
+            {stat('💰 Costo', costs.length > 0 ? fmtCost(costs.reduce((n, c) => n + c, 0)) : 's/d')}
+            {stat('🔢 Tokens', fmtTokens(tokens))}
+            {stat('⏱ Tiempo', fmtElapsed(lastEnd - firstStart))}
           </Box>
         )}
         {b.tasks.length > 0 && (
           <Box flexDirection="column" marginBottom={1}>
+            {heading('📋', 'TAREAS', b.tasks.length, '#7c8cf8')}
             <Text dimColor>
-              Tareas · {doneTasks}/{b.tasks.length}
+              {doneTasks}/{b.tasks.length} hechas
             </Text>
             <Text color="success">{thinBar(doneTasks, b.tasks.length, barWidth + 10)}</Text>
             {b.tasks
@@ -424,18 +480,18 @@ export const register: Register = on => {
               ))}
           </Box>
         )}
-        {running.length > 0 && <Text dimColor>Corriendo · {running.length}</Text>}
+        {running.length > 0 && heading('🏃', 'CORRIENDO', running.length, RUNNING_COLOR)}
         {running.map(agentCard)}
         {finished.length > 0 && (
           <Button
             key="toggle-finished"
             plain
-            label={`${b.isFinishedCollapsed ? '▸' : '▾'} Terminados · ${finished.length}`}
+            label={`${b.isFinishedCollapsed ? '▸' : '▾'} ✅ TERMINADOS · ${finished.length}`}
             onPress={() => update($, board, prev => ({ ...prev, isFinishedCollapsed: !prev.isFinishedCollapsed }))}
           />
         )}
         {!b.isFinishedCollapsed && finished.map(agentCard)}
-        {planned.length > 0 && <Text dimColor>Planeados · {planned.length}</Text>}
+        {planned.length > 0 && heading('◷', 'PLANEADOS', planned.length, '#8b949e')}
         {planned.map(t => (
           <Text key={t.id} dimColor wrap="truncate-end">
             ◷ {t.subject}

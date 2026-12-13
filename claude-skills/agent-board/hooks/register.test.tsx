@@ -48,7 +48,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await clock.advance(192_000)
 
     let ui = await $.ui.mount({ ...BAND, surface })
-    const line = await ui.find({ type: 'Text', text: /Subagentes/ })
+    const line = await ui.find({ type: 'Text', text: /Subagents/ })
     expect(line?.text).toContain('1 corriendo')
     expect(line?.text).toContain('builder 3m12s')
     expect(line?.text).toContain('≈US$0.42')
@@ -58,13 +58,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
     agents = [agent({ status: 'completed' as const })]
     await clock.advance(1000)
     ui = await $.ui.mount({ ...BAND, surface })
-    expect((await ui.find({ type: 'Text', text: /Subagentes/ }))?.text).toContain('1 terminados')
+    expect((await ui.find({ type: 'Text', text: /Subagents/ }))?.text).toContain('1 terminados')
     await ui.unmount()
 
     await clock.advance(61_000)
     await clock.advance(1000)
     ui = await $.ui.mount({ ...BAND, surface })
-    expect(await ui.find({ type: 'Text', text: /Subagentes/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /Subagents/ })).toBeUndefined()
     await ui.unmount()
   })
 }
@@ -140,9 +140,9 @@ test('el panel agrupa corriendo y terminados con el resumen arriba', async ($, o
     component: 'Pane',
     requestId: 'agent-board',
     surface: 'terminal',
-    props: { title: 'Subagentes', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
+    props: { title: 'Subagents', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
   })
-  expect((await ui.find({ type: 'Text', text: /Corriendo · 1/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /CORRIENDO · 1/ }))?.text).toBeTruthy()
   expect(await ui.find({ type: 'Button', key: 'toggle-finished' })).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /≈US\$0\.84/ }))?.text).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /revisar docs/ }))?.text).toBeTruthy()

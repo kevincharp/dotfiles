@@ -31,8 +31,11 @@ export type Board = {
 // Aparte de Board: el reloj del brillo se escribe seguido.
 export type Tick = { now: number }
 
+// Proyecto y rama del encabezado del panel.
+export type Place = { root: string; branch: string }
+
 declare module 'claude-code' {
   interface PluginState {
-    'agent-board': { board: Shaped<Board>; tick: Shaped<Tick> }
+    'agent-board': { board: Shaped<Board>; tick: Shaped<Tick>; place: Shaped<Place> }
   }
 }

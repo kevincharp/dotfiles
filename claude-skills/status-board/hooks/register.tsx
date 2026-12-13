@@ -457,12 +457,12 @@ export const register: Register = on => {
               {b.confirming === item.key ? (
                 <Box>
                   <Text color="#f85149">Delete? </Text>
-                  <Button key={`del-yes:${item.key}`} plain label="Yes" onPress={() => discardItem($, section, item)} />
+                  <Button key={`del-yes:${item.key}`} plain label="✅ Yes" onPress={() => discardItem($, section, item)} />
                   <Text> </Text>
                   <Button
                     key={`del-no:${item.key}`}
                     plain
-                    label="No"
+                    label="⛔ No"
                     onPress={() => update($, board, prev => ({ ...prev, confirming: '' }))}
                   />
                 </Box>

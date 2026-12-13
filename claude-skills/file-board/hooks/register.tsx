@@ -57,7 +57,7 @@ const tick = atom({ plugin: 'file-board', key: 'tick' } as const, { now: 0 } as 
 // Sin brillo, el reloj avanza cada medio minuto: alcanza para "hace 3m" y la antigüedad.
 const AGE_TICK_MS = 30_000
 // Con el panel abierto, trae las ramas remotas cada tanto para que ↓N vea lo que se pushea desde otra PC.
-const AUTO_FETCH_MS = 120_000
+const AUTO_FETCH_MS = 60_000
 
 // Emoji por extensión.
 const FILE_ICONS: Record<string, string> = {

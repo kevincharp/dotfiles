@@ -51,6 +51,8 @@ const GIT = '#f0883e'
 // Sin pedir nada por la terminal: si falta una clave o una contraseña, falla en vez de colgarse.
 const GIT_NET_ENV = { GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' }
 const MAX_DIFF_LINES = 40
+// Texto que viene de git (diff, asuntos, errores) puede traer ESC u otros controles: se quitan antes de dibujarlo.
+const plain = (text: string) => text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '')
 const tick = atom({ plugin: 'file-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
 // Sin brillo, el reloj avanza cada medio minuto: alcanza para "hace 3m" y la antigüedad.
 const AGE_TICK_MS = 30_000
@@ -151,7 +153,7 @@ const gitIn = async ($: EngineInterface, args: string[], isNetwork = false) => {
 async function loadGitLog($: EngineInterface) {
   const r = await gitIn($, ['log', '-n', '8', '--pretty=format:%h%x09%s%x09%cr']).catch(() => undefined)
   const log = r?.exitCode === 0 ? r.stdout.split('\n').filter(Boolean).map(l => {
-    const [hash = '', subject = '', when = ''] = l.split('\t')
+    const [hash = '', subject = '', when = ''] = plain(l).split('\t')
     return { hash, subject, when }
   }) : []
   await update($, git, prev => ({ ...prev, log }))
@@ -162,7 +164,7 @@ async function runGitAction($: EngineInterface, name: string, args: string[], is
   await update($, git, prev => ({ ...prev, busy: name, confirm: '' as const }))
   try {
     const r = await gitIn($, args, isNetwork)
-    const detail = (r.stderr || r.stdout).trim().split('\n')[0] ?? ''
+    const detail = plain((r.stderr || r.stdout).trim()).split('\n')[0] ?? ''
     await $.ui.toast(r.exitCode === 0 ? `git ${name}: listo${detail ? ` · ${detail}` : ''}` : `git ${name} falló: ${detail}`)
   } catch (err) {
     await $.ui.toast(`git ${name} no terminó: ${err instanceof Error ? err.message : String(err)}`)
@@ -185,7 +187,7 @@ async function showDiff($: EngineInterface, path: string) {
     return
   }
   const r = await gitIn($, g.staged.includes(path) ? ['diff', '--cached', '--', path] : ['diff', '--', path]).catch(() => undefined)
-  const lines = (r?.stdout ?? '').split('\n')
+  const lines = plain(r?.stdout ?? '').split('\n')
   const diff = lines.length > 1 ? lines.slice(0, MAX_DIFF_LINES).join('\n') + (lines.length > MAX_DIFF_LINES ? '\n…' : '') : '(archivo nuevo o sin cambios que mostrar)'
   await update($, git, prev => ({ ...prev, diffFor: path, diff }))
 }

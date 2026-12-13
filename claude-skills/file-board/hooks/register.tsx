@@ -778,7 +778,7 @@ export const register: Register = on => {
           <Box borderStyle="round" borderDimColor paddingX={1}>
           <Input
             key="search"
-            placeholder="⌕ Buscar archivo"
+            placeholder="🔎 Buscar archivo"
             value={f.query}
             onInput={async value => {
               await update($, files, prev => ({ ...prev, query: value }))

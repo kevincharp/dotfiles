@@ -608,7 +608,7 @@ export const register: Register = on => {
           <Box borderStyle="round" borderDimColor paddingX={1}>
             <Input
               key="search"
-              placeholder="⌕ Buscar tareas o ideas"
+              placeholder="🔎 Buscar tareas o ideas"
               value={b.query}
               onInput={value => update($, board, prev => ({ ...prev, query: value }))}
               onSubmit={() => undefined}

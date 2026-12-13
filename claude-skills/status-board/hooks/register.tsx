@@ -528,7 +528,11 @@ export const register: Register = on => {
           <Button key="close-all" label="Cerrar todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
         </Box>
         {b.hasBacklog && (
-          <Box flexDirection="column" marginBottom={1}>
+          <Box flexDirection="column" borderStyle="round" borderColor={SECTIONS.backlog.color} paddingX={1} marginBottom={1}>
+            <Text color={SECTIONS.backlog.color} bold>
+              📥 NUEVA IDEA PARA EL BACKLOG
+            </Text>
+            <Text dimColor>Elegí prioridad, escribila y Enter. O que la sesión la ordene.</Text>
             <Box>
               {(['high', 'mid', 'low'] as const).map(level => (
                 <Button

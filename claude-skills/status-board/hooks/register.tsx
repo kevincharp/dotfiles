@@ -25,7 +25,7 @@ const SHIMMER_TICK_MS = 100
 const SPINNER = ['·', '✢', '✳', '∗', '✻', '✽', '✻', '∗', '✳', '✢']
 const RANK = { high: 0, mid: 1, low: 2, none: 3 }
 const KPI_LABEL: Record<SectionKey, string> = { now: 'en curso', you: 'te tocan', next: 'próximos', backlog: 'backlog' }
-const CODE = '#39c5cf'
+const CODE = '#f778ba'
 
 const tick = atom({ plugin: 'status-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
 
@@ -528,7 +528,7 @@ export const register: Register = on => {
       <Box flexDirection="column" paddingLeft={1} paddingRight={2}>
         <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
           <Text bold>
-            <Text color={CODE}>STATUS</Text>
+            STATUS
             <Text dimColor> | </Text>📁 {baseOf(b.root)}
             {b.branch && (
               <Text color="#8b949e">

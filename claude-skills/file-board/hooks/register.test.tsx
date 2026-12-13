@@ -255,7 +255,7 @@ test('crear rama usa switch -c con el nombre escrito y rechaza nombres vacíos o
   })
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, isFocused: true } })
   await ui.press({ key: 'git-toggle' })
   await ui.press({ key: 'git-branch-btn' })
   await ui.press({ key: 'branch-create-toggle' })

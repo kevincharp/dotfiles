@@ -419,6 +419,7 @@ export const register: Register = on => {
     await $.command.register({ name: 'files-board', description: 'Open or close the files panel (shortcut: alt+e)' })
     // La raíz de la sesión, no `e.cwd`: ese puede ser donde quedó la terminal de Bash.
     await loadRoot($, toPosix(await $.session.root().catch(() => e.cwd)))
+    await update($, git, prev => ({ ...prev, isCreatingBranch: false, newBranch: '' }))
     const now = await $.clock.now()
     await update($, tick, () => ({ now }))
     if (e.isInteractive) {
@@ -616,7 +617,8 @@ export const register: Register = on => {
                   </Button>
                 </Box>
                 <Text dimColor>| </Text>
-                {g.isCreatingBranch ? (
+                {/* Sin foco el campo vacío no se ve: en ese caso vuelve el botón. */}
+                {g.isCreatingBranch && e.props.isFocused ? (
                   <Box width={30}>
                     <Input
                       key="new-branch"

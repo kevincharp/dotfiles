@@ -504,6 +504,14 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // Esc, o cualquier tecla fuera del panel (click en el prompt y seguir escribiendo), cierra el campo de nueva rama.
+  on('ui.key', async ($, e, next) => {
+    if ((e.key === 'escape' || e.requestId !== PANE) && (await read($, git)).isCreatingBranch) {
+      await update($, git, prev => ({ ...prev, isCreatingBranch: false, newBranch: '' }))
+    }
+    return next(e)
+  })
+
   on('ui.key', { key: 'e', meta: true }, async $ => {
     await togglePane($)
     return {}

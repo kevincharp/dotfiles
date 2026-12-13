@@ -44,8 +44,8 @@ const files = atom(
 )
 const git = atom(
   { plugin: 'file-board', key: 'git' } as const,
-  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, folded: ['log'], busy: '', confirm: '', diffFor: '', diff: '' } as GitView,
-  { shape: 'git-3' },
+  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, folded: ['log'], busy: '', message: '', confirm: '', diffFor: '', diff: '' } as GitView,
+  { shape: 'git-4' },
 )
 const GIT = '#f0883e'
 // Sin pedir nada por la terminal: si falta una clave o una contraseña, falla en vez de colgarse.
@@ -179,6 +179,17 @@ async function runGitAction($: EngineInterface, name: string, args: string[], is
   await refreshGit($)
   await loadGitLog($)
   await loadAllFiles($)
+}
+
+// Commitea lo que está en stage con el mensaje escrito; sin mensaje no hace nada.
+async function commitStaged($: EngineInterface) {
+  const message = (await read($, git)).message.trim().replace(/\s+/g, ' ')
+  if (!message) {
+    await $.ui.toast('Write a commit message first.')
+    return
+  }
+  await runGitAction($, 'commit', ['commit', '-m', message], true)
+  if (!(await read($, git)).busy) await update($, git, prev => (prev.staged.length === 0 ? { ...prev, message: '' } : prev))
 }
 
 async function pushBranch($: EngineInterface) {
@@ -545,6 +556,20 @@ export const register: Register = on => {
             {gitHeading('stage', `✅ STAGED · ${g.staged.length}`)}
             {!isFolded('stage') &&
               (g.staged.length === 0 ? <Text dimColor>Nothing staged to commit.</Text> : g.staged.map(p => gitRow(p, true)))}
+            {g.staged.length > 0 && (
+              <Box flexDirection="column" marginTop={1}>
+                <Box borderStyle="round" borderDimColor paddingX={1}>
+                  <Input
+                    key="commit-message"
+                    placeholder="✍️ Commit message (type(scope): description)"
+                    value={g.message}
+                    onInput={value => update($, git, prev => ({ ...prev, message: value }))}
+                    onSubmit={() => commitStaged($)}
+                  />
+                </Box>
+                <Box>{gitButton('git-commit', '✅', 'Commit', CLEAN, () => commitStaged($))}</Box>
+              </Box>
+            )}
             {gitHeading('changes', `✏️ CHANGES · ${g.unstaged.length}`)}
             {!isFolded('changes') &&
               (g.unstaged.length === 0 ? <Text dimColor>No changes.</Text> : g.unstaged.map(p => gitRow(p, false)))}

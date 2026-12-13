@@ -54,6 +54,8 @@ export type GitView = {
   folded: string[]
   // Acción en curso (`fetch`, `pull`, `push`, `stage`, `unstage`, `switch`); vacío si no hay.
   busy: string
+  // Mensaje del commit que se está escribiendo.
+  message: string
   // Operación que espera un sí o un no.
   confirm: '' | 'pull' | 'push'
   diffFor: string

@@ -139,3 +139,31 @@ test('la sección GIT separa stage y cambios, y push pide confirmación', async 
   expect(runs.some(a => a.includes('push'))).toBe(true)
   await ui.unmount()
 })
+
+test('el commit usa el mensaje escrito y sin mensaje no corre', async ($, on) => {
+  mock.clock(on)
+  const runs: string[][] = []
+  on('command.register', () => ({ value: { command: 'files-board' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', () => ({ value: [] }))
+  on('ui.toast', () => ({ value: undefined }) as never)
+  on('process.run', (_, e) => {
+    runs.push([...e.argv])
+    const stdout = e.argv.includes('status') ? '## main...origin/main\nM  a.ts\n' : ''
+    return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'git-toggle' })
+
+  await ui.press({ key: 'git-commit-btn' })
+  expect(runs.some(a => a.includes('commit'))).toBe(false)
+
+  await ui.input({ key: 'commit-message', text: 'feat(x): algo', kind: 'change' })
+  await ui.press({ key: 'git-commit-btn' })
+  const commit = runs.find(a => a.includes('commit'))
+  expect(commit).toContain('feat(x): algo')
+  expect(commit?.some(a => a.includes('--amend') || a.includes('--no-verify'))).toBe(false)
+  await ui.unmount()
+})

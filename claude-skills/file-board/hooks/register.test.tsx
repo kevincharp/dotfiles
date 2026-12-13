@@ -260,13 +260,12 @@ test('crear rama usa switch -c con el nombre escrito y rechaza nombres vacíos o
   await ui.press({ key: 'git-branch-btn' })
   await ui.press({ key: 'branch-create-toggle' })
 
-  await ui.press({ key: 'git-create-branch-btn' })
-  await ui.input({ key: 'new-branch', text: '--force', kind: 'change' })
-  await ui.press({ key: 'git-create-branch-btn' })
+  await ui.input({ key: 'new-branch', text: '', kind: 'submit' })
+  await ui.input({ key: 'new-branch', text: '--force', kind: 'submit' })
   expect(runs.some(a => a.includes('-c') && a.includes('switch'))).toBe(false)
 
   await ui.input({ key: 'new-branch', text: 'feat/probando', kind: 'change' })
-  await ui.press({ key: 'git-create-branch-btn' })
+  await ui.input({ key: 'new-branch', text: 'feat/probando', kind: 'submit' })
   expect(runs.find(a => a.includes('switch'))).toEqual(expect.arrayContaining(['switch', '-c', 'feat/probando']))
   await ui.unmount()
 })

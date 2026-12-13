@@ -616,17 +616,12 @@ export const register: Register = on => {
                         <Box flexGrow={1} borderStyle="round" borderDimColor paddingX={1}>
                           <Input
                             key="new-branch"
-                            placeholder="🌿 name"
+                            placeholder="🌿 name (Enter to create)"
                             value={g.newBranch}
                             onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
                             onSubmit={() => createBranch($)}
                           />
                         </Box>
-                        <Button key="git-create-branch-btn" plain onPress={() => createBranch($)}>
-                          <Text color={CLEAN} bold>
-                            {g.busy ? ' ⏳' : ' ✅ Create'}
-                          </Text>
-                        </Button>
                       </Box>
                     )}
                   </Box>

@@ -577,7 +577,8 @@ export const register: Register = on => {
               />
             ))}
           </Box>
-          <Box borderStyle="round" borderDimColor paddingX={1}>
+          {/* Con ancho en celdas el campo parte las líneas al escribir; sin él corta con … */}
+          <Box width={Math.max(20, (e.props.bodyColumns || 60) - 7)} borderStyle="round" borderDimColor paddingX={1}>
             <Input
               key="new-backlog"
               rows={3}

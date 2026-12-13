@@ -690,7 +690,7 @@ export const register: Register = on => {
                   <Box borderStyle="round" borderColor="#f85149" paddingX={2}>
                     <Button key="git-no" plain onPress={() => update($, git, prev => ({ ...prev, confirm: '' as const }))}>
                       <Text color="#f85149" bold>
-                        ✖ No
+                        ⛔ No
                       </Text>
                     </Button>
                   </Box>

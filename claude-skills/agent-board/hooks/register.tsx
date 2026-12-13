@@ -23,8 +23,8 @@ const STATUS_LABEL: Record<string, string> = {
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
 const board = atom(
   { plugin: 'agent-board', key: 'board' } as const,
-  { rows: [], tasks: [], tasksChangedAt: 0, now: 0, isVisible: false, isFinishedCollapsed: false } as Board,
-  { shape: 'board-3' },
+  { rows: [], tasks: [], tasksChangedAt: 0, now: 0, isVisible: false, isFinishedCollapsed: false, query: '', hiddenIds: [] } as Board,
+  { shape: 'board-4' },
 )
 
 const fmtElapsed = (ms: number) => {
@@ -140,6 +140,8 @@ async function poll($: EngineInterface) {
     now: isVisible ? now : prev.now,
     isVisible,
     isFinishedCollapsed: prev.isFinishedCollapsed,
+    query: prev.query,
+    hiddenIds: prev.hiddenIds,
   }
   // Sin cambios no se escribe, para no redibujar de balde.
   if (JSON.stringify(next) !== JSON.stringify(prev)) await update($, board, () => next)
@@ -315,7 +317,7 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const { Box, Button, Input, Text } = $.ui.resolve(e)
     const b = await read($, board)
     const t = await read($, tick)
     const where = await read($, place)
@@ -335,8 +337,12 @@ export const register: Register = on => {
         </Box>
       )
     }
+    const needle = b.query.trim().toLowerCase()
+    const matches = (r: AgentRow) => !needle || `${r.type} ${r.description}`.toLowerCase().includes(needle)
     const running = b.rows.filter(r => ACTIVE.has(r.status))
     const finished = b.rows.filter(r => !ACTIVE.has(r.status))
+    const shownRunning = running.filter(matches)
+    const shownFinished = finished.filter(r => !b.hiddenIds.includes(r.id) && matches(r))
     const planned = b.tasks.filter(t => t.status === 'pending')
     const costs = b.rows.flatMap(r => (r.costUsd === undefined ? [] : [r.costUsd]))
     const tokens = b.rows.reduce((n, r) => n + r.tokens, 0)
@@ -457,6 +463,29 @@ export const register: Register = on => {
           </Box>
           <Text dimColor>Estimated costs, not the bill.</Text>
         </Box>
+        <Box flexDirection="column" borderStyle="round" borderColor="#f85149" paddingX={1} marginBottom={1}>
+          <Text color="#f85149" bold>
+            🔧 ACTIONS
+          </Text>
+          <Box borderStyle="round" borderDimColor paddingX={1}>
+            <Input
+              key="search"
+              placeholder="🔎 Search subagents"
+              value={b.query}
+              onInput={value => update($, board, prev => ({ ...prev, query: value }))}
+              onSubmit={() => undefined}
+            />
+          </Box>
+          {finished.some(r => !b.hiddenIds.includes(r.id)) && (
+            <Box>
+              <Button
+                key="clear-finished"
+                label="Clear finished"
+                onPress={() => update($, board, prev => ({ ...prev, hiddenIds: [...new Set([...prev.hiddenIds, ...prev.rows.filter(r => !ACTIVE.has(r.status)).map(r => r.id)])] }))}
+              />
+            </Box>
+          )}
+        </Box>
         {b.rows.length > 0 && (
           <Box marginBottom={1}>
             {stat('💰 Cost', costs.length > 0 ? fmtCost(costs.reduce((n, c) => n + c, 0)) : 'n/a')}
@@ -483,17 +512,17 @@ export const register: Register = on => {
               ))}
           </Box>
         )}
-        {running.length > 0 && heading('🏃', 'RUNNING', running.length, RUNNING_COLOR)}
-        {running.map(agentCard)}
-        {finished.length > 0 && (
+        {shownRunning.length > 0 && heading('🏃', 'RUNNING', shownRunning.length, RUNNING_COLOR)}
+        {shownRunning.map(agentCard)}
+        {shownFinished.length > 0 && (
           <Button
             key="toggle-finished"
             plain
-            label={`${b.isFinishedCollapsed ? '▸' : '▾'} ✅ FINISHED · ${finished.length}`}
+            label={`${b.isFinishedCollapsed ? '▸' : '▾'} ✅ FINISHED · ${shownFinished.length}`}
             onPress={() => update($, board, prev => ({ ...prev, isFinishedCollapsed: !prev.isFinishedCollapsed }))}
           />
         )}
-        {!b.isFinishedCollapsed && finished.map(agentCard)}
+        {!b.isFinishedCollapsed && shownFinished.map(agentCard)}
         {planned.length > 0 && heading('◷', 'PLANNED', planned.length, '#8b949e')}
         {planned.map(t => (
           <Text key={t.id} dimColor wrap="truncate-end">

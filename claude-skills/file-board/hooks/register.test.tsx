@@ -167,3 +167,50 @@ test('el commit usa el mensaje escrito y sin mensaje no corre', async ($, on) =>
   expect(commit?.some(a => a.includes('--amend') || a.includes('--no-verify'))).toBe(false)
   await ui.unmount()
 })
+
+test('fetch, pull, push sin upstream y cambio de rama corren el git correcto', async ($, on) => {
+  mock.clock(on)
+  const runs: string[][] = []
+  let fails = false
+  on('command.register', () => ({ value: { command: 'files-board' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', () => ({ value: [] }))
+  on('ui.toast', () => ({ value: undefined }) as never)
+  on('process.run', (_, e) => {
+    runs.push([...e.argv])
+    let stdout = ''
+    if (e.argv.includes('status')) stdout = '## main\n'
+    if (e.argv.includes('branch')) stdout = 'main\nfeat/x\n'
+    const exitCode = e.argv.includes('@{u}') || (fails && e.argv.includes('fetch')) ? 128 : 0
+    return { value: { exitCode, stdout, stderr: exitCode ? 'fatal: boom' : '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'git-toggle' })
+  const ran = (word: string) => runs.some(a => a.includes(word))
+
+  await ui.press({ key: 'git-pull-btn' })
+  await ui.press({ key: 'git-yes' })
+  expect(runs.find(a => a.includes('pull'))).toContain('--ff-only')
+
+  await ui.press({ key: 'git-push-btn' })
+  await ui.press({ key: 'git-yes' })
+  const push = runs.find(a => a.includes('push'))
+  expect(push).toEqual(expect.arrayContaining(['-u', 'origin', 'main']))
+  expect(push?.includes('--force')).toBe(false)
+
+  await ui.press({ key: 'git-branch-btn' })
+  await ui.press({ key: 'switch:feat/x' })
+  expect(runs.find(a => a.includes('switch'))).toContain('feat/x')
+
+  fails = true
+  await ui.press({ key: 'git-fetch-btn' })
+  expect(ran('fetch')).toBe(true)
+  // Tras un error el botón no queda trabado: la siguiente acción corre.
+  runs.length = 0
+  fails = false
+  await ui.press({ key: 'git-fetch-btn' })
+  expect(ran('fetch')).toBe(true)
+  await ui.unmount()
+})

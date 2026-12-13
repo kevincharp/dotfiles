@@ -26,6 +26,10 @@ export type Board = {
   now: number
   isVisible: boolean
   isFinishedCollapsed: boolean
+  // Buscador de agentes por nombre o tarea.
+  query: string
+  // Terminados que el usuario limpió de la lista; el motor puede seguir listándolos.
+  hiddenIds: string[]
 }
 
 // Aparte de Board: el reloj del brillo se escribe seguido.

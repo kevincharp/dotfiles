@@ -607,18 +607,18 @@ export const register: Register = on => {
             </Box>
             {g.isBranchesOpen && (
               <Box flexDirection="column" marginLeft={2} marginTop={1}>
-                <Button
-                  key="branch-create-toggle"
-                  plain
-                  onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
-                >
-                  <Text color={CLEAN} bold>
-                    ➕ Create new branch
-                  </Text>
-                </Button>
-                {g.isCreatingBranch && (
-                  <Box flexDirection="column" marginLeft={2}>
-                    <Box borderStyle="round" borderDimColor paddingX={1}>
+                <Box flexDirection="column" borderStyle="round" borderColor={CLEAN} paddingX={1} marginBottom={1}>
+                  <Button
+                    key="branch-create-toggle"
+                    plain
+                    onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
+                  >
+                    <Text color={CLEAN} bold>
+                      {g.isCreatingBranch ? '▾' : '▸'} ➕ Create new branch
+                    </Text>
+                  </Button>
+                  {g.isCreatingBranch && (
+                    <Box flexDirection="column">
                       <Input
                         key="new-branch"
                         placeholder="🌿 Name (starts from the current branch)"
@@ -626,10 +626,10 @@ export const register: Register = on => {
                         onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
                         onSubmit={() => createBranch($)}
                       />
+                      <Box>{gitButton('git-create-branch', '✅', 'Create', CLEAN, () => createBranch($))}</Box>
                     </Box>
-                    <Box>{gitButton('git-create-branch', '➕', 'Create', CLEAN, () => createBranch($))}</Box>
-                  </Box>
-                )}
+                  )}
+                </Box>
                 {g.branches.map(name => (
                   <Box key={`branch:${name}`}>
                     {name === f.branch ? (

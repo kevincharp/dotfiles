@@ -599,34 +599,35 @@ export const register: Register = on => {
         {g.isOpen && (
           <Box flexDirection="column" marginTop={1}>
             <Box flexDirection="column" borderStyle="round" borderColor={GIT} paddingX={1}>
-              <Button key="git-branch-btn" plain onPress={() => update($, git, prev => ({ ...prev, isBranchesOpen: !prev.isBranchesOpen }))}>
-                <Text color={GIT} bold>
-                  {g.isBranchesOpen ? '▾' : '▸'} 🌿 {f.branch}
-                </Text>
-              </Button>
+              <Box>
+                {/* El campo con borde mide 3 líneas: el título baja una para quedar a la altura de su texto. */}
+                <Box marginTop={g.isCreatingBranch ? 1 : 0} marginRight={2}>
+                  <Button key="git-branch-btn" plain onPress={() => update($, git, prev => ({ ...prev, isBranchesOpen: !prev.isBranchesOpen }))}>
+                    <Text color={GIT} bold>
+                      {g.isBranchesOpen ? '▾' : '▸'} 🌿 {f.branch}
+                    </Text>
+                  </Button>
+                </Box>
+                {g.isCreatingBranch ? (
+                  <Box width={34} borderStyle="round" borderColor={CLEAN} paddingX={1}>
+                    <Input
+                      key="new-branch"
+                      placeholder="new branch (Enter)"
+                      value={g.newBranch}
+                      onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
+                      onSubmit={() => createBranch($)}
+                    />
+                  </Box>
+                ) : (
+                  <Button key="branch-create-toggle" plain onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: true }))}>
+                    <Text color={CLEAN} bold>
+                      ➕ New branch
+                    </Text>
+                  </Button>
+                )}
+              </Box>
               {g.isBranchesOpen && (
                 <Box flexDirection="column" marginLeft={3}>
-                  {g.isCreatingBranch ? (
-                    <Box borderStyle="round" borderColor={CLEAN} paddingX={1}>
-                      <Input
-                        key="new-branch"
-                        placeholder="🌿 new branch name (Enter to create, empty to cancel)"
-                        value={g.newBranch}
-                        onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
-                        onSubmit={() => createBranch($)}
-                      />
-                    </Box>
-                  ) : (
-                    <Button
-                      key="branch-create-toggle"
-                      plain
-                      onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: true }))}
-                    >
-                      <Text color={CLEAN} bold>
-                        ➕ Create new branch
-                      </Text>
-                    </Button>
-                  )}
                   {g.branches
                     .filter(name => name !== f.branch)
                     .map(name => (

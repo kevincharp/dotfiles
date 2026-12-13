@@ -49,8 +49,9 @@ const board = atom(
     collapsed: ['backlog'],
     draft: '',
     confirming: '',
+    branch: '',
   } as Board,
-  { shape: 'board-4' },
+  { shape: 'board-5' },
 )
 
 const toPosix = (p: string) => p.replace(/\\/g, '/')
@@ -136,8 +137,10 @@ async function load($: EngineInterface) {
   const readFile = (name: string) => $.fs.read(`${root}/${name}`).catch(() => undefined)
   const [status, backlog] = await Promise.all([readFile('STATUS.local.md'), readFile('BACKLOG.local.md')])
   const parsed = parseStatus(status ?? '')
+  const head = await $.process.run(['git', '-C', root, 'rev-parse', '--abbrev-ref', 'HEAD']).catch(() => undefined)
   const next = {
     root,
+    branch: head?.exitCode === 0 ? head.stdout.trim() : '',
     hasStatus: status !== undefined,
     hasBacklog: backlog !== undefined,
     statusDate: parsed.date,
@@ -443,24 +446,25 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={2}>
         <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
-          <Text bold color={CODE}>
-            ☑ PENDIENTES <Text color="#8b949e">· {baseOf(b.root)}</Text>
+          <Text bold>
+            📁 {baseOf(b.root)}
+            {b.branch && <Text color="#8b949e">  🌿 {b.branch}</Text>}
           </Text>
           <Text>
             <Text color={SECTIONS.now.color} bold>
-              {count('now')} en curso
+              🚧 {count('now')} en curso
             </Text>
             <Text dimColor> · </Text>
             <Text color={SECTIONS.you.color} bold>
-              {count('you')} te tocan
+              🙋 {count('you')} te tocan
             </Text>
             <Text dimColor> · </Text>
             <Text color={SECTIONS.next.color} bold>
-              {count('next')} próximos
+              🔜 {count('next')} próximos
             </Text>
             <Text dimColor> · </Text>
             <Text color={SECTIONS.backlog.color} bold>
-              {count('backlog')} en backlog
+              📥 {count('backlog')} en backlog
             </Text>
           </Text>
           <Text dimColor>Tocá un título para ver el detalle.</Text>

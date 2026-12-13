@@ -23,6 +23,7 @@ export type Board = {
   // Lo que se está tipeando para anotar en el backlog.
   draft: string
   confirming: string
+  branch: string
 }
 
 declare module 'claude-code' {

@@ -389,12 +389,9 @@ export const register: Register = on => {
       </Box>
     )
     const nowCard = (
-      <Box flexDirection="column" marginBottom={1}>
+      <Box flexDirection="column" borderStyle="round" borderColor={ACTIVITY} paddingX={1} marginBottom={1}>
         <Text color={ACTIVITY} bold>
           ⚡ ACTIVIDAD
-        </Text>
-        <Text color={ACTIVITY} wrap="truncate-end">
-          {'─'.repeat(200)}
         </Text>
         {f.now ? (
           <Box>

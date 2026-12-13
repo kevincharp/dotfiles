@@ -181,3 +181,7 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
 - **Instalar plugins en Windows tras un proxy corporativo** puede fallar por el
   SSL de git (no por Claude Code) — variable `GIT_SSL_CAINFO`, mecanismo
   completo: [`docs/notas-tecnicas.md`](../../docs/notas-tecnicas.md#instalar-plugins-en-windows-lo-bloquea-el-ssl-de-git-no-claude-code).
+- **Atajos de los mods (`ui.key`): 50 ms en total por pulsación**, llamadas a la
+  API incluidas. El handler abre o cierra el panel y nada más: cargar archivos o
+  correr `git` va después, sin esperarlo. Por qué:
+  [`docs/notas-tecnicas.md`](../../docs/notas-tecnicas.md#atajos-de-los-mods-el-límite-de-50-ms-de-uikey).

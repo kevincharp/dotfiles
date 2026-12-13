@@ -457,3 +457,21 @@ los generadores. Costo: una distro nueva se agrega a mano.
   colgado. No se fuerza `--source winget` para seguir detectando lo de la Store
   (p. ej. pwsh). "Ya instalado" es exit 0, no una búsqueda por texto: winget
   recorta los Id con `…`.
+
+## Atajos de los mods: el límite de 50 ms de `ui.key`
+
+Síntoma (Windows): `Alt+E` cerraba el panel de `file-board` pero no lo abría;
+`/files-board` sí abría, y `Alt+A`/`Alt+S` de los otros mods también. En Linux
+andaba todo. Cambiar de letra (`Alt+F`, `Alt+I`) no arregló nada.
+
+Causa: todos los handlers de `ui.key` de una pulsación comparten **50 ms**, con
+las llamadas a la API incluidas
+([referencia de mods, "Limits"](https://code.claude.com/docs/en/plugins/mods/reference.md)).
+El handler esperaba a `git status` antes de abrir, y un `git` en Windows tarda
+200–500 ms. El log (`claude --debug-file <ruta>`) lo muestra como
+`ui.key hook skipped: threw file-board: $.process.run(git) aborted`. Cerrar no
+espera nada, y `command.run` no tiene ese límite: por eso el comando abría.
+
+Arreglo: abrir el panel primero y cargar git y archivos en segundo plano. Para
+diagnosticar un atajo que "no hace nada": buscar `hook skipped` en el log.
+`Alt+F` queda descartada: la usa Claude Code para mover el cursor.

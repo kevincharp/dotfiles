@@ -484,7 +484,7 @@ export const register: Register = on => {
         <Button
           key="git-toggle"
           plain
-          label={`${g.isOpen ? '▾' : '▸'} 🔀 GIT · ${f.branch}${f.ahead ? ` ↑${f.ahead}` : ''}${f.behind ? ` ↓${f.behind}` : ''}${g.staged.length + g.unstaged.length ? ` · ${g.staged.length} en stage · ${g.unstaged.length} cambios` : ''}`}
+          label={`${g.isOpen ? '▾' : '▸'} 🔀 GIT · 🌿 ${f.branch}${f.ahead ? ` ↑${f.ahead}` : ''}${f.behind ? ` ↓${f.behind}` : ''}${g.staged.length + g.unstaged.length ? ` · ${g.staged.length} en stage · ${g.unstaged.length} cambios` : ''}`}
           onPress={() => update($, git, prev => ({ ...prev, isOpen: !prev.isOpen }))}
         />
         {g.isOpen && (
@@ -536,10 +536,10 @@ export const register: Register = on => {
                 <Box key={`branch:${name}`} marginLeft={1}>
                   {name === f.branch ? (
                     <Text color={CLEAN} bold>
-                      ● {name} (actual)
+                      🌿 {name} ● actual
                     </Text>
                   ) : (
-                    <Button key={`switch:${name}`} plain label={`○ ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
+                    <Button key={`switch:${name}`} plain label={`🌿 ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
                   )}
                 </Box>
               ))}

@@ -387,7 +387,7 @@ export const register: Register = on => {
                   <Button
                     key={`del:${item.key}`}
                     plain
-                    label="❌"
+                    label="🗑️"
                     onPress={() => update($, board, prev => ({ ...prev, confirming: item.key }))}
                   />
                 </Box>

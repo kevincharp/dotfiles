@@ -519,14 +519,6 @@ export const register: Register = on => {
           </Box>
           <Text dimColor>Tocá un título para ver el detalle.</Text>
         </Box>
-        <Box marginBottom={1}>
-          <Button
-            key="open-all"
-            label="Abrir todo"
-            onPress={() => update($, board, prev => ({ ...prev, opened: withDetail.map(i => i.key), collapsed: [] }))}
-          />
-          <Button key="close-all" label="Cerrar todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
-        </Box>
         {b.hasBacklog && (
           <Box flexDirection="column" borderStyle="round" borderColor={SECTIONS.backlog.color} paddingX={1} marginBottom={1}>
             <Text color={SECTIONS.backlog.color} bold>
@@ -557,6 +549,14 @@ export const register: Register = on => {
             </Box>
           </Box>
         )}
+        <Box marginBottom={1}>
+          <Button
+            key="open-all"
+            label="Abrir todo"
+            onPress={() => update($, board, prev => ({ ...prev, opened: withDetail.map(i => i.key), collapsed: [] }))}
+          />
+          <Button key="close-all" label="Cerrar todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
+        </Box>
         {ORDER.map(section)}
         <Text dimColor>
           STATUS {b.statusDate || 's/f'} · backlog {b.backlogDate || 's/f'}

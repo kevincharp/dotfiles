@@ -811,7 +811,7 @@ export const register: Register = on => {
             ) : (
               <Button key={`open:${rel}`} label="📂 Open" onPress={() => openWithDefault($, rel)} />
             )}
-            <Button key={`ask:${rel}`} label="🤖 Ask Claude" onPress={() => askAboutFile($, rel)} />
+            <Button key={`ask:${rel}`} label="🤖 Ask agent" onPress={() => askAboutFile($, rel)} />
           </Box>
         )}
       </Box>

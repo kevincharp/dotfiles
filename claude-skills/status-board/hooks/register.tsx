@@ -103,6 +103,14 @@ function splitText(text: string) {
   return { title: `${plain(text.slice(0, cut > 0 ? cut : MAX_TITLE - 20))}…`, detail: text }
 }
 
+// Clave única por ítem: si el título se repite en la sección, las apariciones siguientes llevan `#n`.
+function itemKey(seen: Map<string, number>, section: SectionKey, title: string) {
+  const base = `${section}:${title}`
+  const n = (seen.get(base) ?? 0) + 1
+  seen.set(base, n)
+  return n === 1 ? base : `${base}#${n}`
+}
+
 // Un ítem empieza con `- ` o `1. `; sus líneas siguientes van con sangría.
 function parseItems(section: SectionKey, lines: string[]): Item[] {
   const raw: { num?: string; text: string }[] = []
@@ -118,10 +126,11 @@ function parseItems(section: SectionKey, lines: string[]): Item[] {
       current = undefined
     }
   }
+  const seen = new Map<string, number>()
   return raw.map(r => {
     const { title, detail, priority } = splitItem(r.text)
     return {
-      key: `${section}:${title}`,
+      key: itemKey(seen, section, title),
       title,
       detail,
       ...(priority ? { priority } : {}),
@@ -196,7 +205,7 @@ function wrapItem(text: string) {
 }
 
 // Agrega la idea al final de BACKLOG.local.md; con `ifVersion`, si un agente lo tocó
-// mientras tanto, no pisa su cambio y avisa.
+// mientras tanto, no escribe nada (responde `isSet: false`) y el borrador se conserva.
 async function addToBacklog($: EngineInterface, raw: string, priority: Board['draftPriority']) {
   const text = raw.replace(/\s+/g, ' ').trim()
   if (!text) return
@@ -207,9 +216,15 @@ async function addToBacklog($: EngineInterface, raw: string, priority: Board['dr
     const day = new Date(await $.clock.now())
     const stamp = `${String(day.getDate()).padStart(2, '0')}/${String(day.getMonth() + 1).padStart(2, '0')}`
     const body = current.endsWith('\n') ? current : `${current}\n`
-    await $.fs.write(path, `${body}${wrapItem(`- ${priority ? `${PRIORITY_MARK[priority]} ` : ''}${text} (${stamp})`)}\n`, { ifVersion: stat.version ?? 0 })
+    const result = await $.fs.write(path, `${body}${wrapItem(`- ${priority ? `${PRIORITY_MARK[priority]} ` : ''}${text} (${stamp})`)}\n`, {
+      ifVersion: stat.version ?? 0,
+    })
+    if (result?.isSet === false) {
+      await $.ui.toast('No anoté: el backlog cambió mientras escribías. Tu idea sigue en el campo; probá de nuevo.')
+      return
+    }
   } catch (err) {
-    await $.ui.toast(`No pude anotar en el backlog (¿cambió mientras escribías?): ${err instanceof Error ? err.message : String(err)}`)
+    await $.ui.toast(`No pude anotar en el backlog: ${err instanceof Error ? err.message : String(err)}`)
     return
   }
   await update($, board, prev => ({ ...prev, draft: '', draftPriority: '' as const, collapsed: prev.collapsed.filter(k => k !== 'backlog') }))
@@ -217,45 +232,46 @@ async function addToBacklog($: EngineInterface, raw: string, priority: Board['dr
   await $.ui.toast(`Anotado en el backlog: ${text}`)
 }
 
-// Saca de `text` el ítem de `section` con esa clave, con sus líneas con sangría; undefined si no está.
+// Saca de `text` el ítem de `section` con esa clave, con sus líneas con sangría; `missing` si no está.
 function removeItem(text: string, section: SectionKey, key: string) {
   const lines = text.split('\n')
   let current: SectionKey | undefined = section === 'backlog' ? 'backlog' : undefined
+  const seen = new Map<string, number>()
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i] ?? ''
+    const line = (lines[i] ?? '').replace(/\r$/, '')
     const heading = section === 'backlog' ? null : /^##\s+(.*)$/.exec(line)
     if (heading) {
       const name = (heading[1] ?? '').toLowerCase()
       current = name.startsWith('ahora') ? 'now' : name.startsWith('te toca') ? 'you' : /^pr[oó]ximo/.test(name) ? 'next' : undefined
       continue
     }
-    const start = current === section ? /^(?:[-*]|\d+\.)\s+(.*)$/.exec(line.replace(/\r$/, '')) : null
+    const start = current === section ? /^(?:[-*]|\d+\.)\s+(.*)$/.exec(line) : null
     if (!start) continue
     let end = i + 1
     let body = start[1] ?? ''
     for (; end < lines.length && /^\s+\S/.test(lines[end] ?? ''); end++) body += ` ${(lines[end] ?? '').trim()}`
-    if (`${section}:${splitItem(body).title}` === key) {
+    if (itemKey(seen, section, splitItem(body).title) === key) {
       lines.splice(i, end - i)
-      return lines.join('\n')
+      return { body: lines.join('\n') }
     }
   }
   return undefined
 }
 
-// Borra el ítem de su archivo; con `ifVersion`, si un agente lo tocó mientras tanto, no pisa su cambio.
+// Borra el ítem de su archivo; con `ifVersion`, si un agente lo tocó mientras tanto, no escribe nada.
 async function discardItem($: EngineInterface, section: SectionKey, item: Item) {
   const path = `${(await read($, board)).root}/${section === 'backlog' ? 'BACKLOG' : 'STATUS'}.local.md`
   try {
     const stat = await $.fs.stat(path)
-    const body = removeItem(await $.fs.read(path), section, item.key)
-    if (body === undefined) {
+    const removed = removeItem(await $.fs.read(path), section, item.key)
+    if (!removed) {
       await $.ui.toast('No encontré ese pendiente en el archivo: ya cambió.')
     } else {
-      await $.fs.write(path, body, { ifVersion: stat.version ?? 0 })
-      await $.ui.toast(`Descartado: ${item.title}`)
+      const result = await $.fs.write(path, removed.body, { ifVersion: stat.version ?? 0 })
+      await $.ui.toast(result?.isSet === false ? 'No borré nada: el archivo cambió mientras tanto. Probá de nuevo.' : `Descartado: ${item.title}`)
     }
   } catch (err) {
-    await $.ui.toast(`No pude descartar (¿cambió mientras tanto?): ${err instanceof Error ? err.message : String(err)}`)
+    await $.ui.toast(`No pude descartar: ${err instanceof Error ? err.message : String(err)}`)
   }
   await update($, board, prev => ({ ...prev, confirming: '' }))
   await load($)

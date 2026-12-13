@@ -210,3 +210,36 @@ test('"Enviar a tablero" le pide a la sesión crear el ticket y no escribe el ar
   expect(writes).toHaveLength(0)
   await ui.unmount()
 })
+
+test('descartar un ítem con título repetido borra exactamente el elegido', async ($, on) => {
+  const writes: string[] = []
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false, version: 1 } }))
+  on('fs.write', (_, e) => {
+    writes.push((e as unknown as { text: string }).text)
+    return { value: { isSet: true, version: 2 } as never }
+  })
+  const repeated = '# Estado\n\n## Te toca a vos\n\n- [!] Igual: uno\n- Igual: dos\n  sigue dos\n'
+  const ui = await openBoard($, on, { 'STATUS.local.md': repeated })
+  await ui.press({ key: 'del:you:Igual#2' })
+  await ui.press({ key: 'del-yes:you:Igual#2' })
+
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toContain('[!] Igual: uno')
+  expect(writes[0]).not.toContain('dos')
+  await ui.unmount()
+})
+
+test('si ifVersion no se cumple el borrado no confirma y no pierde nada', async ($, on) => {
+  const writes: string[] = []
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false, version: 1 } }))
+  on('fs.write', (_, e) => {
+    writes.push(JSON.stringify(e))
+    return { value: { isSet: false, version: 9 } as never }
+  })
+  const ui = await openBoard($, on, { 'STATUS.local.md': STATUS, 'BACKLOG.local.md': BACKLOG })
+  await ui.press({ key: 'del:you:Atlassian' })
+  await ui.press({ key: 'del-yes:you:Atlassian' })
+
+  expect(writes).toHaveLength(1)
+  await ui.unmount()
+})

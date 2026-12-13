@@ -638,18 +638,30 @@ export const register: Register = on => {
               {gitButton('git-push', '⬆️', 'Push', '#a371f7', () => update($, git, prev => ({ ...prev, confirm: 'push' as const })))}
             </Box>
             {g.confirm && (
-              <Box marginTop={1}>
-                <Text color="#e3b341">
-                  {g.confirm === 'pull' ? `Pull (fast-forward only) ${f.branch}? ` : `Push ${f.branch}? `}
+              <Box flexDirection="column" borderStyle="round" borderColor="#e3b341" paddingX={1} marginTop={1}>
+                <Text color="#e3b341" bold>
+                  ⚠️ {g.confirm === 'pull' ? `Pull (fast-forward only) ${f.branch}?` : `Push ${f.branch}?`}
                 </Text>
-                <Button
-                  key="git-yes"
-                  plain
-                  label="Yes"
-                  onPress={() => (g.confirm === 'pull' ? runGitAction($, 'pull', ['pull', '--ff-only'], true) : pushBranch($))}
-                />
-                <Text> </Text>
-                <Button key="git-no" plain label="No" onPress={() => update($, git, prev => ({ ...prev, confirm: '' as const }))} />
+                <Box>
+                  <Box borderStyle="round" borderColor={CLEAN} paddingX={2} marginRight={1}>
+                    <Button
+                      key="git-yes"
+                      plain
+                      onPress={() => (g.confirm === 'pull' ? runGitAction($, 'pull', ['pull', '--ff-only'], true) : pushBranch($))}
+                    >
+                      <Text color={CLEAN} bold>
+                        ✅ Yes
+                      </Text>
+                    </Button>
+                  </Box>
+                  <Box borderStyle="round" borderColor="#f85149" paddingX={2}>
+                    <Button key="git-no" plain onPress={() => update($, git, prev => ({ ...prev, confirm: '' as const }))}>
+                      <Text color="#f85149" bold>
+                        ✖ No
+                      </Text>
+                    </Button>
+                  </Box>
+                </Box>
               </Box>
             )}
             {gitHeading('stage', `✅ STAGED · ${g.staged.length}`)}

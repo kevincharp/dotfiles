@@ -601,7 +601,7 @@ export const register: Register = on => {
               </Button>
               {g.isBranchesOpen && (
                 <Box flexDirection="column" marginLeft={3}>
-                  <Box>
+                  <Box alignItems="center">
                     <Button
                       key="branch-create-toggle"
                       plain
@@ -612,14 +612,16 @@ export const register: Register = on => {
                       </Text>
                     </Button>
                     {g.isCreatingBranch && (
-                      <Box flexGrow={1} marginLeft={1}>
-                        <Input
-                          key="new-branch"
-                          placeholder="🌿 name"
-                          value={g.newBranch}
-                          onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
-                          onSubmit={() => createBranch($)}
-                        />
+                      <Box flexGrow={1} marginLeft={1} alignItems="center">
+                        <Box flexGrow={1} borderStyle="round" borderDimColor paddingX={1}>
+                          <Input
+                            key="new-branch"
+                            placeholder="🌿 name"
+                            value={g.newBranch}
+                            onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
+                            onSubmit={() => createBranch($)}
+                          />
+                        </Box>
                         <Button key="git-create-branch-btn" plain onPress={() => createBranch($)}>
                           <Text color={CLEAN} bold>
                             {g.busy ? ' ⏳' : ' ✅ Create'}

@@ -499,14 +499,17 @@ export const register: Register = on => {
           <Button
             key={`toggle:${key}`}
             plain
-            label={`${isFolded ? '▸' : '▾'} ${meta.label} · ${list.length}`}
             onPress={() =>
               update($, board, prev => ({
                 ...prev,
                 collapsed: prev.collapsed.includes(key) ? prev.collapsed.filter(k => k !== key) : [...prev.collapsed, key],
               }))
             }
-          />
+          >
+            <Text color={meta.color} bold>
+              {`${isFolded ? '▸' : '▾'} ${meta.label} · ${list.length}`}
+            </Text>
+          </Button>
           <Text color={meta.color} dimColor>
             {meta.hint}
           </Text>

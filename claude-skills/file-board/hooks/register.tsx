@@ -44,7 +44,7 @@ const files = atom(
 )
 const git = atom(
   { plugin: 'file-board', key: 'git' } as const,
-  { isOpen: true, staged: [], unstaged: [], log: [], busy: '', confirm: '', diffFor: '', diff: '' } as GitView,
+  { isOpen: false, staged: [], unstaged: [], log: [], busy: '', confirm: '', diffFor: '', diff: '' } as GitView,
   { shape: 'git-1' },
 )
 const GIT = '#f0883e'
@@ -460,7 +460,7 @@ export const register: Register = on => {
         <Button
           key="git-toggle"
           plain
-          label={`${g.isOpen ? '▾' : '▸'} 🔀 GIT · ${f.branch}${f.ahead ? ` ↑${f.ahead}` : ''}${f.behind ? ` ↓${f.behind}` : ''}`}
+          label={`${g.isOpen ? '▾' : '▸'} 🔀 GIT · ${f.branch}${f.ahead ? ` ↑${f.ahead}` : ''}${f.behind ? ` ↓${f.behind}` : ''}${g.staged.length + g.unstaged.length ? ` · ${g.staged.length} en stage · ${g.unstaged.length} cambios` : ''}`}
           onPress={() => update($, git, prev => ({ ...prev, isOpen: !prev.isOpen }))}
         />
         {g.isOpen && (

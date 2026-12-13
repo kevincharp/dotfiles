@@ -443,11 +443,24 @@ export const register: Register = on => {
     const verbs = { read: 'leyendo', edit: 'editando', search: 'buscando' } as const
     const doneVerbs = { read: 'leyó', edit: 'editó', search: 'buscó' } as const
     const nowColor = f.now?.verb === 'edit' ? EDIT : READ
-    const gitButton = (key: string, label: string, onPress: () => void) => (
-      <Button key={key} label={g.busy ? '⏳' : label} onPress={g.busy ? () => undefined : onPress} />
+    const gitButton = (key: string, emoji: string, label: string, color: string, onPress: () => void) => (
+      <Box key={key} flexDirection="column" borderStyle="round" borderColor={color} paddingX={2} marginRight={1}>
+        <Button key={`${key}-btn`} plain onPress={g.busy ? () => undefined : onPress}>
+          <Text color={color} bold>
+            {g.busy ? '⏳' : emoji} {label}
+          </Text>
+        </Button>
+      </Box>
+    )
+    const gitHeading = (text: string) => (
+      <Box marginTop={1}>
+        <Text color={GIT} bold>
+          {text}
+        </Text>
+      </Box>
     )
     const gitRow = (path: string, isStaged: boolean) => (
-      <Box key={`${isStaged ? 's' : 'u'}:${path}`} justifyContent="space-between">
+      <Box key={`${isStaged ? 's' : 'u'}:${path}`} justifyContent="space-between" marginLeft={1}>
         <Button key={`diff:${isStaged ? 's' : 'u'}:${path}`} plain label={`${iconOf(path)} ${path}`} onPress={() => showDiff($, path)} />
         <Button
           key={`${isStaged ? 'unstage' : 'stage'}:${path}`}
@@ -466,14 +479,14 @@ export const register: Register = on => {
           onPress={() => update($, git, prev => ({ ...prev, isOpen: !prev.isOpen }))}
         />
         {g.isOpen && (
-          <Box flexDirection="column">
-            <Box columnGap={1}>
-              {gitButton('git-fetch', '🔄 Fetch', () => runGitAction($, 'fetch', ['fetch', '--prune'], true))}
-              {gitButton('git-pull', '⬇ Pull', () => update($, git, prev => ({ ...prev, confirm: 'pull' as const })))}
-              {gitButton('git-push', '⬆ Push', () => update($, git, prev => ({ ...prev, confirm: 'push' as const })))}
+          <Box flexDirection="column" marginTop={1}>
+            <Box>
+              {gitButton('git-fetch', '🔄', 'Fetch', '#58a6ff', () => runGitAction($, 'fetch', ['fetch', '--prune'], true))}
+              {gitButton('git-pull', '⬇️', 'Pull', '#3fb950', () => update($, git, prev => ({ ...prev, confirm: 'pull' as const })))}
+              {gitButton('git-push', '⬆️', 'Push', '#a371f7', () => update($, git, prev => ({ ...prev, confirm: 'push' as const })))}
             </Box>
             {g.confirm && (
-              <Box>
+              <Box marginTop={1}>
                 <Text color="#e3b341">
                   {g.confirm === 'pull' ? `¿Pull (solo avance) de ${f.branch}? ` : `¿Push de ${f.branch} a origin? `}
                 </Text>
@@ -487,16 +500,12 @@ export const register: Register = on => {
                 <Button key="git-no" plain label="No" onPress={() => update($, git, prev => ({ ...prev, confirm: '' as const }))} />
               </Box>
             )}
-            <Text color={GIT} bold>
-              ✅ EN STAGE · {g.staged.length}
-            </Text>
+            {gitHeading(`✅ EN STAGE · ${g.staged.length}`)}
             {g.staged.length === 0 ? <Text dimColor>Nada preparado para commitear.</Text> : g.staged.map(p => gitRow(p, true))}
-            <Text color={GIT} bold>
-              ✏️ CAMBIOS · {g.unstaged.length}
-            </Text>
+            {gitHeading(`✏️ CAMBIOS · ${g.unstaged.length}`)}
             {g.unstaged.length === 0 ? <Text dimColor>Sin cambios.</Text> : g.unstaged.map(p => gitRow(p, false))}
             {g.diffFor && (
-              <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+              <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginTop={1}>
                 {g.diff.split('\n').map((l, i) => (
                   <Text key={String(i)} wrap="truncate-end" color={l.startsWith('+') ? CLEAN : l.startsWith('-') ? '#f85149' : undefined} dimColor={l.startsWith('@@')}>
                     {l}
@@ -504,9 +513,7 @@ export const register: Register = on => {
                 ))}
               </Box>
             )}
-            <Text color={GIT} bold>
-              🕘 ÚLTIMOS COMMITS
-            </Text>
+            {gitHeading('🕘 ÚLTIMOS COMMITS')}
             {g.log.map(c => (
               <Text key={c.hash} wrap="truncate-end">
                 <Text dimColor>{c.hash} </Text>

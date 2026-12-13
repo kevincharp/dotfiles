@@ -54,7 +54,7 @@ export type GitView = {
   isBranchesOpen: boolean
   // Subsecciones plegadas, por nombre (`stage`, `changes`, `log`).
   folded: string[]
-  // Acción en curso (`fetch`, `pull`, `push`, `stage`, `unstage`, `switch`); vacío si no hay.
+  // Acción en curso (`fetch`, `pull`, `push`, `stage`, `unstage`, `switch`, `switch -c`, `commit`); vacío si no hay.
   busy: string
   // Mensaje del commit que se está escribiendo.
   message: string

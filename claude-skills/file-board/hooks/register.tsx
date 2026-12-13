@@ -114,7 +114,7 @@ async function refreshGit($: EngineInterface) {
   const f = await read($, files)
   if (!f.root) return
   // quotePath=false: sin eso git escapa las tildes (`t\303\251cnicas.md`).
-  const st = await $.process.run(['git', '-C', f.root, '-c', 'core.quotePath=false', 'status', '--porcelain=v1', '-b'])
+  const st = await $.process.run(['git', '--no-optional-locks', '-C', f.root, '-c', 'core.quotePath=false', 'status', '--porcelain=v1', '-b'])
   if (st.exitCode !== 0) {
     await update($, files, prev => ({ ...prev, isRepo: false, branch: '', dirty: [] }))
     return
@@ -169,7 +169,10 @@ async function loadGitLog($: EngineInterface) {
 
 // Corre una operación de git sin trabar el panel: marca `busy`, avisa el resultado y relee el estado.
 async function runGitAction($: EngineInterface, name: string, args: string[], isNetwork = false) {
-  if ((await read($, git)).busy) return
+  if ((await read($, git)).busy) {
+    await $.ui.toast('Git is busy with another action; try again in a moment.')
+    return
+  }
   await update($, git, prev => ({ ...prev, busy: name, confirm: '' as const }))
   try {
     const r = await gitIn($, args, isNetwork)
@@ -190,6 +193,16 @@ async function commitStaged($: EngineInterface) {
   const message = (await read($, git)).message.trim().replace(/\s+/g, ' ')
   if (!message) {
     await $.ui.toast('Write a commit message first.')
+    return
+  }
+  // $.process.run corre git sin los hooks del repo: el sensor de secretos va a mano.
+  const { root } = await read($, files)
+  const scan = await $.process
+    .run(['gitleaks', 'git', '--pre-commit', '--staged', '--redact', '--no-banner', '--log-level', 'warn'], { cwd: root, timeoutMs: 60_000 })
+    .catch(() => undefined)
+  if (!scan) await $.ui.toast('gitleaks is not installed: this commit was not scanned for secrets.')
+  else if (scan.exitCode !== 0) {
+    await $.ui.toast('Commit blocked: gitleaks found a possible secret in the staged changes.')
     return
   }
   await runGitAction($, 'commit', ['commit', '-m', message], true)
@@ -232,7 +245,7 @@ async function showDiff($: EngineInterface, path: string, isStaged: boolean) {
 }
 
 // Tipos que el sistema ejecuta en vez de mostrar: un repo ajeno podría traer uno.
-const LAUNCHABLE = /\.(exe|bat|cmd|com|scr|lnk|msi|ps1|psm1|vbs|vbe|wsf|js|jse|hta|reg|jar|desktop|sh|run|appimage|command|app|url)$/i
+const LAUNCHABLE = /\.(exe|bat|cmd|com|scr|lnk|msi|ps1|psm1|vbs|vbe|vb|ws|wsf|wsh|js|jse|hta|reg|jar|py|pyw|msc|cpl|pif|scf|chm|msp|mst|application|appref-ms|settingcontent-ms|desktop|sh|run|appimage|command|app|url)$/i
 
 // Abre el archivo con el programa que el sistema tiene asociado a su tipo (el que elegiste vos).
 async function openWithDefault($: EngineInterface, rel: string) {
@@ -355,6 +368,8 @@ async function loadOnOpen($: EngineInterface) {
   await update($, tick, () => ({ now }))
 }
 
+// Espejo de `git.isCreatingBranch` que escribe el dibujo, para leerlo en `ui.key` sin llamar a `$`.
+let isCreatingBranchNow = false
 let lastFetchAt = 0
 let isFetching = false
 let lastStatusAt = 0
@@ -506,10 +521,12 @@ export const register: Register = on => {
 
   // Esc, o cualquier tecla fuera del panel (click en el prompt y seguir escribiendo), cierra el campo de nueva rama.
   on('ui.key', async ($, e, next) => {
-    if ((e.key === 'escape' || e.requestId !== PANE) && (await read($, git)).isCreatingBranch) {
-      await update($, git, prev => ({ ...prev, isCreatingBranch: false, newBranch: '' }))
-    }
-    return next(e)
+    // Corre en cada tecla: sin el campo abierto no toca `$`, por el límite de 50 ms.
+    if (!isCreatingBranchNow || (e.key !== 'escape' && e.requestId === PANE)) return next(e)
+    isCreatingBranchNow = false
+    await update($, git, prev => ({ ...prev, isCreatingBranch: false, newBranch: '' }))
+    // El Esc que cerró el campo no sigue: no debe cerrar ni plegar el panel.
+    return e.key === 'escape' ? {} : next(e)
   })
 
   on('ui.key', { key: 'e', meta: true }, async $ => {
@@ -526,6 +543,7 @@ export const register: Register = on => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)
     const f = await read($, files)
     const g = await read($, git)
+    isCreatingBranchNow = g.isCreatingBranch
     const clock = (await read($, tick)).now
     const width = Math.max(30, (e.props.bodyColumns || 50) - 2)
 

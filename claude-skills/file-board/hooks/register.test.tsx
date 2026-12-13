@@ -215,7 +215,7 @@ test('fetch, pull, push sin upstream y cambio de rama corren el git correcto', a
   await ui.unmount()
 })
 
-test('tocar un archivo muestra Open y Ask Claude, y Open usa el programa por defecto', async ($, on) => {
+test('tocar un archivo muestra Open y Ask agent, y Open usa el programa por defecto', async ($, on) => {
   mock.clock(on)
   const runs: string[][] = []
   const prompts: string[] = []
@@ -271,5 +271,29 @@ test('crear rama usa switch -c con el nombre escrito y rechaza nombres vacíos o
   await ui.input({ key: 'new-branch', text: 'feat/probando', kind: 'change' })
   await ui.input({ key: 'new-branch', text: 'feat/probando', kind: 'submit' })
   expect(runs.find(a => a.includes('switch'))).toEqual(expect.arrayContaining(['switch', '-c', 'feat/probando']))
+  await ui.unmount()
+})
+
+test('el commit no corre si gitleaks encuentra un secreto', async ($, on) => {
+  mock.clock(on)
+  const runs: string[][] = []
+  on('command.register', () => ({ value: { command: 'files-board' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', () => ({ value: [] }))
+  on('ui.toast', () => ({ value: undefined }) as never)
+  on('process.run', (_, e) => {
+    runs.push([...e.argv])
+    const exitCode = e.argv[0] === 'gitleaks' ? 1 : 0
+    const stdout = e.argv.includes('status') ? '## main\nM  a.ts\n' : ''
+    return { value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'git-toggle' })
+  await ui.input({ key: 'commit-message', text: 'feat(x): algo', kind: 'change' })
+  await ui.press({ key: 'git-commit-btn' })
+  expect(runs.some(a => a[0] === 'gitleaks')).toBe(true)
+  expect(runs.some(a => a.includes('commit') && a[0] === 'git')).toBe(false)
   await ui.unmount()
 })

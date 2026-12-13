@@ -32,7 +32,7 @@ test('sigue lo que Claude lee, edita y commitea', async ($, on) => {
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   let ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /todavía no tocó/ })).toBeTruthy()
-  expect((await ui.find({ type: 'Text', text: /limpio, sin cambios/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /FILES/ }))?.text).toContain('🌿')
   await ui.unmount()
 
   await callTool({ tool: 'Read', file_path: '/repo/src/app.ts' })
@@ -74,7 +74,7 @@ test('un archivo fuera del proyecto se muestra en la tarjeta pero no en la lista
   const ui = await $.ui.mount(PANE)
   expect((await ui.find({ type: 'Text', text: /Claude leyó hosts/ }))?.text).toBeTruthy()
   expect(await ui.find({ type: 'Text', text: /TOCADOS POR CLAUDE/ })).toBeUndefined()
-  expect((await ui.find({ type: 'Text', text: /sin git/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /FILES/ }))?.text).not.toContain('🌿')
   await ui.unmount()
 })
 

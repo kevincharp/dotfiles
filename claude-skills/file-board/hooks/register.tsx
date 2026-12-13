@@ -13,6 +13,8 @@ const TICK_MS = 100
 
 // Leído, editado y sin commitear van en la leyenda; commiteado, solo en su etiqueta.
 const READ = '#bc8cff'
+const ACTIVITY = '#a371f7'
+const ACTIONS = '#d97757'
 const EDIT = '#f0883e'
 const DIRTY = '#e3b341'
 const CLEAN = '#3fb950'
@@ -372,6 +374,8 @@ export const register: Register = on => {
           {f.isRepo && (
             <Text color="#8b949e">
               <Text dimColor> | </Text>🌿 {f.branch}
+              {f.ahead ? ` ↑${f.ahead}` : ''}
+              {f.behind ? ` ↓${f.behind}` : ''}
             </Text>
           )}
         </Text>
@@ -385,7 +389,13 @@ export const register: Register = on => {
       </Box>
     )
     const nowCard = (
-      <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
+      <Box flexDirection="column" marginBottom={1}>
+        <Text color={ACTIVITY} bold>
+          ⚡ ACTIVIDAD
+        </Text>
+        <Text color={ACTIVITY} wrap="truncate-end">
+          {'─'.repeat(200)}
+        </Text>
         {f.now ? (
           <Box>
             <Box flexShrink={0} marginRight={1}>
@@ -405,28 +415,22 @@ export const register: Register = on => {
         ) : (
           <Text dimColor>Claude todavía no tocó archivos en esta sesión.</Text>
         )}
-        <Text dimColor>{'─'.repeat(Math.max(10, width - 4))}</Text>
-        <Box justifyContent="space-between">
-          <Text dimColor>{f.isRepo ? 'git' : 'sin git'}</Text>
-          <Text dimColor>
-            {!f.isRepo ? '' : f.dirty.length === 0 ? 'limpio, sin cambios' : `${f.dirty.length} sin commitear`}
-            {f.ahead ? ` ↑${f.ahead}` : ''}
-            {f.behind ? ` ↓${f.behind}` : ''}
-          </Text>
-        </Box>
-        <Text>
-          <Text color={READ}>● </Text>
-          <Text dimColor>leído </Text>
-          <Text color={EDIT}> ● </Text>
-          <Text dimColor>editado </Text>
-          <Text color={DIRTY}> ● </Text>
-          <Text dimColor>sin commitear</Text>
-        </Text>
       </Box>
     )
 
+    const legend = (
+      <Text>
+        <Text color={READ}>● </Text>
+        <Text dimColor>leído </Text>
+        <Text color={EDIT}> ● </Text>
+        <Text dimColor>editado </Text>
+        <Text color={DIRTY}> ● </Text>
+        <Text dimColor>sin commitear</Text>
+      </Text>
+    )
+
     const toolbar = (
-      <Box marginBottom={1} flexWrap="wrap" columnGap={1}>
+      <Box flexWrap="wrap" columnGap={1}>
         <Button
           key="refresh"
           label="Actualizar"
@@ -537,8 +541,11 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={1}>
         {header}
-        {nowCard}
-        <Box borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
+        <Box flexDirection="column" borderStyle="round" borderColor={ACTIONS} paddingX={1} marginBottom={1}>
+          <Text color={ACTIONS} bold>
+            🔧 ACCIONES
+          </Text>
+          <Box borderStyle="round" borderDimColor paddingX={1}>
           <Input
             key="search"
             placeholder="⌕ Buscar archivo"
@@ -550,8 +557,10 @@ export const register: Register = on => {
             }}
             onSubmit={() => undefined}
           />
+          </Box>
+          {toolbar}
         </Box>
-        {toolbar}
+        {nowCard}
         {touchedCard}
         {query ? (
           <Box flexDirection="column">
@@ -579,6 +588,7 @@ export const register: Register = on => {
             </Box>
             {rows}
             {rows.length >= MAX_TREE_ROWS && <Text dimColor>… más filas: contraé carpetas para verlas.</Text>}
+            {legend}
           </Box>
         )}
       </Box>

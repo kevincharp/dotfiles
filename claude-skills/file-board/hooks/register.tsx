@@ -45,8 +45,8 @@ const files = atom(
 )
 const git = atom(
   { plugin: 'file-board', key: 'git' } as const,
-  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, folded: ['log'], busy: '', message: '', confirm: '', diffFor: '', diff: '' } as GitView,
-  { shape: 'git-4' },
+  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, folded: ['log'], busy: '', message: '', newBranch: '', confirm: '', diffFor: '', diff: '' } as GitView,
+  { shape: 'git-5' },
 )
 const GIT = '#f0883e'
 // Sin pedir nada por la terminal: si falta una clave o una contraseña, falla en vez de colgarse.
@@ -194,6 +194,17 @@ async function commitStaged($: EngineInterface) {
   }
   await runGitAction($, 'commit', ['commit', '-m', message], true)
   if (!(await read($, git)).busy) await update($, git, prev => (prev.staged.length === 0 ? { ...prev, message: '' } : prev))
+}
+
+// Crea la rama desde donde está parado y se pasa a ella; git valida el nombre.
+async function createBranch($: EngineInterface) {
+  const name = (await read($, git)).newBranch.trim()
+  if (!name || name.startsWith('-')) {
+    await $.ui.toast('Write a valid branch name first.')
+    return
+  }
+  await runGitAction($, 'switch -c', ['switch', '-c', name])
+  await update($, git, prev => (prev.branches.includes(name) ? { ...prev, newBranch: '' } : prev))
 }
 
 async function pushBranch($: EngineInterface) {
@@ -636,6 +647,20 @@ export const register: Register = on => {
                     {l}
                   </Text>
                 ))}
+              </Box>
+            )}
+            {g.isBranchesOpen && (
+              <Box flexDirection="column" marginLeft={1}>
+                <Box borderStyle="round" borderDimColor paddingX={1}>
+                  <Input
+                    key="new-branch"
+                    placeholder="🌿 New branch name (from the current one)"
+                    value={g.newBranch}
+                    onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
+                    onSubmit={() => createBranch($)}
+                  />
+                </Box>
+                <Box>{gitButton('git-create-branch', '➕', 'Create', CLEAN, () => createBranch($))}</Box>
               </Box>
             )}
             {g.isBranchesOpen &&

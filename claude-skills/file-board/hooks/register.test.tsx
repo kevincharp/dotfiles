@@ -241,3 +241,31 @@ test('tocar un archivo muestra Open y Ask Claude, y Open usa el programa por def
   expect(prompts.some(t => t.includes('@README.md'))).toBe(true)
   await ui.unmount()
 })
+
+test('crear rama usa switch -c con el nombre escrito y rechaza nombres vacíos o con guion', async ($, on) => {
+  mock.clock(on)
+  const runs: string[][] = []
+  on('command.register', () => ({ value: { command: 'files-board' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', () => ({ value: [] }))
+  on('ui.toast', () => ({ value: undefined }) as never)
+  on('process.run', (_, e) => {
+    runs.push([...e.argv])
+    return { value: { exitCode: 0, stdout: e.argv.includes('status') ? '## main\n' : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'git-toggle' })
+  await ui.press({ key: 'git-branch-btn' })
+
+  await ui.press({ key: 'git-create-branch-btn' })
+  await ui.input({ key: 'new-branch', text: '--force', kind: 'change' })
+  await ui.press({ key: 'git-create-branch-btn' })
+  expect(runs.some(a => a.includes('-c') && a.includes('switch'))).toBe(false)
+
+  await ui.input({ key: 'new-branch', text: 'feat/probando', kind: 'change' })
+  await ui.press({ key: 'git-create-branch-btn' })
+  expect(runs.find(a => a.includes('switch'))).toEqual(expect.arrayContaining(['switch', '-c', 'feat/probando']))
+  await ui.unmount()
+})

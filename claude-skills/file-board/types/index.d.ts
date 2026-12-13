@@ -58,6 +58,8 @@ export type GitView = {
   busy: string
   // Mensaje del commit que se está escribiendo.
   message: string
+  // Nombre de la rama que se está escribiendo para crear.
+  newBranch: string
   // Operación que espera un sí o un no.
   confirm: '' | 'pull' | 'push'
   diffFor: string

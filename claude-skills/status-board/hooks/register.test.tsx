@@ -171,3 +171,19 @@ test('"Que la sesión la ordene" manda la idea cruda a la sesión sin escribir e
   expect(writes).toHaveLength(0)
   await ui.unmount()
 })
+
+test('la prioridad elegida al cargar queda como [!] en el backlog', async ($, on) => {
+  const writes: string[] = []
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false, version: 1 } }))
+  on('fs.write', (_, e) => {
+    writes.push(JSON.stringify(e))
+    return { value: undefined as never }
+  })
+  const ui = await openBoard($, on, { 'STATUS.local.md': STATUS, 'BACKLOG.local.md': BACKLOG })
+  await ui.press({ key: 'priority:high' })
+  await ui.input({ key: 'new-backlog', text: 'Rotar el token expuesto' })
+
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toMatch(/- \[!\] Rotar el token expuesto \(\d\d\/\d\d\)/)
+  await ui.unmount()
+})

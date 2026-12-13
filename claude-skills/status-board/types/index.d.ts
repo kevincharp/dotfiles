@@ -7,6 +7,7 @@ export type Item = {
   detail: string
   // El número del ítem en una lista numerada (Próximo).
   num?: string
+  priority?: 'high' | 'mid'
 }
 
 export type Tick = { now: number }
@@ -24,6 +25,8 @@ export type Board = {
   draft: string
   confirming: string
   branch: string
+  // Prioridad elegida para la idea que se está tipeando.
+  draftPriority: '' | 'high' | 'mid'
 }
 
 declare module 'claude-code' {

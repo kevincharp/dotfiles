@@ -23,6 +23,7 @@ const SOURCES: Record<SectionKey, string> = {
 const SHIMMER_TICK_MS = 100
 // Los glifos del spinner de Claude, de ida y vuelta.
 const SPINNER = ['·', '✢', '✳', '∗', '✻', '✽', '✻', '∗', '✳', '✢']
+const RANK = { high: 0, mid: 1, none: 2 }
 const KPI_LABEL: Record<SectionKey, string> = { now: 'en curso', you: 'te tocan', next: 'próximos', backlog: 'backlog' }
 const CODE = '#39c5cf'
 
@@ -51,8 +52,9 @@ const board = atom(
     draft: '',
     confirming: '',
     branch: '',
+    draftPriority: '',
   } as Board,
-  { shape: 'board-5' },
+  { shape: 'board-6' },
 )
 
 const toPosix = (p: string) => p.replace(/\\/g, '/')
@@ -76,8 +78,18 @@ function cutAt(text: string, marks: string[]) {
 }
 
 // El título es lo que va antes de los dos puntos; lo demás queda como detalle.
+// Prioridad: `[!]` alta y `[~]` media al comienzo del ítem; sin marca es normal.
+const PRIORITY_MARK: Record<'high' | 'mid', string> = { high: '[!]', mid: '[~]' }
+
 function splitItem(raw: string) {
-  const text = raw.replace(/\s+/g, ' ').trim()
+  const all = raw.replace(/\s+/g, ' ').trim()
+  const mark = /^\[([!~])\]\s*/.exec(all)
+  const priority: 'high' | 'mid' | undefined = mark ? (mark[1] === '!' ? 'high' : 'mid') : undefined
+  const { title, detail } = splitText(mark ? all.slice(mark[0].length) : all)
+  return { title, detail, priority }
+}
+
+function splitText(text: string) {
   const bold = /^\*\*(.+?)\*\*:?\s*(.*)$/.exec(text)
   if (bold) return { title: plain((bold[1] ?? '').replace(/:$/, '')), detail: bold[2] ?? '' }
   const colon = cutAt(text, [': '])
@@ -105,9 +117,15 @@ function parseItems(section: SectionKey, lines: string[]): Item[] {
     }
   }
   return raw.map(r => {
-    const { title, detail } = splitItem(r.text)
-    return { key: `${section}:${title}`, title, detail, ...(r.num === undefined ? {} : { num: r.num }) }
-  })
+    const { title, detail, priority } = splitItem(r.text)
+    return {
+      key: `${section}:${title}`,
+      title,
+      detail,
+      ...(priority ? { priority } : {}),
+      ...(r.num === undefined ? {} : { num: r.num }),
+    }
+  }).sort((a, b) => RANK[a.priority ?? 'none'] - RANK[b.priority ?? 'none'])
 }
 
 function parseStatus(text: string) {
@@ -177,7 +195,7 @@ function wrapItem(text: string) {
 
 // Agrega la idea al final de BACKLOG.local.md; con `ifVersion`, si un agente lo tocó
 // mientras tanto, no pisa su cambio y avisa.
-async function addToBacklog($: EngineInterface, raw: string) {
+async function addToBacklog($: EngineInterface, raw: string, priority: Board['draftPriority']) {
   const text = raw.replace(/\s+/g, ' ').trim()
   if (!text) return
   const path = `${(await read($, board)).root}/BACKLOG.local.md`
@@ -187,12 +205,12 @@ async function addToBacklog($: EngineInterface, raw: string) {
     const day = new Date(await $.clock.now())
     const stamp = `${String(day.getDate()).padStart(2, '0')}/${String(day.getMonth() + 1).padStart(2, '0')}`
     const body = current.endsWith('\n') ? current : `${current}\n`
-    await $.fs.write(path, `${body}${wrapItem(`- ${text} (${stamp})`)}\n`, { ifVersion: stat.version ?? 0 })
+    await $.fs.write(path, `${body}${wrapItem(`- ${priority ? `${PRIORITY_MARK[priority]} ` : ''}${text} (${stamp})`)}\n`, { ifVersion: stat.version ?? 0 })
   } catch (err) {
     await $.ui.toast(`No pude anotar en el backlog (¿cambió mientras escribías?): ${err instanceof Error ? err.message : String(err)}`)
     return
   }
-  await update($, board, prev => ({ ...prev, draft: '', collapsed: prev.collapsed.filter(k => k !== 'backlog') }))
+  await update($, board, prev => ({ ...prev, draft: '', draftPriority: '' as const, collapsed: prev.collapsed.filter(k => k !== 'backlog') }))
   await load($)
   await $.ui.toast(`Anotado en el backlog: ${text}`)
 }
@@ -243,7 +261,7 @@ async function discardItem($: EngineInterface, section: SectionKey, item: Item) 
 
 // Manda la idea cruda a la sesión para que la redacte y la anote en el backlog.
 // Va como palabras de la persona (`asUser`): es lo que ella tipeó, no texto de un archivo.
-async function shapeIdea($: EngineInterface, raw: string) {
+async function shapeIdea($: EngineInterface, raw: string, priority: Board['draftPriority']) {
   const text = raw.replace(/\s+/g, ' ').trim()
   if (!text) {
     await $.ui.toast('Escribí la idea en el campo primero.')
@@ -251,10 +269,14 @@ async function shapeIdea($: EngineInterface, raw: string) {
   }
   try {
     await $.prompt.submit({
-      text: `Tengo esta idea para el backlog: «${text}». Ordenala y redactala breve, y anotala en BACKLOG.local.md con el formato del archivo; si encaja en un pendiente que ya está, avisame en vez de duplicarla.`,
+      text: `Tengo esta idea para el backlog: «${text}». Ordenala y redactala breve, y anotala en BACKLOG.local.md con el formato del archivo. ${
+        priority
+          ? `Prioridad ${priority === 'high' ? 'alta' : 'media'}: empezá el ítem con ${PRIORITY_MARK[priority]}.`
+          : 'Asignale prioridad: [!] al comienzo si es alta, [~] si es media, sin marca si es normal.'
+      } Si encaja en un pendiente que ya está, avisame en vez de duplicarla.`,
       asUser: true,
     })
-    await update($, board, prev => ({ ...prev, draft: '' }))
+    await update($, board, prev => ({ ...prev, draft: '', draftPriority: '' as const }))
     await $.ui.toast('Idea enviada a la sesión para que la ordene.')
   } catch {
     await $.ui.toast('No pude enviar la idea a la sesión.')
@@ -381,6 +403,11 @@ export const register: Register = on => {
                   {mark}
                 </Text>
               </Box>
+              {item.priority && (
+                <Box flexShrink={0} marginRight={1}>
+                  <Text>{item.priority === 'high' ? '🔴' : '🟡'}</Text>
+                </Box>
+              )}
               {isNow ? (
                 <Text wrap="truncate-end">{shimmer(item.title, SECTIONS.now.color, t.now)}</Text>
               ) : item.detail ? (
@@ -507,11 +534,20 @@ export const register: Register = on => {
                 submitLabel="anotar"
                 value={b.draft}
                 onInput={value => update($, board, prev => ({ ...prev, draft: value }))}
-                onSubmit={value => addToBacklog($, value)}
+                onSubmit={value => addToBacklog($, value, b.draftPriority)}
               />
             </Box>
             <Box>
-              <Button key="shape-idea" label="✨ Que la sesión la ordene" onPress={() => shapeIdea($, b.draft)} />
+              {(['high', 'mid', ''] as const).map(level => (
+                <Button
+                  key={`priority:${level || 'none'}`}
+                  label={`${b.draftPriority === level ? '●' : '○'} ${level === 'high' ? '🔴 Alta' : level === 'mid' ? '🟡 Media' : 'Normal'}`}
+                  onPress={() => update($, board, prev => ({ ...prev, draftPriority: level }))}
+                />
+              ))}
+            </Box>
+            <Box>
+              <Button key="shape-idea" label="✨ Que la sesión la ordene" onPress={() => shapeIdea($, b.draft, b.draftPriority)} />
             </Box>
           </Box>
         )}

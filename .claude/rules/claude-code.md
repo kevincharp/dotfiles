@@ -183,7 +183,9 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   completo: [`docs/notas-tecnicas.md`](../../docs/notas-tecnicas.md#instalar-plugins-en-windows-lo-bloquea-el-ssl-de-git-no-claude-code).
 - **Atajos de los mods (`ui.key`): 50 ms en total por pulsación**, llamadas a la
   API incluidas. El handler abre o cierra el panel y nada más: cargar archivos o
-  correr `git` va después, sin esperarlo. Por qué:
+  correr `git` va después, sin esperarlo. Un `ui.key` sin matcher corre en
+  cada tecla (también en el prompt): sin trabajo pendiente vuelve `next(e)`
+  sin llamar a `$`. Por qué:
   [`docs/notas-tecnicas.md`](../../docs/notas-tecnicas.md#atajos-de-los-mods-el-límite-de-50-ms-de-uikey).
 - **Textos de los paneles de los mods en inglés** (secciones, botones, KPI,
   avisos), aunque el usuario hable español, para que los tres paneles sean

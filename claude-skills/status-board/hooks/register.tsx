@@ -580,6 +580,7 @@ export const register: Register = on => {
           <Box borderStyle="round" borderDimColor paddingX={1}>
             <Input
               key="new-backlog"
+              rows={3}
               placeholder="＋ Type the idea"
               submitLabel={b.hasBacklog ? 'save' : 'to board'}
               value={b.draft}

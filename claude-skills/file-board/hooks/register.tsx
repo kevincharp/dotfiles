@@ -593,43 +593,45 @@ export const register: Register = on => {
         </Button>
         {g.isOpen && (
           <Box flexDirection="column" marginTop={1}>
-            <Button key="git-branch-btn" plain onPress={() => update($, git, prev => ({ ...prev, isBranchesOpen: !prev.isBranchesOpen }))}>
-              <Text color={GIT} bold>
-                {g.isBranchesOpen ? '▾' : '▸'} 🌿 {f.branch}
-              </Text>
-            </Button>
-            {g.isBranchesOpen && (
-              <Box flexDirection="column" marginLeft={3}>
-                <Button
-                  key="branch-create-toggle"
-                  plain
-                  onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
-                >
-                  <Text color={CLEAN} bold>
-                    ➕ Create new branch
-                  </Text>
-                </Button>
-                {g.isCreatingBranch && (
-                  <Box flexDirection="column" marginLeft={3}>
-                    <Box borderStyle="round" borderDimColor paddingX={1}>
-                      <Input
-                        key="new-branch"
-                        placeholder="🌿 Name (starts from the current branch)"
-                        value={g.newBranch}
-                        onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
-                        onSubmit={() => createBranch($)}
-                      />
+            <Box flexDirection="column" borderStyle="round" borderColor={GIT} paddingX={1}>
+              <Button key="git-branch-btn" plain onPress={() => update($, git, prev => ({ ...prev, isBranchesOpen: !prev.isBranchesOpen }))}>
+                <Text color={GIT} bold>
+                  {g.isBranchesOpen ? '▾' : '▸'} 🌿 {f.branch}
+                </Text>
+              </Button>
+              {g.isBranchesOpen && (
+                <Box flexDirection="column" marginLeft={3}>
+                  <Button
+                    key="branch-create-toggle"
+                    plain
+                    onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: !prev.isCreatingBranch }))}
+                  >
+                    <Text color={CLEAN} bold>
+                      ➕ Create new branch
+                    </Text>
+                  </Button>
+                  {g.isCreatingBranch && (
+                    <Box flexDirection="column" marginLeft={3}>
+                      <Box borderStyle="round" borderDimColor paddingX={1}>
+                        <Input
+                          key="new-branch"
+                          placeholder="🌿 Name (starts from the current branch)"
+                          value={g.newBranch}
+                          onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
+                          onSubmit={() => createBranch($)}
+                        />
+                      </Box>
+                      <Box>{gitButton('git-create-branch', '✅', 'Create', CLEAN, () => createBranch($))}</Box>
                     </Box>
-                    <Box>{gitButton('git-create-branch', '✅', 'Create', CLEAN, () => createBranch($))}</Box>
-                  </Box>
-                )}
-                {g.branches
-                  .filter(name => name !== f.branch)
-                  .map(name => (
-                    <Button key={`switch:${name}`} plain label={`▸ 🌿 ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
-                  ))}
-              </Box>
-            )}
+                  )}
+                  {g.branches
+                    .filter(name => name !== f.branch)
+                    .map(name => (
+                      <Button key={`switch:${name}`} plain label={`▸ 🌿 ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
+                    ))}
+                </Box>
+              )}
+            </Box>
             <Box marginTop={1}>
               {gitButton('git-fetch', '🔄', 'Fetch', '#58a6ff', () => runGitAction($, 'fetch', ['fetch', '--prune'], true))}
               {gitButton('git-pull', '⬇️', 'Pull', '#3fb950', () => update($, git, prev => ({ ...prev, confirm: 'pull' as const })))}

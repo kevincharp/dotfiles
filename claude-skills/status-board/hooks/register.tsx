@@ -127,7 +127,7 @@ function parseItems(section: SectionKey, lines: string[]): Item[] {
     }
   }
   const seen = new Map<string, number>()
-  return raw.map(r => {
+  const items: Item[] = raw.map(r => {
     const { title, detail, priority } = splitItem(r.text)
     return {
       key: itemKey(seen, section, title),
@@ -136,7 +136,9 @@ function parseItems(section: SectionKey, lines: string[]): Item[] {
       ...(priority ? { priority } : {}),
       ...(r.num === undefined ? {} : { num: r.num }),
     }
-  }).sort((a, b) => RANK[a.priority ?? 'none'] - RANK[b.priority ?? 'none'])
+  })
+  // Próximo va en el orden numerado del archivo; en el resto sube lo más urgente.
+  return section === 'next' ? items : items.sort((a, b) => RANK[a.priority ?? 'none'] - RANK[b.priority ?? 'none'])
 }
 
 function parseStatus(text: string) {

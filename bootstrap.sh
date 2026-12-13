@@ -1533,7 +1533,7 @@ if want_tool vscode; then
 fi
 
 # Chrome instala dos .desktop con scheme-handlers y aparece duplicado en "Web".
-# Override local sin scheme-handlers y con Hidden=true (.claude/rules/chrome-predeterminado.md).
+# Override local con Hidden=true y sin scheme-handlers (.claude/rules/chrome-predeterminado.md).
 _chrome_sys_desktop="/usr/share/applications/com.google.Chrome.desktop"
 _chrome_override="$HOME/.local/share/applications/com.google.Chrome.desktop"
 if has_cmd rpm && rpm -q google-chrome-stable &>/dev/null && [[ -f "$_chrome_sys_desktop" ]]; then

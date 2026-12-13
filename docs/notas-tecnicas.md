@@ -322,13 +322,16 @@ El `.rpm` oficial de Google instala **dos** `.desktop` en
 reverse-DNS). Ambos declaran `x-scheme-handler/http(s)`, así que Chrome
 aparece **dos veces** en el selector Web.
 
-- **Detalle no obvio:** el panel de GNOME **NO respeta `Hidden`/`NoDisplay`**
-  — el `.rpm` ya marca `com.google.Chrome.desktop` con `NoDisplay=true` y aun
-  así sale en la lista. La única palanca real es el `MimeType`.
+- **Detalle no obvio:** el panel de GNOME **no respeta `NoDisplay`** — el
+  `.rpm` ya marca `com.google.Chrome.desktop` con `NoDisplay=true` y aun así
+  sale en la lista. `Hidden=true` sí funciona: GIO trata la entrada como
+  borrada (comprobado el 13/12 con `gio mime x-scheme-handler/https`: queda
+  solo `google-chrome.desktop`, que sigue abriendo PDF e imágenes).
 - **Fix (bootstrap.sh, paso 5):** genera un override local de
-  `com.google.Chrome.desktop` quitándole los `x-scheme-handler/http|https|google-chrome`
-  del `MimeType` (conserva PDF/imágenes). Se **regenera** en cada bootstrap,
-  no se versiona una copia estática.
+  `com.google.Chrome.desktop` con `Hidden=true` y sin los
+  `x-scheme-handler/http|https|google-chrome` del `MimeType`. Lo mismo para
+  `google-maps-geo-handler.desktop`, que duplica a Mapas en "Abrir con". Se
+  **regeneran** en cada bootstrap, no se versiona una copia estática.
 - Si Google unifica los `.desktop` en el futuro, el override puede estorbar:
   `rm ~/.local/share/applications/com.google.Chrome.desktop`.
 

@@ -481,12 +481,11 @@ export const register: Register = on => {
     )
     const gitSection = f.isRepo && (
       <Box flexDirection="column" borderStyle="round" borderColor={GIT} paddingX={1} marginBottom={1}>
-        <Button
-          key="git-toggle"
-          plain
-          label={`${g.isOpen ? '▾' : '▸'} 🔀 GIT · 🌿 ${f.branch}${f.ahead ? ` ↑${f.ahead}` : ''}${f.behind ? ` ↓${f.behind}` : ''}${g.staged.length + g.unstaged.length ? ` · ${g.staged.length} en stage · ${g.unstaged.length} cambios` : ''}`}
-          onPress={() => update($, git, prev => ({ ...prev, isOpen: !prev.isOpen }))}
-        />
+        <Button key="git-toggle" plain onPress={() => update($, git, prev => ({ ...prev, isOpen: !prev.isOpen }))}>
+          <Text color={GIT} bold>
+            {`${g.isOpen ? '▾' : '▸'} 🔀 GIT · 🌿 ${f.branch}${f.ahead ? ` ↑${f.ahead}` : ''}${f.behind ? ` ↓${f.behind}` : ''}${g.staged.length + g.unstaged.length ? ` · ${g.staged.length} en stage · ${g.unstaged.length} cambios` : ''}`}
+          </Text>
+        </Button>
         {g.isOpen && (
           <Box flexDirection="column" marginTop={1}>
             <Box>

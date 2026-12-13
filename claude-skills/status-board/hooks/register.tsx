@@ -250,7 +250,7 @@ async function togglePane($: EngineInterface) {
     return false
   }
   await load($)
-  await $.ui.open({ id: PANE, title: 'Pendientes' })
+  await $.ui.open({ id: PANE, title: 'STATUS' })
   return true
 }
 
@@ -446,6 +446,9 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={2}>
         <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
+          <Text bold color={CODE}>
+            STATUS
+          </Text>
           <Text bold>
             📁 {baseOf(b.root)}
             {b.branch && <Text color="#8b949e">  🌿 {b.branch}</Text>}

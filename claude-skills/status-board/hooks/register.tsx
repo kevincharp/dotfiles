@@ -308,7 +308,7 @@ async function togglePane($: EngineInterface) {
     return false
   }
   await load($)
-  await $.ui.open({ id: PANE, title: 'STATUS' })
+  await $.ui.open({ id: PANE, title: 'Status' })
   return true
 }
 

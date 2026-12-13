@@ -666,7 +666,9 @@ export const register: Register = on => {
             await refreshGit($)
           }}
         />
-        <Button key="collapse" label="Contraer todo" onPress={() => update($, files, prev => ({ ...prev, expanded: [] }))} />
+        {f.expanded.length > 0 && (
+          <Button key="collapse" label="Contraer todo" onPress={() => update($, files, prev => ({ ...prev, expanded: [] }))} />
+        )}
         <Button
           key="sizes"
           label={f.showSizes ? 'Ver antigüedad' : 'Ver tamaños'}

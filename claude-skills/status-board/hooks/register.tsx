@@ -602,16 +602,16 @@ export const register: Register = on => {
           <Text color={ACTIONS} bold>
             🔧 ACCIONES
           </Text>
+          <Box borderStyle="round" borderDimColor paddingX={1}>
+            <Input
+              key="search"
+              placeholder="⌕ Buscar tareas o ideas"
+              value={b.query}
+              onInput={value => update($, board, prev => ({ ...prev, query: value }))}
+              onSubmit={() => undefined}
+            />
+          </Box>
           <Box>
-            <Box flexGrow={1} marginRight={1}>
-              <Input
-                key="search"
-                placeholder="🔎 Buscar tareas o ideas…"
-                value={b.query}
-                onInput={value => update($, board, prev => ({ ...prev, query: value }))}
-                onSubmit={() => undefined}
-              />
-            </Box>
             {b.opened.length > 0 ? (
               <Button key="close-all" label="Contraer todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
             ) : (

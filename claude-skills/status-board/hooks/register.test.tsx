@@ -48,7 +48,7 @@ Revisado el 2026-12-11. Ideas sin prioridad.
 // El panel abierto hace que el sondeo lea los archivos; se les da dos segundos.
 async function openBoard($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], files: Record<string, string>) {
   const clock = mock.clock(on)
-  on('command.register', () => ({ value: { command: 'estado' } }))
+  on('command.register', () => ({ value: { command: 'status-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('ui.panes', () => ({ value: [{ id: 'status-board' }] as never }))
   on('ui.toast', () => ({ value: undefined as never }))

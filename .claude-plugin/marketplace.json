@@ -63,21 +63,21 @@
     {
       "name": "agent-board",
       "source": "./claude-skills/agent-board",
-      "description": "Mod: banda sobre el prompt con las tareas y los subagentes, y panel (/agentes o alt+a) con tipo, estado, modelo, contexto, tokens y costo estimado de cada uno.",
+      "description": "Mod: banda sobre el prompt con las tareas y los subagentes, y panel (/subagents-board o alt+a) con tipo, estado, modelo, contexto, tokens y costo estimado de cada uno.",
       "keywords": ["mod", "subagentes", "panel", "progreso"],
       "category": "productivity"
     },
     {
       "name": "file-board",
       "source": "./claude-skills/file-board",
-      "description": "Mod: panel de archivos (/archivos o alt+e) con lo que Claude lee o edita ahora, la rama, los archivos que toco con su estado de git, un buscador y el arbol del proyecto.",
+      "description": "Mod: panel de archivos (/files-board o alt+e) con lo que Claude lee o edita ahora, la rama, los archivos que toco con su estado de git, un buscador y el arbol del proyecto.",
       "keywords": ["mod", "archivos", "panel", "git"],
       "category": "productivity"
     },
     {
       "name": "status-board",
       "source": "./claude-skills/status-board",
-      "description": "Mod: panel de pendientes (/estado o alt+s) que lee STATUS.local.md y BACKLOG.local.md como lista de tareas, con boton para encarar cada una en la sesion y un campo para anotar ideas en el backlog.",
+      "description": "Mod: panel de pendientes (/status-board o alt+s) que lee STATUS.local.md y BACKLOG.local.md como lista de tareas, con boton para encarar cada una en la sesion y un campo para anotar ideas en el backlog.",
       "keywords": ["mod", "pendientes", "backlog", "panel"],
       "category": "productivity"
     },

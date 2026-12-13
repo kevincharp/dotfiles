@@ -13,7 +13,7 @@ const entry = (name: string, kind: 'file' | 'dir') => ({ name, kind, size: 120, 
 test('sigue lo que Claude lee, edita y commitea', async ($, on) => {
   const clock = mock.clock(on)
   let status = '## main...origin/main\n'
-  on('command.register', () => ({ value: { command: 'archivos' } }))
+  on('command.register', () => ({ value: { command: 'files-board' } }))
   on('ui.panes', () => ({ value: [] }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.list', (_, e) => ({
@@ -62,7 +62,7 @@ test('sigue lo que Claude lee, edita y commitea', async ($, on) => {
 
 test('un archivo fuera del proyecto se muestra en la tarjeta pero no en la lista', async ($, on) => {
   mock.clock(on)
-  on('command.register', () => ({ value: { command: 'archivos' } }))
+  on('command.register', () => ({ value: { command: 'files-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.list', () => ({ value: [] }))
   on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
@@ -81,7 +81,7 @@ test('un archivo fuera del proyecto se muestra en la tarjeta pero no en la lista
 test('un archivo nuevo en una carpeta nueva pasa a commiteado tras el commit', async ($, on) => {
   mock.clock(on)
   let status = '## main\n?? nuevo/\n'
-  on('command.register', () => ({ value: { command: 'archivos' } }))
+  on('command.register', () => ({ value: { command: 'files-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.list', () => ({ value: [] }))
   on('process.run', (_, e) => {

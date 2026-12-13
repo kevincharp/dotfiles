@@ -187,7 +187,7 @@ async function togglePane($: EngineInterface) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'agentes', description: 'Abre o cierra el panel de subagentes (atajo: alt+a)' })
+    await $.command.register({ name: 'subagents-board', description: 'Abre o cierra el panel de subagentes (atajo: alt+a)' })
     // Sin pantalla (claude -p, SDK) no hay banda ni panel que dibujar.
     if (!e.isInteractive) return next(e)
     // El brillo de los nombres: solo escribe con el panel abierto y algo corriendo.
@@ -271,7 +271,7 @@ export const register: Register = on => {
     return {}
   })
 
-  on('command.run', { command: 'agentes' }, async $ => {
+  on('command.run', { command: 'subagents-board' }, async $ => {
     const isOpen = await togglePane($)
     return { text: isOpen ? 'Panel de subagentes abierto.' : 'Panel de subagentes cerrado.' }
   })

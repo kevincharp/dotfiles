@@ -332,7 +332,7 @@ async function togglePane($: EngineInterface) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'estado', description: 'Abre o cierra el panel de pendientes (atajo: alt+s)' })
+    await $.command.register({ name: 'status-board', description: 'Abre o cierra el panel de pendientes (atajo: alt+s)' })
     await update($, board, prev => ({ ...prev, root: toPosix(e.cwd) }))
     if (e.isInteractive) {
       // Con el panel cerrado no lee nada: el archivo se vuelve a leer solo mientras se mira.
@@ -367,7 +367,7 @@ export const register: Register = on => {
     return {}
   })
 
-  on('command.run', { command: 'estado' }, async $ => {
+  on('command.run', { command: 'status-board' }, async $ => {
     const isOpen = await togglePane($)
     return { text: isOpen ? 'Panel de pendientes abierto.' : 'Panel de pendientes cerrado.' }
   })

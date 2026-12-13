@@ -1,5 +1,5 @@
 {
   "name": "agent-board",
-  "description": "Banda sobre el prompt con las tareas y los subagentes, y panel (/agentes o alt+a) con cada subagente: tipo, estado, tiempo, modelo, contexto, tokens y costo estimado.",
+  "description": "Banda sobre el prompt con las tareas y los subagentes, y panel (/subagents-board o alt+a) con cada subagente: tipo, estado, tiempo, modelo, contexto, tokens y costo estimado.",
   "types": "./types/index.d.ts"
 }

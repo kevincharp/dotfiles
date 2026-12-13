@@ -41,7 +41,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     on('agent.list', () => ({ value: agents }))
     on('ui.panes', () => ({ value: [] }))
     on('ui.open', () => ({ value: { isPlaced: true } }))
-    on('command.register', () => ({ value: { command: 'agentes' } }))
+    on('command.register', () => ({ value: { command: 'subagents-board' } }))
     on('session.start', (_, e) => ({ cwd: e.cwd }))
 
     await $.session.start({ cwd: '/', surface, isInteractive: true })
@@ -73,7 +73,7 @@ test('la barra de tareas sigue TaskCreate y TaskUpdate', async ($, on) => {
   const clock = mock.clock(on)
   let n = 0
   on('agent.list', () => ({ value: [] }))
-  on('command.register', () => ({ value: { command: 'agentes' } }))
+  on('command.register', () => ({ value: { command: 'subagents-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('tool.call', { tool: 'TaskCreate' }, (_, e) => ({ result: { task: { id: String(++n), subject: e.subject } } }))
   on('tool.call', { tool: 'TaskUpdate' }, (_, e) => ({ result: { success: true, taskId: e.taskId, updatedFields: ['status'] } }))
@@ -107,7 +107,7 @@ test('el panel se abre solo al arrancar un subagente, una vez por tanda', async 
     opened.push(e.id)
     return { value: { isPlaced: true } }
   })
-  on('command.register', () => ({ value: { command: 'agentes' } }))
+  on('command.register', () => ({ value: { command: 'subagents-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
@@ -129,7 +129,7 @@ test('el panel agrupa corriendo y terminados con el resumen arriba', async ($, o
   on('agent.list', () => ({ value: agents }))
   on('ui.panes', () => ({ value: [] }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('command.register', () => ({ value: { command: 'agentes' } }))
+  on('command.register', () => ({ value: { command: 'subagents-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })

@@ -493,6 +493,14 @@ export const register: Register = on => {
     return ran
   })
 
+  // Al salir del campo de nueva rama (otro elemento o fuera del panel) vuelve el botón.
+  on('ui.focus', async ($, e, next) => {
+    if (e.requestId === PANE && e.element !== 'new-branch' && (await read($, git)).isCreatingBranch) {
+      await update($, git, prev => ({ ...prev, isCreatingBranch: false, newBranch: '' }))
+    }
+    return next(e)
+  })
+
   on('ui.key', { key: 'e', meta: true }, async $ => {
     await togglePane($)
     return {}
@@ -600,8 +608,7 @@ export const register: Register = on => {
           <Box flexDirection="column" marginTop={1}>
             <Box flexDirection="column" borderStyle="round" borderColor={GIT} paddingX={1}>
               <Box>
-                {/* El campo con borde mide 3 líneas: el título baja una para quedar a la altura de su texto. */}
-                <Box marginTop={g.isCreatingBranch ? 1 : 0} marginRight={2}>
+                <Box marginRight={2}>
                   <Button key="git-branch-btn" plain onPress={() => update($, git, prev => ({ ...prev, isBranchesOpen: !prev.isBranchesOpen }))}>
                     <Text color={GIT} bold>
                       {g.isBranchesOpen ? '▾' : '▸'} 🌿 {f.branch}
@@ -609,17 +616,25 @@ export const register: Register = on => {
                   </Button>
                 </Box>
                 {g.isCreatingBranch ? (
-                  <Box width={34} borderStyle="round" borderColor={CLEAN} paddingX={1}>
+                  <Box width={30}>
                     <Input
                       key="new-branch"
-                      placeholder="new branch (Enter)"
+                      autoFocus
+                      placeholder="➕ new branch (Enter)"
                       value={g.newBranch}
                       onInput={value => update($, git, prev => ({ ...prev, newBranch: value }))}
                       onSubmit={() => createBranch($)}
                     />
                   </Box>
                 ) : (
-                  <Button key="branch-create-toggle" plain onPress={() => update($, git, prev => ({ ...prev, isCreatingBranch: true }))}>
+                  <Button
+                    key="branch-create-toggle"
+                    plain
+                    onPress={async () => {
+                      await update($, git, prev => ({ ...prev, isCreatingBranch: true }))
+                      await $.ui.focus({ requestId: PANE, key: 'new-branch' }).catch(() => undefined)
+                    }}
+                  >
                     <Text color={CLEAN} bold>
                       ➕ New branch
                     </Text>

@@ -581,7 +581,6 @@ export const register: Register = on => {
           <Box width={Math.max(20, (e.props.bodyColumns || 60) - 7)} borderStyle="round" borderDimColor paddingX={1}>
             <Input
               key="new-backlog"
-              rows={3}
               placeholder="＋ Type the idea"
               submitLabel=""
               value={b.draft}

@@ -215,8 +215,15 @@ async function showDiff($: EngineInterface, path: string, isStaged: boolean) {
   await update($, git, prev => ({ ...prev, diffFor: id, diff }))
 }
 
+// Tipos que el sistema ejecuta en vez de mostrar: un repo ajeno podría traer uno.
+const LAUNCHABLE = /\.(exe|bat|cmd|com|scr|lnk|msi|ps1|psm1|vbs|vbe|wsf|js|jse|hta|reg|jar|desktop|sh|run|appimage|command|app|url)$/i
+
 // Abre el archivo con el programa que el sistema tiene asociado a su tipo (el que elegiste vos).
 async function openWithDefault($: EngineInterface, rel: string) {
+  if (LAUNCHABLE.test(rel)) {
+    await $.ui.toast(`Open is disabled for ${rel}: the system would run it.`)
+    return
+  }
   const { root } = await read($, files)
   const path = `${root}/${rel}`
   const argv = /^[A-Za-z]:/.test(root) ? ['explorer.exe', path.replace(/\//g, '\\')] : ['xdg-open', path]
@@ -799,7 +806,11 @@ export const register: Register = on => {
         </Button>
         {f.selected === rel && (
           <Box marginLeft={4}>
-            <Button key={`open:${rel}`} label="📂 Open" onPress={() => openWithDefault($, rel)} />
+            {LAUNCHABLE.test(rel) ? (
+              <Text dimColor>📂 Open disabled: executable type</Text>
+            ) : (
+              <Button key={`open:${rel}`} label="📂 Open" onPress={() => openWithDefault($, rel)} />
+            )}
             <Button key={`ask:${rel}`} label="🤖 Ask Claude" onPress={() => askAboutFile($, rel)} />
           </Box>
         )}

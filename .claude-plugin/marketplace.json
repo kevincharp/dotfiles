@@ -70,7 +70,7 @@
     {
       "name": "file-board",
       "source": "./claude-skills/file-board",
-      "description": "Mod: panel de archivos (/files-board o alt+i) con lo que Claude lee o edita ahora, la rama, los archivos que toco con su estado de git, un buscador y el arbol del proyecto.",
+      "description": "Mod: panel de archivos (/files-board o alt+e) con lo que Claude lee o edita ahora, la rama, los archivos que toco con su estado de git, un buscador y el arbol del proyecto.",
       "keywords": ["mod", "archivos", "panel", "git"],
       "category": "productivity"
     },

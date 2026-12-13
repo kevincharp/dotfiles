@@ -232,7 +232,7 @@ async function advanceClock($: EngineInterface) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'files-board', description: 'Abre o cierra el panel de archivos (atajo: alt+i)' })
+    await $.command.register({ name: 'files-board', description: 'Abre o cierra el panel de archivos (atajo: alt+e)' })
     // La raíz de la sesión, no `e.cwd`: ese puede ser donde quedó la terminal de Bash.
     await loadRoot($, toPosix(await $.session.root().catch(() => e.cwd)))
     const now = await $.clock.now()
@@ -309,7 +309,7 @@ export const register: Register = on => {
     return ran
   })
 
-  on('ui.key', { key: 'i', meta: true }, async $ => {
+  on('ui.key', { key: 'e', meta: true }, async $ => {
     await togglePane($)
     return {}
   })

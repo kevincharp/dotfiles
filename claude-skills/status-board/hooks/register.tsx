@@ -583,7 +583,7 @@ export const register: Register = on => {
               key="new-backlog"
               rows={3}
               placeholder="＋ Type the idea"
-              submitLabel={b.hasBacklog ? 'save' : 'to board'}
+              submitLabel=""
               value={b.draft}
               onInput={value => update($, board, prev => ({ ...prev, draft: value }))}
               onSubmit={value =>

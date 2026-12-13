@@ -171,7 +171,6 @@ async function loadPlace($: EngineInterface) {
 
 async function openPane($: EngineInterface) {
   if (!(await isPaneOpen($))) {
-    await loadPlace($)
     await $.ui.open({ id: PANE, title: 'Subagents' })
   }
 }
@@ -190,6 +189,7 @@ export const register: Register = on => {
     await $.command.register({ name: 'subagents-board', description: 'Abre o cierra el panel de subagentes (atajo: alt+a)' })
     // Sin pantalla (claude -p, SDK) no hay banda ni panel que dibujar.
     if (!e.isInteractive) return next(e)
+    await loadPlace($)
     // El brillo de los nombres: solo escribe con el panel abierto y algo corriendo.
     let isTicking = false
     $.clock.every(SHIMMER_TICK_MS, () => {

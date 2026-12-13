@@ -325,7 +325,7 @@ async function togglePane($: EngineInterface) {
     await $.ui.close({ id: PANE })
     return false
   }
-  await load($)
+  // Sin leer nada antes: el atajo tiene poco margen; los datos ya vienen de session.start y el sondeo.
   await $.ui.open({ id: PANE, title: 'Status' })
   return true
 }
@@ -335,6 +335,7 @@ export const register: Register = on => {
     await $.command.register({ name: 'status-board', description: 'Abre o cierra el panel de pendientes (atajo: alt+s)' })
     await update($, board, prev => ({ ...prev, root: toPosix(e.cwd) }))
     if (e.isInteractive) {
+      await load($)
       // Con el panel cerrado no lee nada: el archivo se vuelve a leer solo mientras se mira.
       // El brillo de lo que está en curso: solo escribe con el panel abierto y algo en Ahora.
       let isTicking = false

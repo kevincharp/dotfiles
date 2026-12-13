@@ -195,23 +195,36 @@ async function loadRoot($: EngineInterface, root: string) {
   }))
 }
 
+// El atajo tiene poco margen por pulsación (en Windows, lanzar git ya lo supera): abre el panel
+// sin esperar nada y deja la carga para el primer tick del reloj.
+let needsLoad = false
+
 async function togglePane($: EngineInterface) {
   if (await isPaneOpen($)) {
     await $.ui.close({ id: PANE })
     return false
   }
+  needsLoad = true
+  await $.ui.open({ id: PANE, title: 'Files' })
+  return true
+}
+
+// Carga la raíz y el estado de git la primera vez tras abrir el panel.
+async function loadOnOpen($: EngineInterface) {
   const root = toPosix(await $.session.root())
   if (root !== (await read($, files)).root) await loadRoot($, root)
   await refreshGit($)
   const now = await $.clock.now()
   await update($, tick, () => ({ now }))
-  await $.ui.open({ id: PANE, title: 'Files' })
-  return true
 }
 
 // Con el panel cerrado no escribe nada; abierto, cada 100 ms mientras hay brillo.
 async function advanceClock($: EngineInterface) {
   if (!(await isPaneOpen($))) return
+  if (needsLoad) {
+    needsLoad = false
+    await loadOnOpen($)
+  }
   const [f, t, now] = await Promise.all([read($, files), read($, tick), $.clock.now()])
   const isShimmering = !!f.now && f.now.verb !== 'search' && (!f.now.isDone || now - f.now.at < SHIMMER_MS + TICK_MS)
   if (isShimmering || now - t.now >= AGE_TICK_MS) await update($, tick, () => ({ now }))

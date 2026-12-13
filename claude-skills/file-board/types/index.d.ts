@@ -48,6 +48,8 @@ export type GitView = {
   staged: string[]
   unstaged: string[]
   log: GitCommit[]
+  branches: string[]
+  isBranchesOpen: boolean
   // Acción en curso (`fetch`, `pull`, `push`, `stage`); vacío si no hay.
   busy: string
   // Operación que espera un sí o un no.

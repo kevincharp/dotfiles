@@ -44,8 +44,8 @@ const files = atom(
 )
 const git = atom(
   { plugin: 'file-board', key: 'git' } as const,
-  { isOpen: false, staged: [], unstaged: [], log: [], busy: '', confirm: '', diffFor: '', diff: '' } as GitView,
-  { shape: 'git-1' },
+  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, busy: '', confirm: '', diffFor: '', diff: '' } as GitView,
+  { shape: 'git-2' },
 )
 const GIT = '#f0883e'
 // Sin pedir nada por la terminal: si falta una clave o una contraseña, falla en vez de colgarse.
@@ -156,7 +156,9 @@ async function loadGitLog($: EngineInterface) {
     const [hash = '', subject = '', when = ''] = plain(l).split('\t')
     return { hash, subject, when }
   }) : []
-  await update($, git, prev => ({ ...prev, log }))
+  const rb = await gitIn($, ['branch', '--format=%(refname:short)']).catch(() => undefined)
+  const branches = rb?.exitCode === 0 ? plain(rb.stdout).split('\n').filter(Boolean) : []
+  await update($, git, prev => ({ ...prev, log, branches }))
 }
 
 // Corre una operación de git sin trabar el panel: marca `busy`, avisa el resultado y relee el estado.
@@ -513,6 +515,29 @@ export const register: Register = on => {
                 ))}
               </Box>
             )}
+            <Box marginTop={1}>
+              <Button
+                key="branches-toggle"
+                plain
+                onPress={() => update($, git, prev => ({ ...prev, isBranchesOpen: !prev.isBranchesOpen }))}
+              >
+                <Text color={GIT} bold>
+                  {g.isBranchesOpen ? '▾' : '▸'} 🌿 RAMAS · {g.branches.length}
+                </Text>
+              </Button>
+            </Box>
+            {g.isBranchesOpen &&
+              g.branches.map(name => (
+                <Box key={`branch:${name}`} marginLeft={1}>
+                  {name === f.branch ? (
+                    <Text color={CLEAN} bold>
+                      ● {name} (actual)
+                    </Text>
+                  ) : (
+                    <Button key={`switch:${name}`} plain label={`○ ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
+                  )}
+                </Box>
+              ))}
             {gitHeading('🕘 ÚLTIMOS COMMITS')}
             {g.log.map(c => (
               <Text key={c.hash} wrap="truncate-end">

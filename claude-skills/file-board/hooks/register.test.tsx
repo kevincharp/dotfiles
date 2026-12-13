@@ -31,16 +31,16 @@ test('sigue lo que Claude lee, edita y commitea', async ($, on) => {
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   let ui = await $.ui.mount(PANE)
-  expect(await ui.find({ type: 'Text', text: /todavía no tocó/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /has not touched any files/ })).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /FILES/ }))?.text).toContain('🌿')
   await ui.unmount()
 
   await callTool({ tool: 'Read', file_path: '/repo/src/app.ts' })
   await clock.advance(5000)
   ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /Claude leyó app\.ts/ }))?.text).toBeTruthy()
-  expect((await ui.find({ type: 'Text', text: /TOCADOS POR CLAUDE/ }))?.text).toBeTruthy()
-  expect((await ui.find({ type: 'Text', text: /leído/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /Claude read app\.ts/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /TOUCHED BY CLAUDE/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /read/ }))?.text).toBeTruthy()
   // La carpeta del archivo quedó abierta en el árbol.
   expect(await ui.find({ type: 'Button', key: 'dir:src' })).toBeTruthy()
   await ui.unmount()
@@ -49,13 +49,13 @@ test('sigue lo que Claude lee, edita y commitea', async ($, on) => {
   await callTool({ tool: 'Edit', file_path: '/repo/src/app.ts', old_string: 'a', new_string: 'b' })
   await clock.advance(5000)
   ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /sin commitear/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /uncommitted/ }))?.text).toBeTruthy()
   await ui.unmount()
 
   status = '## main...origin/main [ahead 1]\n'
   await callTool({ tool: 'Bash', command: 'git commit -m x' })
   ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /commiteado/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /committed/ }))?.text).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /↑1/ }))?.text).toBeTruthy()
   await ui.unmount()
 })
@@ -72,8 +72,8 @@ test('un archivo fuera del proyecto se muestra en la tarjeta pero no en la lista
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: false })
   await callTool({ tool: 'Read', file_path: '/etc/hosts' })
   const ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /Claude leyó hosts/ }))?.text).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /TOCADOS POR CLAUDE/ })).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: /Claude read hosts/ }))?.text).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /TOUCHED BY CLAUDE/ })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: /FILES/ }))?.text).not.toContain('🌿')
   await ui.unmount()
 })
@@ -96,13 +96,13 @@ test('un archivo nuevo en una carpeta nueva pasa a commiteado tras el commit', a
   // git informa la carpeta nueva entera (`?? nuevo/`), sin listar sus archivos.
   await callTool({ tool: 'Write', file_path: '/repo/nuevo/mod.ts', content: 'x' })
   let ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /sin commitear/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /uncommitted/ }))?.text).toBeTruthy()
   await ui.unmount()
 
   status = '## main\n'
   await callTool({ tool: 'Bash', command: 'git commit -m x' })
   ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /commiteado/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /committed/ }))?.text).toBeTruthy()
   await ui.unmount()
 })
 
@@ -121,11 +121,11 @@ test('la sección GIT separa stage y cambios, y push pide confirmación', async 
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(PANE)
-  expect((await ui.find({ type: 'Text', text: /1 en stage · 2 cambios/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /1 staged · 2 changes/ }))?.text).toBeTruthy()
 
   await ui.press({ key: 'git-toggle' })
-  expect((await ui.find({ type: 'Text', text: /EN STAGE · 1/ }))?.text).toBeTruthy()
-  expect((await ui.find({ type: 'Text', text: /CAMBIOS · 2/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /STAGED · 1/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /CHANGES · 2/ }))?.text).toBeTruthy()
 
   await ui.press({ key: 'stage:b.ts' })
   expect(runs.some(a => a.includes('add') && a.includes('b.ts'))).toBe(true)
@@ -133,7 +133,7 @@ test('la sección GIT separa stage y cambios, y push pide confirmación', async 
   runs.length = 0
   await ui.press({ key: 'git-push-btn' })
   expect(runs.some(a => a.includes('push'))).toBe(false)
-  expect((await ui.find({ type: 'Text', text: /¿Push de main/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /Push main\?/ }))?.text).toBeTruthy()
   await ui.press({ key: 'git-yes' })
   expect(runs.some(a => a.includes('push') && a.includes('-u'))).toBe(false)
   expect(runs.some(a => a.includes('push'))).toBe(true)

@@ -91,7 +91,7 @@ const isDirty = (f: Files, rel: string) => isDirtyIn(f.dirty, rel)
 
 const fmtAge = (ms: number) => {
   const m = Math.floor(ms / 60_000)
-  if (m < 1) return 'ahora'
+  if (m < 1) return 'now'
   if (m < 60) return `${m}m`
   if (m < 1440) return `${Math.floor(m / 60)}h`
   return `${Math.floor(m / 1440)}d`
@@ -170,9 +170,9 @@ async function runGitAction($: EngineInterface, name: string, args: string[], is
   try {
     const r = await gitIn($, args, isNetwork)
     const detail = plain((r.stderr || r.stdout).trim()).split('\n')[0] ?? ''
-    await $.ui.toast(r.exitCode === 0 ? `git ${name}: listo${detail ? ` · ${detail}` : ''}` : `git ${name} falló: ${detail}`)
+    await $.ui.toast(r.exitCode === 0 ? `git ${name}: done${detail ? ` · ${detail}` : ''}` : `git ${name} failed: ${detail}`)
   } catch (err) {
-    await $.ui.toast(`git ${name} no terminó: ${err instanceof Error ? err.message : String(err)}`)
+    await $.ui.toast(`git ${name} did not finish: ${err instanceof Error ? err.message : String(err)}`)
   } finally {
     await update($, git, prev => ({ ...prev, busy: '' }))
   }
@@ -196,7 +196,7 @@ async function showDiff($: EngineInterface, path: string, isStaged: boolean) {
   }
   const r = await gitIn($, isStaged ? ['diff', '--no-color', '--cached', '--', path] : ['diff', '--no-color', '--', path]).catch(() => undefined)
   const lines = plain(r?.stdout ?? '').split('\n')
-  const diff = lines.length > 1 ? lines.slice(0, MAX_DIFF_LINES).join('\n') + (lines.length > MAX_DIFF_LINES ? '\n…' : '') : '(archivo nuevo o sin cambios que mostrar)'
+  const diff = lines.length > 1 ? lines.slice(0, MAX_DIFF_LINES).join('\n') + (lines.length > MAX_DIFF_LINES ? '\n…' : '') : '(new file or no changes to show)'
   await update($, git, prev => ({ ...prev, diffFor: id, diff }))
 }
 
@@ -333,7 +333,7 @@ async function advanceClock($: EngineInterface) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'files-board', description: 'Abre o cierra el panel de archivos (atajo: alt+e)' })
+    await $.command.register({ name: 'files-board', description: 'Open or close the files panel (shortcut: alt+e)' })
     // La raíz de la sesión, no `e.cwd`: ese puede ser donde quedó la terminal de Bash.
     await loadRoot($, toPosix(await $.session.root().catch(() => e.cwd)))
     const now = await $.clock.now()
@@ -417,7 +417,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'files-board' }, async $ => {
     const isOpen = await togglePane($)
-    return { text: isOpen ? 'Panel de archivos abierto.' : 'Panel de archivos cerrado.' }
+    return { text: isOpen ? 'Files panel opened.' : 'Files panel closed.' }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
@@ -436,10 +436,10 @@ export const register: Register = on => {
     )
     const touchState = (t: Touch) => {
       if (f.now && !f.now.isDone && f.now.target === t.path)
-        return f.now.verb === 'edit' ? pill('editando', EDIT) : pill('leyendo', READ)
-      if (t.kind === 'read') return pill('leído', READ)
-      if (isDirty(f, t.path)) return pill('sin commitear', DIRTY)
-      return f.seenDirty.includes(t.path) ? pill('commiteado', CLEAN) : pill('editado', EDIT)
+        return f.now.verb === 'edit' ? pill('editing', EDIT) : pill('reading', READ)
+      if (t.kind === 'read') return pill('read', READ)
+      if (isDirty(f, t.path)) return pill('uncommitted', DIRTY)
+      return f.seenDirty.includes(t.path) ? pill('committed', CLEAN) : pill('edited', EDIT)
     }
     const nameColor = (rel: string) => {
       const t = f.touched.find(x => x.path === rel)
@@ -469,8 +469,8 @@ export const register: Register = on => {
     }
 
     // Tarjeta de arriba: qué hace Claude ahora y el estado de la rama.
-    const verbs = { read: 'leyendo', edit: 'editando', search: 'buscando' } as const
-    const doneVerbs = { read: 'leyó', edit: 'editó', search: 'buscó' } as const
+    const verbs = { read: 'reading', edit: 'editing', search: 'searching' } as const
+    const doneVerbs = { read: 'read', edit: 'edited', search: 'searched' } as const
     const nowColor = f.now?.verb === 'edit' ? EDIT : READ
     const gitButton = (key: string, emoji: string, label: string, color: string, onPress: () => void) => (
       <Box key={key} flexDirection="column" borderStyle="round" borderColor={color} paddingX={2} marginRight={1}>
@@ -510,7 +510,7 @@ export const register: Register = on => {
       <Box flexDirection="column" borderStyle="round" borderColor={GIT} paddingX={1} marginBottom={1}>
         <Button key="git-toggle" plain onPress={() => update($, git, prev => ({ ...prev, isOpen: !prev.isOpen }))}>
           <Text color={GIT} bold>
-            {`${g.isOpen ? '▾' : '▸'} 🔀 GIT · 🌿 ${f.branch}${f.ahead ? ` ↑${f.ahead}` : ''}${f.behind ? ` ↓${f.behind}` : ''}${g.staged.length + g.unstaged.length ? ` · ${g.staged.length} en stage · ${g.unstaged.length} cambios` : ''}`}
+            {`${g.isOpen ? '▾' : '▸'} 🔀 GIT · 🌿 ${f.branch}${f.ahead ? ` ↑${f.ahead}` : ''}${f.behind ? ` ↓${f.behind}` : ''}${g.staged.length + g.unstaged.length ? ` · ${g.staged.length} staged · ${g.unstaged.length} changes` : ''}`}
           </Text>
         </Button>
         {g.isOpen && (
@@ -530,24 +530,24 @@ export const register: Register = on => {
             {g.confirm && (
               <Box marginTop={1}>
                 <Text color="#e3b341">
-                  {g.confirm === 'pull' ? `¿Pull (solo avance) de ${f.branch}? ` : `¿Push de ${f.branch}? `}
+                  {g.confirm === 'pull' ? `Pull (fast-forward only) ${f.branch}? ` : `Push ${f.branch}? `}
                 </Text>
                 <Button
                   key="git-yes"
                   plain
-                  label="Sí"
+                  label="Yes"
                   onPress={() => (g.confirm === 'pull' ? runGitAction($, 'pull', ['pull', '--ff-only'], true) : pushBranch($))}
                 />
                 <Text> </Text>
                 <Button key="git-no" plain label="No" onPress={() => update($, git, prev => ({ ...prev, confirm: '' as const }))} />
               </Box>
             )}
-            {gitHeading('stage', `✅ EN STAGE · ${g.staged.length}`)}
+            {gitHeading('stage', `✅ STAGED · ${g.staged.length}`)}
             {!isFolded('stage') &&
-              (g.staged.length === 0 ? <Text dimColor>Nada preparado para commitear.</Text> : g.staged.map(p => gitRow(p, true)))}
-            {gitHeading('changes', `✏️ CAMBIOS · ${g.unstaged.length}`)}
+              (g.staged.length === 0 ? <Text dimColor>Nothing staged to commit.</Text> : g.staged.map(p => gitRow(p, true)))}
+            {gitHeading('changes', `✏️ CHANGES · ${g.unstaged.length}`)}
             {!isFolded('changes') &&
-              (g.unstaged.length === 0 ? <Text dimColor>Sin cambios.</Text> : g.unstaged.map(p => gitRow(p, false)))}
+              (g.unstaged.length === 0 ? <Text dimColor>No changes.</Text> : g.unstaged.map(p => gitRow(p, false)))}
             {g.diffFor && (
               <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginTop={1}>
                 {g.diff.split('\n').map((l, i) => (
@@ -562,14 +562,14 @@ export const register: Register = on => {
                 <Box key={`branch:${name}`} marginLeft={1}>
                   {name === f.branch ? (
                     <Text color={CLEAN} bold>
-                      🌿 {name} ● actual
+                      🌿 {name} ● current
                     </Text>
                   ) : (
                     <Button key={`switch:${name}`} plain label={`🌿 ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
                   )}
                 </Box>
               ))}
-            {gitHeading('log', `🕘 ÚLTIMOS COMMITS · ${g.log.length}`)}
+            {gitHeading('log', `🕘 LATEST COMMITS · ${g.log.length}`)}
             {!isFolded('log') &&
               g.log.map(c => (
               <Text key={c.hash} wrap="truncate-end">
@@ -608,18 +608,18 @@ export const register: Register = on => {
           )}
         </Text>
         <Box>
-          {kpi('✏️', 'editados', edits.length - committed, EDIT)}
-          {kpi('👀', 'leídos', f.touched.length - edits.length, READ)}
-          {kpi('✅', 'commiteados', committed, CLEAN)}
-          {kpi('🟡', 'sin commitear', f.dirty.length, DIRTY)}
+          {kpi('✏️', 'edited', edits.length - committed, EDIT)}
+          {kpi('👀', 'read', f.touched.length - edits.length, READ)}
+          {kpi('✅', 'committed', committed, CLEAN)}
+          {kpi('🟡', 'uncommitted', f.dirty.length, DIRTY)}
         </Box>
-        <Text dimColor>Tocá una carpeta para abrirla.</Text>
+        <Text dimColor>Tap a folder to open it.</Text>
       </Box>
     )
     const nowCard = (
       <Box flexDirection="column" borderStyle="round" borderColor={ACTIVITY} paddingX={1} marginBottom={1}>
         <Text color={ACTIVITY} bold>
-          ⚡ ACTIVIDAD
+          ⚡ ACTIVITY
         </Text>
         {f.now ? (
           <Box>
@@ -628,17 +628,17 @@ export const register: Register = on => {
             </Box>
             <Box flexDirection="column" flexGrow={1}>
               <Text color={nowColor} bold dimColor={f.now.isDone}>
-                {!f.now.isDone ? "AHORA" : clock - f.now.at < 60_000 ? "RECIÉN" : `HACE ${fmtAge(clock - f.now.at).toUpperCase()}`}
+                {!f.now.isDone ? "NOW" : clock - f.now.at < 60_000 ? "JUST NOW" : `${fmtAge(clock - f.now.at).toUpperCase()} AGO`}
               </Text>
               <Text bold wrap="truncate-middle">
-                Claude {f.now.isDone ? doneVerbs[f.now.verb] : `está ${verbs[f.now.verb]}`}{' '}
+                Claude {f.now.isDone ? doneVerbs[f.now.verb] : `is ${verbs[f.now.verb]}`}{' '}
                 {f.now.verb === 'search' ? `«${f.now.target}»` : baseOf(f.now.target)}
               </Text>
-              {f.now.verb !== 'search' && <Text dimColor wrap="truncate-start">en {dirOf(f.now.target) || '.'}</Text>}
+              {f.now.verb !== 'search' && <Text dimColor wrap="truncate-start">in {dirOf(f.now.target) || '.'}</Text>}
             </Box>
           </Box>
         ) : (
-          <Text dimColor>Claude todavía no tocó archivos en esta sesión.</Text>
+          <Text dimColor>Claude has not touched any files in this session yet.</Text>
         )}
       </Box>
     )
@@ -646,11 +646,11 @@ export const register: Register = on => {
     const legend = (
       <Text>
         <Text color={READ}>● </Text>
-        <Text dimColor>leído </Text>
+        <Text dimColor>read </Text>
         <Text color={EDIT}> ● </Text>
-        <Text dimColor>editado </Text>
+        <Text dimColor>edited </Text>
         <Text color={DIRTY}> ● </Text>
-        <Text dimColor>sin commitear</Text>
+        <Text dimColor>uncommitted</Text>
       </Text>
     )
 
@@ -658,7 +658,7 @@ export const register: Register = on => {
       <Box flexWrap="wrap" columnGap={1}>
         <Button
           key="refresh"
-          label="Actualizar"
+          label="Refresh"
           onPress={async () => {
             const f2 = await read($, files)
             const reloaded = await Promise.all(Object.keys(f2.listings).map(async d => [d, await loadDir($, f2.root, d)] as const))
@@ -667,16 +667,16 @@ export const register: Register = on => {
           }}
         />
         {f.expanded.length > 0 && (
-          <Button key="collapse" label="Contraer todo" onPress={() => update($, files, prev => ({ ...prev, expanded: [] }))} />
+          <Button key="collapse" label="Collapse all" onPress={() => update($, files, prev => ({ ...prev, expanded: [] }))} />
         )}
         <Button
           key="sizes"
-          label={f.showSizes ? 'Ver antigüedad' : 'Ver tamaños'}
+          label={f.showSizes ? 'Show age' : 'Show sizes'}
           onPress={() => update($, files, prev => ({ ...prev, showSizes: !prev.showSizes }))}
         />
         <Button
           key="hidden"
-          label={f.showHidden ? 'Ocultar ocultos' : 'Ver ocultos'}
+          label={f.showHidden ? 'Hide hidden' : 'Show hidden'}
           onPress={() => update($, files, prev => ({ ...prev, showHidden: !prev.showHidden }))}
         />
       </Box>
@@ -687,10 +687,10 @@ export const register: Register = on => {
       <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
         <Box justifyContent="space-between">
           <Text dimColor bold>
-            🛠 TOCADOS POR CLAUDE
+            🛠 TOUCHED BY CLAUDE
           </Text>
           <Text dimColor bold>
-            {f.touched.length} {f.touched.length === 1 ? 'ARCHIVO' : 'ARCHIVOS'}
+            {f.touched.length} {f.touched.length === 1 ? 'FILE' : 'FILES'}
           </Text>
         </Box>
         {recent.map(t => (
@@ -773,12 +773,12 @@ export const register: Register = on => {
         {gitSection}
         <Box flexDirection="column" borderStyle="round" borderColor={ACTIONS} paddingX={1} marginBottom={1}>
           <Text color={ACTIONS} bold>
-            🔧 ACCIONES
+            🔧 ACTIONS
           </Text>
           <Box borderStyle="round" borderDimColor paddingX={1}>
           <Input
             key="search"
-            placeholder="🔎 Buscar archivo"
+            placeholder="🔎 Search file"
             value={f.query}
             onInput={async value => {
               await update($, files, prev => ({ ...prev, query: value }))
@@ -793,9 +793,9 @@ export const register: Register = on => {
         {query ? (
           <Box flexDirection="column">
             <Text dimColor bold>
-              🔎 RESULTADOS · {results.length}
+              🔎 RESULTS · {results.length}
             </Text>
-            {!f.isRepo && <Text dimColor>El buscador usa git: fuera de un repo no encuentra nada.</Text>}
+            {!f.isRepo && <Text dimColor>Search uses git: outside a repo it finds nothing.</Text>}
             {results.map(p => (
               <Text key={p} wrap="truncate-start">
                 {extBadge(p)}
@@ -810,7 +810,7 @@ export const register: Register = on => {
               <Button
                 key="tree-toggle"
                 plain
-                label={`${f.isTreeOpen ? '▾' : '▸'} 🌳 TODOS LOS ARCHIVOS`}
+                label={`${f.isTreeOpen ? '▾' : '▸'} 🌳 ALL FILES`}
                 onPress={() => update($, files, prev => ({ ...prev, isTreeOpen: !prev.isTreeOpen }))}
               />
               <Text dimColor bold>
@@ -818,7 +818,7 @@ export const register: Register = on => {
               </Text>
             </Box>
             {f.isTreeOpen && rows}
-            {f.isTreeOpen && rows.length >= MAX_TREE_ROWS && <Text dimColor>… más filas: contraé carpetas para verlas.</Text>}
+            {f.isTreeOpen && rows.length >= MAX_TREE_ROWS && <Text dimColor>… more rows: collapse folders to see them.</Text>}
             {f.isTreeOpen && legend}
           </Box>
         )}

@@ -90,7 +90,7 @@ test('el backlog arranca plegado', async ($, on) => {
 
 test('avisa si el proyecto no tiene STATUS ni BACKLOG', async ($, on) => {
   const ui = await openBoard($, on, {})
-  expect(await ui.find({ type: 'Text', text: /no tiene STATUS\.local\.md/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /has no STATUS\.local\.md/ })).toBeTruthy()
   await ui.unmount()
 })
 

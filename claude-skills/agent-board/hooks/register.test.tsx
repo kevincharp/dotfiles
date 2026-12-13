@@ -49,7 +49,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
     let ui = await $.ui.mount({ ...BAND, surface })
     const line = await ui.find({ type: 'Text', text: /Subagents/ })
-    expect(line?.text).toContain('1 corriendo')
+    expect(line?.text).toContain('1 running')
     expect(line?.text).toContain('builder 3m12s')
     expect(line?.text).toContain('≈US$0.42')
     await ui.unmount()
@@ -58,7 +58,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     agents = [agent({ status: 'completed' as const })]
     await clock.advance(1000)
     ui = await $.ui.mount({ ...BAND, surface })
-    expect((await ui.find({ type: 'Text', text: /Subagents/ }))?.text).toContain('1 terminados')
+    expect((await ui.find({ type: 'Text', text: /Subagents/ }))?.text).toContain('1 finished')
     await ui.unmount()
 
     await clock.advance(61_000)
@@ -89,8 +89,8 @@ test('la barra de tareas sigue TaskCreate y TaskUpdate', async ($, on) => {
   await clock.advance(1000)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  const bar = await ui.find({ type: 'Text', text: /Tareas/ })
-  expect(bar?.text).toContain('Tareas 1/4')
+  const bar = await ui.find({ type: 'Text', text: /Tasks/ })
+  expect(bar?.text).toContain('Tasks 1/4')
   expect(bar?.text).toContain('25%')
   expect(bar?.text).toContain('Haciendo código')
   await ui.unmount()
@@ -142,7 +142,7 @@ test('el panel agrupa corriendo y terminados con el resumen arriba', async ($, o
     surface: 'terminal',
     props: { title: 'Subagents', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
   })
-  expect((await ui.find({ type: 'Text', text: /CORRIENDO · 1/ }))?.text).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /RUNNING · 1/ }))?.text).toBeTruthy()
   expect(await ui.find({ type: 'Button', key: 'toggle-finished' })).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /≈US\$0\.84/ }))?.text).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /revisar docs/ }))?.text).toBeTruthy()

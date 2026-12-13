@@ -11,13 +11,13 @@ const LINGER_MS = 60_000
 const ACTIVE = new Set(['pending', 'running', 'waiting', 'idle'])
 
 const STATUS_LABEL: Record<string, string> = {
-  pending: 'en cola',
-  running: 'corriendo',
-  waiting: 'esperando',
-  idle: 'inactivo',
-  completed: 'terminó',
-  failed: 'falló',
-  killed: 'cortado',
+  pending: 'queued',
+  running: 'running',
+  waiting: 'waiting',
+  idle: 'idle',
+  completed: 'finished',
+  failed: 'failed',
+  killed: 'killed',
 }
 
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
@@ -186,7 +186,7 @@ async function togglePane($: EngineInterface) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'subagents-board', description: 'Abre o cierra el panel de subagentes (atajo: alt+a)' })
+    await $.command.register({ name: 'subagents-board', description: 'Open or close the subagents panel (shortcut: alt+a)' })
     // Sin pantalla (claude -p, SDK) no hay banda ni panel que dibujar.
     if (!e.isInteractive) return next(e)
     await loadPlace($)
@@ -273,7 +273,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'subagents-board' }, async $ => {
     const isOpen = await togglePane($)
-    return { text: isOpen ? 'Panel de subagentes abierto.' : 'Panel de subagentes cerrado.' }
+    return { text: isOpen ? 'Subagents panel opened.' : 'Subagents panel closed.' }
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -288,9 +288,9 @@ export const register: Register = on => {
     if (active.length > 3) parts.push(`+${active.length - 3}`)
     const head =
       active.length > 0
-        ? `Subagents: ${active.length} corriendo`
+        ? `Subagents: ${active.length} running`
         : done > 0
-          ? `Subagents: ${done} terminados`
+          ? `Subagents: ${done} finished`
           : undefined
     const doneTasks = b.tasks.filter(t => !isTaskOpen(t)).length
     const current = b.tasks.find(t => t.status === 'in_progress')
@@ -299,16 +299,16 @@ export const register: Register = on => {
       <Box flexDirection="column">
         {b.tasks.length > 0 && (
           <Text wrap="truncate-end">
-            Tareas {doneTasks}/{b.tasks.length} <Text color="success">{progressBar(doneTasks, b.tasks.length, 20)}</Text>{' '}
+            Tasks {doneTasks}/{b.tasks.length} <Text color="success">{progressBar(doneTasks, b.tasks.length, 20)}</Text>{' '}
             {Math.round((100 * doneTasks) / b.tasks.length)}%
             <Text color="warning">{current ? ` · ${current.activeForm ?? current.subject}` : ''}</Text>
           </Text>
         )}
         <Box>
           <Text dimColor wrap="truncate-end">
-            {[head, ...parts].filter(Boolean).join(' · ') || 'Sin subagentes'} · {fmtCost(cost)} estimado{' '}
+            {[head, ...parts].filter(Boolean).join(' · ') || 'No subagents'} · {fmtCost(cost)} estimated{' '}
           </Text>
-          <Button key="detalle" label="detalle" onPress={() => togglePane($)} />
+          <Button key="detalle" label="details" onPress={() => togglePane($)} />
         </Box>
       </Box>
     )
@@ -331,7 +331,7 @@ export const register: Register = on => {
     if (b.rows.length === 0 && b.tasks.length === 0) {
       return (
         <Box>
-          <Text dimColor>Sin subagentes en el último minuto.</Text>
+          <Text dimColor>No subagents in the last minute.</Text>
         </Box>
       )
     }
@@ -451,24 +451,24 @@ export const register: Register = on => {
             )}
           </Text>
           <Box>
-            {kpi('🏃', 'en curso', running.length, RUNNING_COLOR)}
-            {kpi('✅', 'terminados', finished.length - failed, '#3fb950')}
-            {kpi('❌', 'fallidos', failed, '#f85149')}
+            {kpi('🏃', 'running', running.length, RUNNING_COLOR)}
+            {kpi('✅', 'finished', finished.length - failed, '#3fb950')}
+            {kpi('❌', 'failed', failed, '#f85149')}
           </Box>
-          <Text dimColor>Costos estimados, no son la factura.</Text>
+          <Text dimColor>Estimated costs, not the bill.</Text>
         </Box>
         {b.rows.length > 0 && (
           <Box marginBottom={1}>
-            {stat('💰 Costo', costs.length > 0 ? fmtCost(costs.reduce((n, c) => n + c, 0)) : 's/d')}
+            {stat('💰 Cost', costs.length > 0 ? fmtCost(costs.reduce((n, c) => n + c, 0)) : 'n/a')}
             {stat('🔢 Tokens', fmtTokens(tokens))}
-            {stat('⏱ Tiempo', fmtElapsed(lastEnd - firstStart))}
+            {stat('⏱ Time', fmtElapsed(lastEnd - firstStart))}
           </Box>
         )}
         {b.tasks.length > 0 && (
           <Box flexDirection="column" marginBottom={1}>
-            {heading('📋', 'TAREAS', b.tasks.length, '#7c8cf8')}
+            {heading('📋', 'TASKS', b.tasks.length, '#7c8cf8')}
             <Text dimColor>
-              {doneTasks}/{b.tasks.length} hechas
+              {doneTasks}/{b.tasks.length} done
             </Text>
             <Text color="success">{thinBar(doneTasks, b.tasks.length, barWidth + 10)}</Text>
             {b.tasks
@@ -483,18 +483,18 @@ export const register: Register = on => {
               ))}
           </Box>
         )}
-        {running.length > 0 && heading('🏃', 'CORRIENDO', running.length, RUNNING_COLOR)}
+        {running.length > 0 && heading('🏃', 'RUNNING', running.length, RUNNING_COLOR)}
         {running.map(agentCard)}
         {finished.length > 0 && (
           <Button
             key="toggle-finished"
             plain
-            label={`${b.isFinishedCollapsed ? '▸' : '▾'} ✅ TERMINADOS · ${finished.length}`}
+            label={`${b.isFinishedCollapsed ? '▸' : '▾'} ✅ FINISHED · ${finished.length}`}
             onPress={() => update($, board, prev => ({ ...prev, isFinishedCollapsed: !prev.isFinishedCollapsed }))}
           />
         )}
         {!b.isFinishedCollapsed && finished.map(agentCard)}
-        {planned.length > 0 && heading('◷', 'PLANEADOS', planned.length, '#8b949e')}
+        {planned.length > 0 && heading('◷', 'PLANNED', planned.length, '#8b949e')}
         {planned.map(t => (
           <Text key={t.id} dimColor wrap="truncate-end">
             ◷ {t.subject}

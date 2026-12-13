@@ -9,10 +9,10 @@ const MAX_TITLE = 90
 
 const ORDER: SectionKey[] = ['now', 'you', 'next', 'backlog']
 const SECTIONS: Record<SectionKey, { label: string; hint: string; color: string }> = {
-  now: { label: '🚧 AHORA', hint: 'En lo que se está trabajando', color: '#a371f7' },
-  you: { label: '🙋 TE TOCA A VOS', hint: 'Lo que solo vos podés hacer', color: '#d97757' },
-  next: { label: '🔜 PRÓXIMO', hint: 'Lo que sigue, en este orden', color: '#7c8cf8' },
-  backlog: { label: '📥 BACKLOG', hint: 'Ideas guardadas, sin fecha', color: '#f85149' },
+  now: { label: '🚧 NOW', hint: 'What is being worked on', color: '#a371f7' },
+  you: { label: '🙋 YOUR TURN', hint: 'What only you can do', color: '#d97757' },
+  next: { label: '🔜 NEXT', hint: 'What comes next, in this order', color: '#7c8cf8' },
+  backlog: { label: '📥 BACKLOG', hint: 'Saved ideas, no date', color: '#f85149' },
 }
 const SOURCES: Record<SectionKey, string> = {
   now: 'sección Ahora del STATUS.local.md',
@@ -24,7 +24,7 @@ const SHIMMER_TICK_MS = 100
 // Los glifos del spinner de Claude, de ida y vuelta.
 const SPINNER = ['·', '✢', '✳', '∗', '✻', '✽', '✻', '∗', '✳', '✢']
 const RANK = { high: 0, mid: 1, low: 2, none: 3 }
-const KPI_LABEL: Record<SectionKey, string> = { now: 'en curso', you: 'te tocan', next: 'próximos', backlog: 'backlog' }
+const KPI_LABEL: Record<SectionKey, string> = { now: 'in progress', you: 'your turn', next: 'next', backlog: 'backlog' }
 const CODE = '#f778ba'
 const ACTIONS = '#f85149'
 
@@ -84,6 +84,7 @@ function cutAt(text: string, marks: string[]) {
 const PRIORITY_MARK = { high: '[!]', mid: '[~]', low: '[-]' } as const
 const PRIORITY_DOT = { high: '🔴', mid: '🟡', low: '🟢' } as const
 const PRIORITY_NAME = { high: 'alta', mid: 'media', low: 'baja' } as const
+const PRIORITY_LABEL = { high: 'High', mid: 'Medium', low: 'Low' } as const
 
 function splitItem(raw: string) {
   const all = raw.replace(/\s+/g, ' ').trim()
@@ -224,16 +225,16 @@ async function addToBacklog($: EngineInterface, raw: string, priority: Board['dr
       ifVersion: stat.version ?? 0,
     })
     if (result?.isSet === false) {
-      await $.ui.toast('No anoté: el backlog cambió mientras escribías. Tu idea sigue en el campo; probá de nuevo.')
+      await $.ui.toast('Not saved: the backlog changed while you were typing. Your idea is still in the field; try again.')
       return
     }
   } catch (err) {
-    await $.ui.toast(`No pude anotar en el backlog: ${err instanceof Error ? err.message : String(err)}`)
+    await $.ui.toast(`Could not save to the backlog: ${err instanceof Error ? err.message : String(err)}`)
     return
   }
   await update($, board, prev => ({ ...prev, draft: '', draftPriority: '' as const, collapsed: prev.collapsed.filter(k => k !== 'backlog') }))
   await load($)
-  await $.ui.toast(`Anotado en el backlog: ${text}`)
+  await $.ui.toast(`Saved to the backlog: ${text}`)
 }
 
 // Saca de `text` el ítem de `section` con esa clave, con sus líneas con sangría; `missing` si no está.
@@ -269,13 +270,13 @@ async function discardItem($: EngineInterface, section: SectionKey, item: Item) 
     const stat = await $.fs.stat(path)
     const removed = removeItem(await $.fs.read(path), section, item.key)
     if (!removed) {
-      await $.ui.toast('No encontré ese pendiente en el archivo: ya cambió.')
+      await $.ui.toast('Could not find that item in the file: it already changed.')
     } else {
       const result = await $.fs.write(path, removed.body, { ifVersion: stat.version ?? 0 })
-      await $.ui.toast(result?.isSet === false ? 'No borré nada: el archivo cambió mientras tanto. Probá de nuevo.' : `Descartado: ${item.title}`)
+      await $.ui.toast(result?.isSet === false ? 'Nothing deleted: the file changed in the meantime. Try again.' : `Discarded: ${item.title}`)
     }
   } catch (err) {
-    await $.ui.toast(`No pude descartar: ${err instanceof Error ? err.message : String(err)}`)
+    await $.ui.toast(`Could not discard: ${err instanceof Error ? err.message : String(err)}`)
   }
   await update($, board, prev => ({ ...prev, confirming: '' }))
   await load($)
@@ -293,7 +294,7 @@ async function sendIdea(
 ) {
   const text = raw.replace(/\s+/g, ' ').trim()
   if (!text) {
-    await $.ui.toast('Escribí la idea en el campo primero.')
+    await $.ui.toast('Type the idea in the field first.')
     return
   }
   const rule = priority
@@ -312,9 +313,9 @@ async function sendIdea(
   try {
     await $.prompt.submit({ text: ask, asUser: true })
     await update($, board, prev => ({ ...prev, draft: '', draftPriority: '' as const }))
-    await $.ui.toast(target === 'board' ? 'Idea enviada a la sesión para el tablero.' : 'Idea enviada a la sesión para que la ordene.')
+    await $.ui.toast(target === 'board' ? 'Idea sent to the session for the board.' : 'Idea sent to the session to organize it.')
   } catch {
-    await $.ui.toast('No pude enviar la idea a la sesión.')
+    await $.ui.toast('Could not send the idea to the session.')
   }
 }
 
@@ -334,7 +335,7 @@ async function togglePane($: EngineInterface) {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'status-board', description: 'Abre o cierra el panel de pendientes (atajo: alt+s)' })
+    await $.command.register({ name: 'status-board', description: 'Open or close the pending-items panel (shortcut: alt+s)' })
     await update($, board, prev => ({ ...prev, root: toPosix(e.cwd) }))
     if (e.isInteractive) {
       await load($)
@@ -372,7 +373,7 @@ export const register: Register = on => {
 
   on('command.run', { command: 'status-board' }, async $ => {
     const isOpen = await togglePane($)
-    return { text: isOpen ? 'Panel de pendientes abierto.' : 'Panel de pendientes cerrado.' }
+    return { text: isOpen ? 'Pending-items panel opened.' : 'Pending-items panel closed.' }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
@@ -420,9 +421,9 @@ export const register: Register = on => {
       const text = `Encaremos este pendiente (${SOURCES[section]}): «${item.title}».${item.detail ? `\n\n${item.detail}` : ''}`
       try {
         await $.prompt.submit({ text })
-        await $.ui.toast(`Enviado a la sesión: ${item.title}`)
+        await $.ui.toast(`Sent to the session: ${item.title}`)
       } catch {
-        await $.ui.toast(`No pude enviar a la sesión: ${item.title}`)
+        await $.ui.toast(`Could not send to the session: ${item.title}`)
       }
     }
 
@@ -455,8 +456,8 @@ export const register: Register = on => {
             <Box flexShrink={0} marginLeft={1}>
               {b.confirming === item.key ? (
                 <Box>
-                  <Text color="#f85149">¿Borrar? </Text>
-                  <Button key={`del-yes:${item.key}`} plain label="Sí" onPress={() => discardItem($, section, item)} />
+                  <Text color="#f85149">Delete? </Text>
+                  <Button key={`del-yes:${item.key}`} plain label="Yes" onPress={() => discardItem($, section, item)} />
                   <Text> </Text>
                   <Button
                     key={`del-no:${item.key}`}
@@ -517,7 +518,7 @@ export const register: Register = on => {
             {'─'.repeat(200)}
           </Text>
           {!isFolded &&
-            (list.length === 0 ? <Text dimColor>Nada por acá.</Text> : list.map((item, i) => itemRow(key, item, i)))}
+            (list.length === 0 ? <Text dimColor>Nothing here.</Text> : list.map((item, i) => itemRow(key, item, i)))}
         </Box>
       )
     }
@@ -525,7 +526,7 @@ export const register: Register = on => {
     if (!b.hasStatus && !b.hasBacklog) {
       return (
         <Box paddingLeft={1}>
-          <Text dimColor>Este proyecto no tiene STATUS.local.md ni BACKLOG.local.md.</Text>
+          <Text dimColor>This project has no STATUS.local.md or BACKLOG.local.md.</Text>
         </Box>
       )
     }
@@ -556,22 +557,22 @@ export const register: Register = on => {
               </Box>
             ))}
           </Box>
-          <Text dimColor>Tocá un título para ver el detalle.</Text>
+          <Text dimColor>Tap a title to see the details.</Text>
         </Box>
         <Box flexDirection="column" borderStyle="round" borderColor={SECTIONS.backlog.color} paddingX={1} marginBottom={1}>
           <Text color={SECTIONS.backlog.color} bold>
-            📥 NUEVA IDEA
+            📥 NEW IDEA
           </Text>
           <Text dimColor>
             {b.hasBacklog
-              ? 'Elegí prioridad y escribila. Enter la guarda en el backlog tal cual.'
-              : 'Elegí prioridad y escribila. Enter la manda al tablero del proyecto.'}
+              ? 'Pick a priority and type it. Enter saves it to the backlog as is.'
+              : 'Pick a priority and type it. Enter sends it to the project board.'}
           </Text>
           <Box>
             {(['high', 'mid', 'low'] as const).map(level => (
               <Button
                 key={`priority:${level}`}
-                label={`${b.draftPriority === level ? '●' : '○'} ${PRIORITY_DOT[level]} ${PRIORITY_NAME[level].charAt(0).toUpperCase()}${PRIORITY_NAME[level].slice(1)}`}
+                label={`${b.draftPriority === level ? '●' : '○'} ${PRIORITY_DOT[level]} ${PRIORITY_LABEL[level]}`}
                 onPress={() => update($, board, prev => ({ ...prev, draftPriority: prev.draftPriority === level ? ('' as const) : level }))}
               />
             ))}
@@ -579,8 +580,8 @@ export const register: Register = on => {
           <Box borderStyle="round" borderDimColor paddingX={1}>
             <Input
               key="new-backlog"
-              placeholder="＋ Escribí la idea"
-              submitLabel={b.hasBacklog ? 'anotar' : 'al tablero'}
+              placeholder="＋ Type the idea"
+              submitLabel={b.hasBacklog ? 'save' : 'to board'}
               value={b.draft}
               onInput={value => update($, board, prev => ({ ...prev, draft: value }))}
               onSubmit={value =>
@@ -591,24 +592,24 @@ export const register: Register = on => {
           <Box>
             <Button
               key="send-agent"
-              label="🤖 Enviar al agente"
+              label="🤖 Send to agent"
               onPress={() => sendIdea($, b.draft, b.draftPriority, 'agent', b.hasBacklog)}
             />
             <Button
               key="send-board"
-              label="📋 Enviar a tablero"
+              label="📋 Send to board"
               onPress={() => sendIdea($, b.draft, b.draftPriority, 'board', b.hasBacklog)}
             />
           </Box>
         </Box>
         <Box flexDirection="column" borderStyle="round" borderColor={ACTIONS} paddingX={1} marginBottom={1}>
           <Text color={ACTIONS} bold>
-            🔧 ACCIONES
+            🔧 ACTIONS
           </Text>
           <Box borderStyle="round" borderDimColor paddingX={1}>
             <Input
               key="search"
-              placeholder="🔎 Buscar tareas o ideas"
+              placeholder="🔎 Search tasks or ideas"
               value={b.query}
               onInput={value => update($, board, prev => ({ ...prev, query: value }))}
               onSubmit={() => undefined}
@@ -616,11 +617,11 @@ export const register: Register = on => {
           </Box>
           <Box>
             {b.opened.length > 0 ? (
-              <Button key="close-all" label="Contraer todo" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
+              <Button key="close-all" label="Collapse all" onPress={() => update($, board, prev => ({ ...prev, opened: [] }))} />
             ) : (
               <Button
                 key="open-all"
-                label="Abrir todo"
+                label="Open all"
                 onPress={() => update($, board, prev => ({ ...prev, opened: withDetail.map(i => i.key), collapsed: [] }))}
               />
             )}
@@ -628,7 +629,7 @@ export const register: Register = on => {
         </Box>
         {ORDER.map(section)}
         <Text dimColor>
-          STATUS {b.statusDate || 's/f'} · backlog {b.backlogDate || 's/f'}
+          STATUS {b.statusDate || 'n/a'} · backlog {b.backlogDate || 'n/a'}
         </Text>
       </Box>
     )

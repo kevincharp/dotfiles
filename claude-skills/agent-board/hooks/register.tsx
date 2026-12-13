@@ -436,23 +436,26 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" paddingLeft={1} paddingRight={3}>
-        <Text bold>
-          SUBAGENTS
-          {where.root && (
-            <Text>
-              <Text dimColor> | </Text>📁 {baseOf(where.root)}
-            </Text>
-          )}
-          {where.branch && (
-            <Text color="#8b949e">
-              <Text dimColor> | </Text>🌿 {where.branch}
-            </Text>
-          )}
-        </Text>
-        <Box marginTop={1}>
-          {kpi('🏃', 'en curso', running.length, RUNNING_COLOR)}
-          {kpi('✅', 'terminados', finished.length - failed, '#3fb950')}
-          {kpi('❌', 'fallidos', failed, '#f85149')}
+        <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
+          <Text bold>
+            SUBAGENTS
+            {where.root && (
+              <Text>
+                <Text dimColor> | </Text>📁 {baseOf(where.root)}
+              </Text>
+            )}
+            {where.branch && (
+              <Text color="#8b949e">
+                <Text dimColor> | </Text>🌿 {where.branch}
+              </Text>
+            )}
+          </Text>
+          <Box>
+            {kpi('🏃', 'en curso', running.length, RUNNING_COLOR)}
+            {kpi('✅', 'terminados', finished.length - failed, '#3fb950')}
+            {kpi('❌', 'fallidos', failed, '#f85149')}
+          </Box>
+          <Text dimColor>Costos estimados, no son la factura.</Text>
         </Box>
         {b.rows.length > 0 && (
           <Box marginBottom={1}>
@@ -497,7 +500,6 @@ export const register: Register = on => {
             ◷ {t.subject}
           </Text>
         ))}
-        <Text dimColor>Costos estimados, no son la factura.</Text>
       </Box>
     )
   })

@@ -365,7 +365,7 @@ export const register: Register = on => {
       </Box>
     )
     const header = (
-      <Box flexDirection="column" marginBottom={1}>
+      <Box flexDirection="column" borderStyle="round" borderDimColor paddingX={1} marginBottom={1}>
         <Text bold>
           FILES
           <Text dimColor> | </Text>📁 {baseOf(f.root)}
@@ -375,12 +375,13 @@ export const register: Register = on => {
             </Text>
           )}
         </Text>
-        <Box marginTop={1}>
+        <Box>
           {kpi('✏️', 'editados', edits.length - committed, EDIT)}
           {kpi('👀', 'leídos', f.touched.length - edits.length, READ)}
           {kpi('✅', 'commiteados', committed, CLEAN)}
           {kpi('🟡', 'sin commitear', f.dirty.length, DIRTY)}
         </Box>
+        <Text dimColor>Tocá una carpeta para abrirla.</Text>
       </Box>
     )
     const nowCard = (

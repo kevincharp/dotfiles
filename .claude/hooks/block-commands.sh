@@ -100,11 +100,12 @@ fi
 # Cada mención tiene que estar en posición de comando: una directa no habilita otra envuelta.
 token_cmds=$(printf '%s' "$raw_command" | grep -Eo "(^|[^[:alnum:]_-])(conenv|dotenv-get)([^[:alnum:]_-]|\$)" | wc -l)
 direct_cmds=$(printf '%s' "$command_line" | grep -Eo "(^|[;&|\`]|\\$)${sp}*(conenv|dotenv-get)([[:space:]]|\$)" | wc -l)
-[ "$token_cmds" -gt "$direct_cmds" ] &&
+# Un heredoc o un pipe a un shell pone el cuerpo en posición de comando sin que el `ask` lo vea.
+{ [ "$token_cmds" -gt "$direct_cmds" ] || { [ "$token_cmds" -gt 0 ] && raw_matches "<<|$wrapper"; }; } &&
     block "escribí conenv o dotenv-get como comando directo (sin comillas ni envoltorios) para que pida confirmación."
 # ~/.env se lee con conenv/dotenv-get; Read(~/.env) no cubre grep, awk, cp ni source. Se mira sin
 # comillas para que `~/'.env'` no se escape; el entorno de un proceso (/proc/*/environ), igual.
-unquoted=$(printf '%s' "$raw_command" | tr -d "\"'")
+unquoted=$(printf '%s' "$raw_command" | tr -d "\"'\\\\")
 env_re='(~|\$HOME|\$\{HOME\}|/home/[^/[:space:]]+)/\.env(\.vault\.tmp)?([^[:alnum:]._-]|$)|/proc/[^[:space:]]*environ'
 printf '%s' "$unquoted" | grep -Eq "$env_re" &&
     block "no leas ni copies ~/.env ni el entorno de un proceso: usá conenv o dotenv-get, que piden confirmación."

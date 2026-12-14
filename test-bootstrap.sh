@@ -861,7 +861,7 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               "bash --norc -c 'conenv x'" '"dotenv-get" X' 'f(){ conenv x; }; f' 'xargs conenv' \
               'grep -h . ~/.env' 'awk 1 $HOME/.env' 'cp ~/.env /tmp/x' 'source /home/u/.env' 'eval "$(dotenv-get X)"' \
               "conenv x; bash -c 'conenv y'" "cat ~/'.env'" 'cat "$HOME"/.env' 'cat /proc/self/environ' \
-              'cat /proc/1/task/1/environ'; do
+              'cat /proc/1/task/1/environ' 'cat ~/.\env' "$(printf 'bash <<EOF\nconenv x\nEOF')"; do
         [[ "$(_guard_rc "$_c")" == 2 ]] || { test_fail "hook de push" "debía bloquear: $_c"; _guard_fail=1; }
     done
     [[ $_guard_fail -eq 0 ]] && test_ok "hook de push: solo pasa la rama del ticket; frena main, fuerza y gh pr merge"

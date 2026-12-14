@@ -26,7 +26,7 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   no lo carga dos veces. Uno sin import, o un `CLAUDE.local.md`, tapa
   `AGENTS.md`. Lo que solo aplica a veces vive en
   `docs/` y el global lo nombra con un puntero (`docs/worktrees.md`,
-  `docs/proyecto-nuevo.md`): así no pesa en cada sesión.
+  `docs/proyecto-nuevo.md`, `docs/sesiones.md`): así no pesa en cada sesión.
 - `AGENTS.md` (raíz) → **reglas de este repo**, para cualquier agente. Claude Code
   lo lee solo, sin `CLAUDE.md` de por medio: este repo es la excepción a la
   regla del import porque commitea directo en `main`, sin PR que revisar.

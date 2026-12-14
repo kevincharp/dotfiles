@@ -59,10 +59,11 @@ fin de semana.
 | Tamaño | Ejemplo | Flujo |
 |---|---|---|
 | Chico | Un sitio estático, un script | Una sesión, sin tickets: idea → generar → pedidos de a uno → simplificar → commit → publicar |
-| Mediano | App con varias funciones | Entrevista → especificación → tickets con dependencias (marcando el corte del MVP) → un ticket por sesión → revisión → publicar |
+| Mediano | App con varias funciones | Entrevista → especificación → tickets con dependencias (marcando el corte del MVP) → tickets de a uno → revisión → publicar |
 | Grande o confuso | No cabe en una sesión | Mapa de decisiones resueltas de a una, y después el flujo mediano |
 
-Una sesión por ticket, no una por proyecto. La revisión siempre en contexto
+Una sesión por proyecto, con nombre fijo (`docs/sesiones.md`); cuándo limpiar
+el contexto entre tickets lo decide el usuario. La revisión siempre en contexto
 limpio, nunca en el que escribió el código.
 
 ## Trabajo en paralelo
@@ -258,7 +259,7 @@ abierta.
 | No entiendo lo que escribió el agente | Parar y preguntarle qué hace y por qué, antes de commitear | — |
 | El agente se equivoca 2 veces en lo mismo | Anotarlo en "Errores repetidos" del `AGENTS.md` del proyecto | — |
 | El agente hace cosas que no pedí | Pararlo y repetir el límite: solo lo del ticket | `/simplify` |
-| La sesión se puso larga y confusa | Cerrar y abrir otra con un resumen corto | `/ask-matt` indica cuándo cortar |
+| La sesión se puso larga y confusa | `/clear` sin argumento (conserva el nombre) y retomar con un resumen corto | `/ask-matt` indica cuándo cortar |
 | Antes de cada commit | Simplificar el cambio | `/simplify` |
 | Terminé de implementar un ticket | Correr el verifier antes del reviewer, para confirmar que el comportamiento real coincide con el plan (`*.local.md`) o los criterios | agente `verifier` |
 | Antes de mergear una rama | CI en verde, probarlo en el preview o en pre, y revisión en contexto limpio (en riesgo Bajo, según "Cierre de ticket" del global) | `/code-review`, agente `reviewer` |

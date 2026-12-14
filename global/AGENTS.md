@@ -100,6 +100,12 @@ Lo que aparezca además va al backlog, no a este ticket. Y además:
 Al crear, mover o borrar un worktree (también los efímeros `tmp-`), seguir
 `~/.dotfiles/docs/worktrees.md` (dónde va cada uno, artefactos, limpieza).
 
+## Sesiones
+
+Al mandarle algo a otra sesión, o si aparece un cambio para los dotfiles desde
+otro proyecto, seguir `~/.dotfiles/docs/sesiones.md` (nombre por proyecto,
+formato del traspaso, solo `dotfiles-harness` edita el harness).
+
 ## Código
 
 - **Comentarios cortos, con el porqué:** un comentario explica lo que no es

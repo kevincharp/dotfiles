@@ -843,7 +843,7 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'git config --get remote.origin.url' 'grep -rn "git push" docs/' \
               'gh api repos/o/r/contents/README.md' 'gh api repos/o/r/branches/main' \
               'python -m pytest' 'python3 -c x' 'node tmp-x.js' 'python3 tmp-x.py' 'cat <<EOF' \
-              'git commit -F - <<EOF' 'npx -y x'; do
+              'git commit -F - <<EOF' 'npx -y x' 'conenv gh repo list' 'cd x && conenv gh repo list' "grep -n '~/.env' docs"; do
         [[ "$(_guard_rc "$_c")" == 0 ]] || { test_fail "hook de push" "debía permitir: $_c"; _guard_fail=1; }
     done
     for _c in 'git push' 'git push origin' 'git push origin main' 'git push -u origin master' \
@@ -856,7 +856,10 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'git push origin feat/x "main"' 'git push -u origin feat/x "--force"' 'git "push" origin main' \
               'gh pr "merge" 3' 'git config remote.origin.url x' 'git -c core.sshCommand=x push origin feat/x' \
               'gh api graphql -f query="mutation{mergePullRequest(input:{}){x}}"' \
-              'python3 - <<PY' 'python -' 'node -' 'py -' 'python3 <<EOF' 'node <<EOF' 'cd x && python -'; do
+              'python3 - <<PY' 'python -' 'node -' 'py -' 'python3 <<EOF' 'node <<EOF' 'cd x && python -' \
+              "bash -c 'conenv gh repo list'" "zsh -ic 'dotenv-get GH_TOKEN'" "zsh -i -c 'conenv x'" "bash -ce 'conenv x'" \
+              "bash --norc -c 'conenv x'" '"dotenv-get" X' 'f(){ conenv x; }; f' 'xargs conenv' \
+              'grep -h . ~/.env' 'awk 1 $HOME/.env' 'cp ~/.env /tmp/x' 'source /home/u/.env' 'eval "$(dotenv-get X)"'; do
         [[ "$(_guard_rc "$_c")" == 2 ]] || { test_fail "hook de push" "debía bloquear: $_c"; _guard_fail=1; }
     done
     [[ $_guard_fail -eq 0 ]] && test_ok "hook de push: solo pasa la rama del ticket; frena main, fuerza y gh pr merge"

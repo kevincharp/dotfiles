@@ -24,7 +24,8 @@
       "Read(~/.ssh/**)",
       "Read(~/.env)",
       "Read(~/.dotfiles-vault/**)",
-      "Read(~/.aws/**)"
+      "Read(~/.aws/**)",
+      "Read(//proc/**/environ)"
     ],
     "ask": [
       "Bash(conenv *)",

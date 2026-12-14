@@ -46,7 +46,11 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   frena `git remote add|set-url`, alias de git, `gh pr merge|review`,
   `gh repo edit|delete`, `gh release`, `gh secret`, `gh api` sobre merges,
   refs o rulesets, claves en el texto de un PR, `sh -c`/`eval`/`xargs` con un
-  push, un intérprete que lee el programa de stdin (`python -`, `node -`, heredoc
+  push, `conenv` y `dotenv-get` fuera de posición de comando (entre comillas, en
+  `sh -c`, `eval`, `xargs` o una función: ahí el `ask` no pide confirmación;
+  como mira el texto crudo, un mensaje que los nombre también se frena),
+  `~/.env` nombrado sin comillas en los argumentos (`grep`, `awk`, `cp`,
+  `source`: `Read(~/.env)` no los cubre), un intérprete que lee el programa de stdin (`python -`, `node -`, heredoc
   a `python`/`node`: queda colgado esperando entrada; `-m` y `-c` pasan), y las librerías fuera del
   proyecto: `npm`/`pnpm -g` y `pip` sin la ruta de un entorno virtual en el
   mismo comando. Necesita `jq` para ignorar el texto entre comillas; sin él, un
@@ -93,10 +97,12 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   y el tráiler `Claude-Session:` de commits y PR.
   `permissions.deny` también incluye `Artifact`: los informes visuales se escriben como
   archivo local y nunca se publican en claude.ai. Y bloquea leer secretos
-  (`~/.ssh`, `~/.env`, `~/.dotfiles-vault`, `~/.aws`): deny se evalúa antes que
+  (`~/.ssh`, `~/.env`, `~/.dotfiles-vault`, `~/.aws`, y `/proc/**/environ`, el
+  entorno de cada proceso): deny se evalúa antes que
   allow y que el clasificador de auto mode, así que es la única garantía. Cubre
   la herramienta Read y comandos simples (`cat`), no lo que abre un script por
-  dentro (para eso, el sandbox). Las shells no exportan `~/.env`: `ask` pide
+  dentro (para eso, el sandbox, todavía sin activar: `python3 -c`, una variable
+  con la ruta, `ps eww` o leer la memoria de un proceso siguen llegando). Las shells no exportan `~/.env`: `ask` pide
   confirmación para `conenv` y `dotenv-get`, la vía directa de un agente a esos
   tokens. Los `settings.local.json` no acumulan
   `allow` amplios (`git *`, `node *`, `Read` del home). Solo rigen en Claude Code; en Codex y opencode las mismas reglas son texto. En

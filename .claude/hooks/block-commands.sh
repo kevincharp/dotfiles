@@ -1,7 +1,8 @@
 #!/bin/bash
 # Frena todo `git push` salvo `git push [-u] <remoto> <tipo/rama-del-ticket>`, el merge y la edición
 # de PR/repos con `gh`, y las librerías instaladas fuera del proyecto (npm/pnpm -g, pip fuera de un
-# entorno virtual). Devuelve 2 para bloquear. Es una red de seguridad: no ve variables, alias ni
+# entorno virtual), `conenv`/`dotenv-get` fuera de posición de comando y `~/.env` nombrado
+# en los argumentos. Devuelve 2 para bloquear. Es una red de seguridad: no ve variables, alias ni
 # scripts propios; el respaldo real es la protección de rama en GitHub.
 set -f
 input=$(cat)
@@ -89,10 +90,21 @@ raw_matches 'api[.]github[.]com' && raw_matches "(curl|wget)" &&
     block "no llames a la API de GitHub con curl para escribir."
 
 # Envolver el comando en sh -c, eval o xargs esconde el texto: se pide escribirlo directo.
-if raw_matches "(^|[^[:alnum:]_])(((ba|z|da)?sh${sp}+-[a-z]*c)|eval|xargs|[|]${sp}*(ba|z|da)?sh)([[:space:]]|\$)" &&
+wrapper="(^|[^[:alnum:]_])(((ba|z|da|k)?sh(${sp}+-[[:alnum:]-]+)*${sp}+-[a-z]*c[a-z]*)|eval|xargs|[|]${sp}*(ba|z|da)?sh)([[:space:]]|\$)"
+if raw_matches "$wrapper" &&
     raw_matches "(^|[^[:alnum:]_])(git${sp}([^|;&]*${sp})?push|gh${sp}([^|;&]*${sp})?pr${sp}+merge)"; then
     block "no envuelvas un push ni un merge en sh -c, eval o xargs: escribilo directo."
 fi
+# Los tokens de ~/.env piden confirmación (`ask` de settings.json), que solo ve el comando escrito
+# directo: entre comillas, en sh -c, eval, xargs o el cuerpo de una función, no.
+if raw_matches "(^|[^[:alnum:]_-])(conenv|dotenv-get)([^[:alnum:]_-]|\$)" &&
+    ! matches "(^|[;&|\`]|\\$)${sp}*(conenv|dotenv-get)([[:space:]]|\$)"; then
+    block "escribí conenv o dotenv-get como comando directo (sin comillas ni envoltorios) para que pida confirmación."
+fi
+# ~/.env se lee con conenv/dotenv-get; Read(~/.env) no cubre grep, awk, cp ni source.
+env_re='(~|\$HOME|\$\{HOME\}|/home/[^/[:space:]]+)/\.env(\.vault\.tmp)?([^[:alnum:]._-]|$)'
+matches "$env_re" &&
+    block "no leas ni copies ~/.env: usá conenv o dotenv-get, que piden confirmación."
 
 # Un PR o un issue en un repo público no lleva claves.
 if raw_matches "gh${sp}([^|;&]*${sp})?(pr|issue)${sp}+(create|comment|edit)" &&

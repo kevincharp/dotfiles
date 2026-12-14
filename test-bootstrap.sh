@@ -525,6 +525,7 @@ _gated_sh=(
     'yazi/yazi.toml|yazi'
     'copy_dotfile ".claude/settings.json"|claude'
     'link_dir ".claude/agents"|claude'
+    'copy_dotfile "orchestrator/AGENTS.md"|claude'
     'ulauncher/settings.json|ulauncher'
     'openlogi/config.toml|openlogi'
     'shell/zshrc|zsh'
@@ -552,7 +553,7 @@ else
 fi
 # OJO: los paths de $DOTFILES son de Windows (un backslash). En comillas simples
 # '\\' seria DOS backslashes literales y no matchearia nada.
-for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' '.claude\settings.json|claude' 'terminal\settings.json|windows-terminal'; do
+for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'terminal\settings.json|windows-terminal'; do
     _pat="${_entry%%|*}"; _tool="${_entry##*|}"
     if grep -F "$_pat" "$_bs_ps" | grep -q "Tool='$_tool'"; then
         test_ok "Config de $_tool con Tool='$_tool' (bootstrap.ps1)"

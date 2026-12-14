@@ -112,6 +112,9 @@ $DOTFILES = @(
     @{ Src='.claude\settings.json';         Dst="$HOME\.claude\settings.json"         ; Mode='link'; Tool='claude' }
     # Subagentes propios (equipo estandar): carpeta entera (paridad con link_dir).
     @{ Src='.claude\agents';                Dst="$HOME\.claude\agents"                ; Mode='link'; Tool='claude' }
+    # Sesion orquestadora (docs/sesiones.md); su settings.local.json se genera abajo.
+    @{ Src='orchestrator\AGENTS.md';        Dst="$HOME\orchestrator\AGENTS.md"        ; Mode='link'; Tool='claude' }
+    @{ Src='orchestrator\CLAUDE.md';        Dst="$HOME\orchestrator\CLAUDE.md"        ; Mode='link'; Tool='claude' }
     # Flow Launcher (launcher de Windows): config general por symlink. Los
     # Settings.json de cada plugin se agregan abajo desde $flowPlugins.
     @{ Src='flowlauncher\Settings.json';    Dst="$env:APPDATA\FlowLauncher\Settings\Settings.json"; Mode='link'; Tool='flowlauncher' }
@@ -1331,6 +1334,17 @@ if ($SkipDotfiles) {
                 if (Test-Path $agDst) { Remove-Item -LiteralPath $agDst -Force }
                 New-Item -ItemType SymbolicLink -Path $agDst -Target $agentsSrc | Out-Null
             }
+        }
+    }
+
+    # Orquestadora: la ruta absoluta de cada maquina va en su settings.local.json.
+    $orchLocal = Join-Path $HOME 'orchestrator\.claude\settings.local.json'
+    if ((Test-ToolWanted 'claude') -and -not (Test-Path $orchLocal)) {
+        Invoke-Step "Crear $orchLocal" {
+            New-Item -ItemType Directory -Path (Split-Path $orchLocal) -Force | Out-Null
+            $orchSettings = @{ permissions = @{ additionalDirectories = @((Join-Path $HOME 'repositorios'), (Join-Path $HOME '.dotfiles')) } }
+            # Sin BOM: en PowerShell 5.1, Set-Content -Encoding UTF8 lo agrega.
+            [IO.File]::WriteAllText($orchLocal, ($orchSettings | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))
         }
     }
 

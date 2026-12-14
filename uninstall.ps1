@@ -32,9 +32,12 @@ $DOTFILES_TARGETS = @(
     "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"
     "$HOME\.editorconfig"
     "$HOME\.claude\settings.json"
-    # settings.local.json no va: es per-maquina y el bootstrap no lo crea.
+    # settings.local.json no va: es per-maquina (el de ~/orchestrator se deja:
+    # Claude Code puede haber guardado permisos aprobados ahi).
     "$HOME\.claude\CLAUDE.md"
     "$HOME\.claude\agents"
+    "$HOME\orchestrator\AGENTS.md"
+    "$HOME\orchestrator\CLAUDE.md"
     "$HOME\.codex\AGENTS.md"
     "$HOME\.config\opencode\AGENTS.md"
     "$env:APPDATA\yazi\config\yazi.toml"

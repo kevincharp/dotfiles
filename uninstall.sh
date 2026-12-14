@@ -53,7 +53,10 @@ DOTFILES_TARGETS=(
     "$HOME/.claude/settings.json"
     "$HOME/.claude/CLAUDE.md"
     "$HOME/.claude/agents"
-    # settings.local.json no va: es per-maquina y el bootstrap no lo crea.
+    "$HOME/orchestrator/AGENTS.md"
+    "$HOME/orchestrator/CLAUDE.md"
+    # settings.local.json no va: es per-maquina (el de ~/orchestrator se deja:
+    # Claude Code puede haber guardado permisos aprobados ahi).
     "$HOME/.config/oh-my-posh/themes/claude-code.omp.json"
     "$HOME/.config/ulauncher/settings.json"
     "$HOME/.config/ulauncher/shortcuts.json"

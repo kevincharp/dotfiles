@@ -1492,6 +1492,14 @@ if want_tool claude; then
     # Reglas globales para todos los proyectos.
     copy_dotfile "global/AGENTS.md"               "$HOME/.claude/CLAUDE.md"      "link"
     link_dir ".claude/agents"                    "$HOME/.claude/agents"
+    # Sesión orquestadora (docs/sesiones.md): fuera de ~/repositorios para que
+    # ningún proyecto herede su AGENTS.md. La ruta absoluta va en el .local.
+    copy_dotfile "orchestrator/AGENTS.md"         "$HOME/orchestrator/AGENTS.md" "link"
+    copy_dotfile "orchestrator/CLAUDE.md"         "$HOME/orchestrator/CLAUDE.md" "link"
+    _orch_local="$HOME/orchestrator/.claude/settings.local.json"
+    [[ -f "$_orch_local" ]] || run_step "Crear $_orch_local" bash -c \
+        'mkdir -p "$(dirname "$1")" && printf "{\n  \"permissions\": {\n    \"additionalDirectories\": [\"%s\", \"%s\"]\n  }\n}\n" "$2" "$3" > "$1"' \
+        _ "$_orch_local" "$HOME/repositorios" "$HOME/.dotfiles"
 fi
 # Codex y opencode leen el mismo archivo como AGENTS.md.
 if want_tool codex; then

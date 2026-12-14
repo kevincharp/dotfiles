@@ -6,6 +6,7 @@ paths:
   - "docs/agent-skills-catalogo.md"
   - "AGENTS.md"
   - "global/**"
+  - "orchestrator/**"
 ---
 
 # Claude Code (`.claude/`)
@@ -116,7 +117,7 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   de `settings.json`**, o sea del archivo versionado. Registrar y habilitar un
   plugin en Windows queda aplicado en Fedora con un commit; lo único no versionado
   es el clon en `~/.claude/plugins/`, que se rebaja solo. **Las skills globales de
-  `~/.claude/skills/` NO se versionan** (el bootstrap solo enlaza las reglas globales,
+  `~/.claude/skills/` NO se versionan** (de `~/.claude/` el bootstrap solo enlaza las reglas globales,
   `settings.json` y `agents/`): lo que quieras portable va como plugin, no como carpeta suelta.
 - **`.claude-plugin/marketplace.json` (raíz del repo) — marketplace envoltorio.**
   Muchos repos de skills útiles **no publican `marketplace.json`** (algunos ni
@@ -155,6 +156,10 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   [`docs/notas-tecnicas.md`](../../docs/notas-tecnicas.md#cd-mueve-el-cwd-no-el-proyecto-de-la-sesión)).
 - `settings.local.json` → **per-máquina** (permisos con rutas absolutas que
   difieren Linux/Windows). **No está trackeado** (lo cubre el `.gitignore`).
+  El bootstrap genera uno solo: el de `~/orchestrator` (`additionalDirectories`
+  sobre `~/repositorios` y `~/.dotfiles`), si falta.
+- `orchestrator/` → `AGENTS.md` y `CLAUDE.md` de la sesión orquestadora,
+  enlazados en `~/orchestrator/` (`docs/sesiones.md`).
 - `keybindings.json` → **NO se versiona a propósito**: se usan los defaults de
   Claude Code en ambas máquinas. `Alt+Enter` en Ptyxis ya manda los mismos
   bytes que `shift+enter` en Windows Terminal, sin configurar nada — y

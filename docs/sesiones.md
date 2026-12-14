@@ -12,6 +12,9 @@ cualquier sesión que coordina subagentes.
   `automation-jira`); la sesión de los dotfiles se llama `dotfiles-harness`.
   Es la dirección para mensajes: sobrevive a `/compact` y a `/clear` sin
   argumento. El session id no sirve, porque cambia con cada `/clear`.
+  El título visible puede cambiar sin que cambie la dirección: tras
+  `/rename`, comprobarla con `/list-agents` desde otra sesión y, si no tomó,
+  repetir `/rename`.
 - **Cuándo limpiar el contexto (`/clear`) lo decide el usuario.** Un contexto
   largo cuesta más por turno y arrastra restos de otros tickets; si se nota,
   el agente puede sugerirlo, no hacerlo. `/clear <nombre>` le pone ese nombre a
@@ -57,3 +60,9 @@ Una sesión que no escribe código: lee los `STATUS.local.md` de los proyectos
 activos y le dice al usuario qué sigue en cada uno. Se abre cuando haya tres o
 más proyectos activos a la vez; hasta entonces cada sesión de proyecto lleva
 lo suyo.
+
+Vive en `~/orchestrator/`, creada por el bootstrap desde `orchestrator/` de
+este repo: `AGENTS.md` con su rol, `CLAUDE.md` que lo importa y
+`.claude/settings.json` con `additionalDirectories` sobre `~/repositorios`.
+Va fuera de `~/repositorios` porque los proyectos de adentro heredarían su
+`AGENTS.md`.

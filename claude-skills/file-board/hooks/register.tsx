@@ -2,8 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { Activity, Entry, Files, Tick, Touch } from '../types'
-import { closeBranchField, loadAllFiles, loadGitLog, pollGitOnTick, refreshGit, registerGit, renderGitSection, resetGitPolls } from './git'
-import { CLEAN, FILES_INITIAL, FILES_SHAPE, PANE, iconOf, isDirtyIn } from './shared'
+import { resetGitPrompts, loadAllFiles, loadGitLog, pollGitOnTick, refreshGit, registerGit, renderGitSection, resetGitPolls } from './git'
+import { CLEAN, FILES_INITIAL, FILES_SHAPE, iconOf, isDirtyIn } from './shared'
+
+const PANE = 'file-board'
 
 const MAX_TREE_ROWS = 300
 const MAX_TOUCHED = 8
@@ -171,6 +173,7 @@ async function togglePane($: EngineInterface) {
 async function loadOnOpen($: EngineInterface) {
   const root = toPosix(await $.session.root())
   if (root !== (await read($, files)).root) await loadRoot($, root)
+  await resetGitPrompts($)
   await refreshGit($)
   await loadGitLog($)
   const now = await $.clock.now()
@@ -197,7 +200,7 @@ export const register: Register = on => {
     await $.command.register({ name: 'files-board', description: 'Open or close the files panel (shortcut: alt+e)' })
     // La raíz de la sesión, no `e.cwd`: ese puede ser donde quedó la terminal de Bash.
     await loadRoot($, toPosix(await $.session.root().catch(() => e.cwd)))
-    await closeBranchField($)
+    await resetGitPrompts($)
     const now = await $.clock.now()
     await update($, tick, () => ({ now }))
     if (e.isInteractive) {
@@ -273,7 +276,6 @@ export const register: Register = on => {
   })
 
   registerGit(on)
-
 
   on('ui.key', { key: 'e', meta: true }, async $ => {
     await togglePane($)

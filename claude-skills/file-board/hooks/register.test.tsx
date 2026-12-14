@@ -297,3 +297,85 @@ test('el commit no corre si gitleaks encuentra un secreto', async ($, on) => {
   expect(runs.some(a => a.includes('commit') && a[0] === 'git')).toBe(false)
   await ui.unmount()
 })
+
+test('borrar ramas: pide confirmar lo que no está en la rama por defecto, usa ref completa con lease y protege las principales', async ($, on) => {
+  mock.clock(on)
+  const runs: string[][] = []
+  const unmerged = new Set<string>()
+  on('command.register', () => ({ value: { command: 'files-board' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('fs.list', () => ({ value: [] }))
+  on('ui.toast', () => ({ value: undefined }) as never)
+  on('process.run', (_, e) => {
+    const a = [...e.argv]
+    runs.push(a)
+    let stdout = ''
+    let exitCode = 0
+    if (a.includes('status')) stdout = '## dev\n'
+    else if (a.includes('symbolic-ref')) stdout = 'origin/trunk\n'
+    else if (a.includes('-r')) stdout = 'origin/HEAD\norigin/trunk\norigin/feat/x\norigin/old\n'
+    else if (a.includes('--format=%(refname:short)')) stdout = 'Main\ntrunk\ndev\nfeat/x\nsolo-local\n'
+    else if (a.includes('rev-parse') && a.includes('--verify')) stdout = 'abc123\n'
+    else if (a.includes('--is-ancestor') && a.some(x => unmerged.has(x))) exitCode = 1
+    return { value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  const ran = (pred: (a: string[]) => boolean) => runs.some(pred)
+  const deletes = (a: string[]) => a.includes('-D') || a.includes('push')
+
+  await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'git-toggle' })
+  // Las ramas se leen tras una acción (o al abrir el panel).
+  await ui.press({ key: 'git-fetch-btn' })
+  await ui.press({ key: 'git-branch-btn' })
+  expect(await ui.find({ type: 'Button', key: 'delete:feat/x' })).toBeTruthy()
+  expect(await ui.find({ type: 'Button', key: 'delete:old' })).toBeTruthy()
+  expect((await ui.find({ type: 'Text', text: /☁️ old/ }))?.text).toBeTruthy()
+  // Protegidas: la actual, la por defecto de origin y main/master en cualquier caja.
+  for (const name of ['dev', 'trunk', 'Main']) expect(await ui.find({ type: 'Button', key: `delete:${name}` })).toBeFalsy()
+
+  // Sin rama en origin no se ofrece borrar la remota; No cierra el recuadro.
+  await ui.press({ key: 'delete:solo-local' })
+  expect(await ui.find({ type: 'Button', key: 'git-delete-both' })).toBeFalsy()
+  await ui.press({ key: 'git-no' })
+  expect(await ui.find({ type: 'Button', key: 'git-delete-local' })).toBeFalsy()
+
+  // Mergeada en trunk: local y remota, con ref completa y lease.
+  runs.length = 0
+  await ui.press({ key: 'delete:feat/x' })
+  expect(ran(deletes)).toBe(false)
+  expect((await ui.find({ type: 'Text', text: /Delete branch feat\/x\?/ }))?.text).toBeTruthy()
+  await ui.press({ key: 'git-delete-both' })
+  expect(ran(a => a.includes('--is-ancestor') && a.includes('refs/remotes/origin/trunk'))).toBe(true)
+  expect(runs.find(a => a.includes('-D'))).toEqual(expect.arrayContaining(['branch', '-D', 'feat/x']))
+  expect(runs.find(a => a.includes('push'))).toEqual(
+    expect.arrayContaining(['--force-with-lease=refs/heads/feat/x:abc123', 'origin', ':refs/heads/feat/x']),
+  )
+
+  // La copia remota tiene commits fuera de trunk: no borra nada hasta el segundo sí.
+  unmerged.add('refs/remotes/origin/feat/x')
+  runs.length = 0
+  await ui.press({ key: 'delete:feat/x' })
+  await ui.press({ key: 'git-delete-both' })
+  expect(ran(deletes)).toBe(false)
+  expect((await ui.find({ type: 'Text', text: /not in trunk/ }))?.text).toBeTruthy()
+  await ui.press({ key: 'git-yes' })
+  expect(ran(a => a.includes('-D'))).toBe(true)
+  expect(ran(a => a.includes('push'))).toBe(true)
+
+  // Solo local: no toca origin.
+  runs.length = 0
+  await ui.press({ key: 'delete:feat/x' })
+  await ui.press({ key: 'git-delete-local' })
+  expect(ran(a => a.includes('-D'))).toBe(true)
+  expect(ran(a => a.includes('push'))).toBe(false)
+
+  // Solo remota: no toca ramas locales.
+  runs.length = 0
+  await ui.press({ key: 'delete:old' })
+  expect((await ui.find({ type: 'Text', text: /Delete old from origin\?/ }))?.text).toBeTruthy()
+  await ui.press({ key: 'git-yes' })
+  expect(runs.find(a => a.includes('push'))).toContain(':refs/heads/old')
+  expect(ran(a => a.includes('-D'))).toBe(false)
+  await ui.unmount()
+})

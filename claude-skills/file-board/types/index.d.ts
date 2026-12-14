@@ -51,10 +51,14 @@ export type GitView = {
   unstaged: string[]
   log: GitCommit[]
   branches: string[]
+  // Ramas de `origin`, sin el prefijo.
+  remoteBranches: string[]
+  // Rama por defecto de `origin` (su `HEAD`), o `main` si no se sabe.
+  defaultBranch: string
   isBranchesOpen: boolean
   // Subsecciones plegadas, por nombre (`stage`, `changes`, `log`).
   folded: string[]
-  // Acción en curso (`fetch`, `pull`, `push`, `stage`, `unstage`, `switch`, `switch -c`, `commit`); vacío si no hay.
+  // Acción en curso (`fetch`, `pull`, `push`, `stage`, `unstage`, `switch`, `switch -c`, `commit`, `branch -d`); vacío si no hay.
   busy: string
   // Mensaje del commit que se está escribiendo.
   message: string
@@ -62,7 +66,10 @@ export type GitView = {
   newBranch: string
   isCreatingBranch: boolean
   // Operación que espera un sí o un no.
-  confirm: '' | 'pull' | 'push'
+  confirm: '' | 'pull' | 'push' | 'delete' | 'force-delete'
+  // Rama que se pidió borrar y qué copias: la local, la de `origin` o las dos.
+  deleteTarget: string
+  deleteScope: '' | 'local' | 'remote' | 'both'
   diffFor: string
   diff: string
 }

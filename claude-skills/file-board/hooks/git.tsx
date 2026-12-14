@@ -9,8 +9,8 @@ import { CLEAN, FILES_INITIAL, FILES_SHAPE, PANE, iconOf, isDirtyIn, plain } fro
 const files = atom({ plugin: 'file-board', key: 'files' } as const, FILES_INITIAL, { shape: FILES_SHAPE })
 const git = atom(
   { plugin: 'file-board', key: 'git' } as const,
-  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], isBranchesOpen: false, folded: ['log'], busy: '', message: '', newBranch: '', isCreatingBranch: false, confirm: '', diffFor: '', diff: '' } as GitView,
-  { shape: 'git-6' },
+  { isOpen: false, staged: [], unstaged: [], log: [], branches: [], remoteBranches: [], defaultBranch: 'main', isBranchesOpen: false, folded: ['log'], busy: '', message: '', newBranch: '', isCreatingBranch: false, confirm: '', deleteTarget: '', deleteScope: '', diffFor: '', diff: '' } as GitView,
+  { shape: 'git-8' },
 )
 const GIT = '#f0883e'
 // Sin pedir nada por la terminal: si falta una clave o una contraseña, falla en vez de colgarse.
@@ -60,7 +60,7 @@ export async function refreshGit($: EngineInterface) {
   }))
 }
 
-export async function gitIn($: EngineInterface, args: string[], isNetwork = false) {
+async function gitIn($: EngineInterface, args: string[], isNetwork = false) {
   const f = await read($, files)
   return $.process.run(['git', '-C', f.root, '-c', 'core.quotePath=false', ...args], {
     timeoutMs: isNetwork ? 90_000 : 30_000,
@@ -76,7 +76,13 @@ export async function loadGitLog($: EngineInterface) {
   }) : []
   const rb = await gitIn($, ['branch', '--format=%(refname:short)']).catch(() => undefined)
   const branches = rb?.exitCode === 0 ? plain(rb.stdout).split('\n').filter(Boolean) : []
-  await update($, git, prev => ({ ...prev, log, branches }))
+  const rr = await gitIn($, ['branch', '-r', '--format=%(refname:short)']).catch(() => undefined)
+  const remoteBranches = rr?.exitCode === 0
+    ? plain(rr.stdout).split('\n').filter(n => n.startsWith('origin/') && n !== 'origin/HEAD').map(n => n.slice('origin/'.length))
+    : []
+  const rh = await gitIn($, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']).catch(() => undefined)
+  const defaultBranch = rh?.exitCode === 0 && rh.stdout.trim().startsWith('origin/') ? plain(rh.stdout.trim()).slice('origin/'.length) : 'main'
+  await update($, git, prev => ({ ...prev, log, branches, remoteBranches, defaultBranch }))
 }
 
 // Corre una operación de git sin trabar el panel: marca `busy`, avisa el resultado y relee el estado.
@@ -141,6 +147,62 @@ async function pushBranch($: EngineInterface) {
   const f = await read($, files)
   const upstream = await gitIn($, ['rev-parse', '--abbrev-ref', '@{u}']).catch(() => undefined)
   await runGitAction($, 'push', upstream?.exitCode === 0 ? ['-c', 'push.default=simple', 'push'] : ['push', '-u', 'origin', f.branch], true)
+}
+
+// El panel no borra la rama actual, la por defecto de `origin` ni las principales.
+const isProtectedBranch = (name: string, current: string, defaultBranch: string) =>
+  name === current || name === defaultBranch || ['main', 'master'].includes(name.toLowerCase())
+
+// Borra la rama local, la de `origin` o las dos. Si alguna copia tiene commits que no están en la
+// rama por defecto, no borra nada y pide una segunda confirmación (`branch -d` no alcanza: compara
+// contra el upstream, no contra `main`).
+async function deleteBranch($: EngineInterface, name: string, scope: 'local' | 'remote' | 'both', isConfirmed = false) {
+  const [f, g] = await Promise.all([read($, files), read($, git)])
+  // Las ramas remotas vienen de un repo que puede ser ajeno: un nombre con guion inicial sería una opción de git.
+  if (isProtectedBranch(name, f.branch, g.defaultBranch) || name.startsWith('-')) {
+    await $.ui.toast(`${name} cannot be deleted from the panel.`)
+    return
+  }
+  if (g.busy) {
+    await $.ui.toast('Git is busy with another action; try again in a moment.')
+    return
+  }
+  await update($, git, prev => ({ ...prev, busy: 'branch -d', confirm: '' as const, deleteTarget: '', deleteScope: '' as const }))
+  const fail = async (what: string, stderr: string) => $.ui.toast(`${what} failed: ${plain(stderr.trim()).split('\n')[0] ?? ''}`)
+  try {
+    const localRef = `refs/heads/${name}`
+    const remoteRef = `refs/remotes/origin/${name}`
+    if (!isConfirmed) {
+      const base = g.remoteBranches.includes(g.defaultBranch) ? `refs/remotes/origin/${g.defaultBranch}` : `refs/heads/${g.defaultBranch}`
+      const tips = [scope !== 'remote' && localRef, scope !== 'local' && remoteRef].filter((ref): ref is string => !!ref)
+      for (const tip of tips) {
+        const merged = await gitIn($, ['merge-base', '--is-ancestor', tip, base])
+        if (merged.exitCode !== 0) {
+          await update($, git, prev => ({ ...prev, confirm: 'force-delete' as const, deleteTarget: name, deleteScope: scope }))
+          return
+        }
+      }
+    }
+    if (scope !== 'remote') {
+      const r = await gitIn($, ['branch', '-D', name])
+      if (r.exitCode !== 0) return void (await fail(`git branch -D ${name}`, r.stderr))
+    }
+    if (scope !== 'local') {
+      // Ref completa y con lease: borra solo esa rama (nunca un tag) y solo si sigue donde la vimos.
+      const seen = await gitIn($, ['rev-parse', '--verify', remoteRef])
+      if (seen.exitCode !== 0) return void (await fail(`Reading origin/${name}`, seen.stderr))
+      const r = await gitIn($, ['push', `--force-with-lease=${localRef}:${seen.stdout.trim()}`, 'origin', `:${localRef}`], true)
+      if (r.exitCode !== 0) return void (await fail(`Deleting origin/${name}`, r.stderr))
+    }
+    const deleted = { local: name, remote: `origin/${name}`, both: `${name} and origin/${name}` }[scope]
+    await $.ui.toast(`Deleted ${deleted}.`)
+  } catch (err) {
+    await $.ui.toast(`Deleting ${name} did not finish: ${err instanceof Error ? err.message : String(err)}`)
+  } finally {
+    await update($, git, prev => ({ ...prev, busy: '' }))
+    await refreshGit($)
+    await loadGitLog($)
+  }
 }
 
 async function showDiff($: EngineInterface, path: string, isStaged: boolean) {
@@ -216,8 +278,9 @@ export function pollGitOnTick($: EngineInterface, now: number) {
   }
 }
 
-export async function closeBranchField($: EngineInterface) {
-  await update($, git, prev => ({ ...prev, isCreatingBranch: false, newBranch: '' }))
+// Al arrancar o abrir el panel no queda nada a medias: una confirmación vieja podría ser de otro repo.
+export async function resetGitPrompts($: EngineInterface) {
+  await update($, git, prev => ({ ...prev, isCreatingBranch: false, newBranch: '', confirm: '' as const, deleteTarget: '', deleteScope: '' as const }))
 }
 
 // Espejo de `git.isCreatingBranch` que escribe el dibujo, para leerlo en `ui.key` sin llamar a `$`.
@@ -258,6 +321,31 @@ export async function renderGitSection($: EngineInterface, e: Parameters<EngineI
       </Button>
     </Box>
   )
+  const askDelete = (name: string) => update($, git, prev => ({ ...prev, confirm: 'delete' as const, deleteTarget: name }))
+  const confirmButton = (key: string, label: string, color: string, onPress: () => void) => (
+    <Box key={`${key}-box`} borderStyle="round" borderColor={color} paddingX={2} marginRight={1}>
+      <Button key={key} plain onPress={onPress}>
+        <Text color={color} bold>
+          {label}
+        </Text>
+      </Button>
+    </Box>
+  )
+  const isLocalTarget = g.branches.includes(g.deleteTarget)
+  const questions = {
+    '': '',
+    pull: `Pull (fast-forward only) ${f.branch}?`,
+    push: `Push ${f.branch}?`,
+    delete: isLocalTarget ? `Delete branch ${g.deleteTarget}?` : `Delete ${g.deleteTarget} from origin?`,
+    'force-delete': `${g.deleteTarget} has commits that are not in ${g.defaultBranch}. Delete anyway?`,
+  }
+  const question = questions[g.confirm]
+  const onYes = () => {
+    if (g.confirm === 'pull') return runGitAction($, 'pull', ['pull', '--ff-only'], true)
+    if (g.confirm === 'push') return pushBranch($)
+    if (g.confirm === 'force-delete' && g.deleteScope) return deleteBranch($, g.deleteTarget, g.deleteScope, true)
+    return deleteBranch($, g.deleteTarget, 'remote')
+  }
   const isFolded = (name: string) => g.folded.includes(name)
   const gitHeading = (name: string, text: string) => (
     <Box key={`fold:${name}`} marginTop={1}>
@@ -335,7 +423,18 @@ export async function renderGitSection($: EngineInterface, e: Parameters<EngineI
                 {g.branches
                   .filter(name => name !== f.branch)
                   .map(name => (
-                    <Button key={`switch:${name}`} plain label={`▸ 🌿 ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
+                    <Box key={`branch:${name}`}>
+                      <Button key={`switch:${name}`} plain label={`▸ 🌿 ${name}`} onPress={() => runGitAction($, 'switch', ['switch', name])} />
+                      {!isProtectedBranch(name, f.branch, g.defaultBranch) && <Button key={`delete:${name}`} plain label=" 🗑️" onPress={() => askDelete(name)} />}
+                    </Box>
+                  ))}
+                {g.remoteBranches
+                  .filter(name => name !== f.branch && !g.branches.includes(name))
+                  .map(name => (
+                    <Box key={`remote:${name}`}>
+                      <Text dimColor>☁️ {name}</Text>
+                      {!isProtectedBranch(name, f.branch, g.defaultBranch) && <Button key={`delete:${name}`} plain label=" 🗑️" onPress={() => askDelete(name)} />}
+                    </Box>
                   ))}
               </Box>
             )}
@@ -348,27 +447,20 @@ export async function renderGitSection($: EngineInterface, e: Parameters<EngineI
           {g.confirm && (
             <Box flexDirection="column" borderStyle="round" borderColor="#e3b341" paddingX={1} marginTop={1}>
               <Text color="#e3b341" bold>
-                ⚠️ {g.confirm === 'pull' ? `Pull (fast-forward only) ${f.branch}?` : `Push ${f.branch}?`}
+                ⚠️ {question}
               </Text>
               <Box>
-                <Box borderStyle="round" borderColor={CLEAN} paddingX={2} marginRight={1}>
-                  <Button
-                    key="git-yes"
-                    plain
-                    onPress={() => (g.confirm === 'pull' ? runGitAction($, 'pull', ['pull', '--ff-only'], true) : pushBranch($))}
-                  >
-                    <Text color={CLEAN} bold>
-                      ✅ Yes
-                    </Text>
-                  </Button>
-                </Box>
-                <Box borderStyle="round" borderColor="#f85149" paddingX={2}>
-                  <Button key="git-no" plain onPress={() => update($, git, prev => ({ ...prev, confirm: '' as const }))}>
-                    <Text color="#f85149" bold>
-                      ⛔ No
-                    </Text>
-                  </Button>
-                </Box>
+                {g.confirm === 'delete' && isLocalTarget ? (
+                  [
+                    confirmButton('git-delete-local', '🌿 Local', CLEAN, () => deleteBranch($, g.deleteTarget, 'local')),
+                    ...(g.remoteBranches.includes(g.deleteTarget)
+                      ? [confirmButton('git-delete-both', '☁️ Local + remote', CLEAN, () => deleteBranch($, g.deleteTarget, 'both'))]
+                      : []),
+                  ]
+                ) : (
+                  confirmButton('git-yes', '✅ Yes', CLEAN, onYes)
+                )}
+                {confirmButton('git-no', '⛔ No', '#f85149', () => update($, git, prev => ({ ...prev, confirm: '' as const, deleteTarget: '', deleteScope: '' as const })))}
               </Box>
             </Box>
           )}

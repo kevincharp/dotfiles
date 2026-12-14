@@ -1700,8 +1700,16 @@ if [[ "$WITH_AWS" != true ]]; then
     log "  Podés configurarlo luego con: bootstrap --with-aws" "INFO"
 else
     gb_pause   # el login SSO abre navegador y es interactivo
-    # Los datos de la org son infra privada: se leen de ~/.env.
-    [[ -f "$HOME/.env" ]] && { set -a; . "$HOME/.env"; set +a; }
+    # Los datos de la org son infra privada: se leen de ~/.env. Solo estas claves y sin
+    # exportarlas: cargar todo el archivo pasaría cada token a los procesos hijos.
+    if [[ -f "$HOME/.env" ]]; then
+        # set +u: una variable sin definir en ~/.env no debe perder las claves de AWS.
+        eval "$(set +u; . "$HOME/.env" >/dev/null 2>&1
+            for _v in AWS_SSO_START_URL AWS_SSO_ACCOUNT_ID AWS_SSO_ROLE_NAME AWS_SSO_REGION \
+                      AWS_SSO_PROFILE CLAUDE_SMG_AWS_PROFILE AWS_EXTRA_PROFILES; do
+                [[ -n "${!_v:-}" ]] && printf '%s=%q\n' "$_v" "${!_v}"
+            done)"
+    fi
     : "${AWS_SSO_START_URL:=}" "${AWS_SSO_ACCOUNT_ID:=}"
     : "${AWS_SSO_ROLE_NAME:=Bedrock_Access}" "${AWS_SSO_REGION:=us-east-1}"
     # Nombre del perfil y de la sso-session; el mismo que usa claude-smg.

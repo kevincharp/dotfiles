@@ -49,8 +49,9 @@ Versiona la config de Claude Code para portabilidad. Ojo con el manejo distinto:
   push, `conenv` y `dotenv-get` fuera de posición de comando (entre comillas, en
   `sh -c`, `eval`, `xargs` o una función: ahí el `ask` no pide confirmación;
   como mira el texto crudo, un mensaje que los nombre también se frena),
-  `~/.env` nombrado sin comillas en los argumentos (`grep`, `awk`, `cp`,
-  `source`: `Read(~/.env)` no los cubre), un intérprete que lee el programa de stdin (`python -`, `node -`, heredoc
+  la ruta de `~/.env` o de `/proc/*/environ` en cualquier parte del comando,
+  también entre comillas (`grep`, `awk`, `cp`, `source`: `Read(~/.env)` no los
+  cubre; buscar ese texto en los docs va con la herramienta Grep), un intérprete que lee el programa de stdin (`python -`, `node -`, heredoc
   a `python`/`node`: queda colgado esperando entrada; `-m` y `-c` pasan), y las librerías fuera del
   proyecto: `npm`/`pnpm -g` y `pip` sin la ruta de un entorno virtual en el
   mismo comando. Necesita `jq` para ignorar el texto entre comillas; sin él, un

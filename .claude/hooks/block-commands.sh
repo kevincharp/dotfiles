@@ -97,14 +97,17 @@ if raw_matches "$wrapper" &&
 fi
 # Los tokens de ~/.env piden confirmación (`ask` de settings.json), que solo ve el comando escrito
 # directo: entre comillas, en sh -c, eval, xargs o el cuerpo de una función, no.
-if raw_matches "(^|[^[:alnum:]_-])(conenv|dotenv-get)([^[:alnum:]_-]|\$)" &&
-    ! matches "(^|[;&|\`]|\\$)${sp}*(conenv|dotenv-get)([[:space:]]|\$)"; then
+# Cada mención tiene que estar en posición de comando: una directa no habilita otra envuelta.
+token_cmds=$(printf '%s' "$raw_command" | grep -Eo "(^|[^[:alnum:]_-])(conenv|dotenv-get)([^[:alnum:]_-]|\$)" | wc -l)
+direct_cmds=$(printf '%s' "$command_line" | grep -Eo "(^|[;&|\`]|\\$)${sp}*(conenv|dotenv-get)([[:space:]]|\$)" | wc -l)
+[ "$token_cmds" -gt "$direct_cmds" ] &&
     block "escribí conenv o dotenv-get como comando directo (sin comillas ni envoltorios) para que pida confirmación."
-fi
-# ~/.env se lee con conenv/dotenv-get; Read(~/.env) no cubre grep, awk, cp ni source.
-env_re='(~|\$HOME|\$\{HOME\}|/home/[^/[:space:]]+)/\.env(\.vault\.tmp)?([^[:alnum:]._-]|$)'
-matches "$env_re" &&
-    block "no leas ni copies ~/.env: usá conenv o dotenv-get, que piden confirmación."
+# ~/.env se lee con conenv/dotenv-get; Read(~/.env) no cubre grep, awk, cp ni source. Se mira sin
+# comillas para que `~/'.env'` no se escape; el entorno de un proceso (/proc/*/environ), igual.
+unquoted=$(printf '%s' "$raw_command" | tr -d "\"'")
+env_re='(~|\$HOME|\$\{HOME\}|/home/[^/[:space:]]+)/\.env(\.vault\.tmp)?([^[:alnum:]._-]|$)|/proc/[^[:space:]]*environ'
+printf '%s' "$unquoted" | grep -Eq "$env_re" &&
+    block "no leas ni copies ~/.env ni el entorno de un proceso: usá conenv o dotenv-get, que piden confirmación."
 
 # Un PR o un issue en un repo público no lleva claves.
 if raw_matches "gh${sp}([^|;&]*${sp})?(pr|issue)${sp}+(create|comment|edit)" &&

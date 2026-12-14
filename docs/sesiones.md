@@ -59,7 +59,9 @@ bloqueado no se le pide a otra.
 Una sesión que no escribe código: lee los `STATUS.local.md` de los proyectos
 activos y le dice al usuario qué sigue en cada uno. Conviene usarla con tres o
 más proyectos activos a la vez; hasta entonces cada sesión de proyecto lleva
-lo suyo. Se abre con `claude` en `~/orchestrator` y `/rename orchestrator`.
+lo suyo. Se abre con `claude --name orchestrator` en `~/orchestrator`. La
+primera vez pide aceptar el import externo (el `@AGENTS.md` se resuelve desde
+`~/.dotfiles/orchestrator/`, destino del symlink) y la confianza en la carpeta.
 
 Vive en `~/orchestrator/`, que arma el bootstrap: enlaza `AGENTS.md` (su rol)
 y `CLAUDE.md` (lo importa) desde `orchestrator/` de este repo, y genera

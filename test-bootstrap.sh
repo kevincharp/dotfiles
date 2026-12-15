@@ -438,15 +438,16 @@ fi # fin de las secciones que necesitan la instalación
 
 section "11. Funciones shell"
 
-# Lista compartida: cada funcion debe existir en bash Y (si hay zsh) en zsh.
-SHELL_FUNCTIONS=(gclone gset-profile ginit gremote gsw gsync gcoi gup gpsu \
-                 port killport killdev claude-smg dothelp icloud-mount dotenv-get conenv \
-                 update-all _new_fedora_notice clear-history battery-limit ssh-newkey vault-sync claude-clean env-save env-load reload)
-
 # fn_in_file <funcion> <archivo> — 0 si la funcion esta definida ahi
 fn_in_file() {
     grep -qE "^(function )?$1\s*\(\)" "$2" 2>/dev/null
 }
+
+# Toda funcion del bashrc debe existir en zsh: la lista sale del archivo, asi
+# una funcion nueva no se olvida. Excepcion: _init_cacheado (cache de inits de bash).
+mapfile -t SHELL_FUNCTIONS < <(grep -oE '^(function )?[A-Za-z_][A-Za-z0-9_-]*\s*\(\)' "$BASHRC" \
+    | sed -E 's/^function //; s/\s*\(\)//' | grep -vx '_init_cacheado' | sort -u)
+((${#SHELL_FUNCTIONS[@]} > 20)) || test_fail "Funciones shell" "no se pudo leer la lista del bashrc"
 
 for fn in "${SHELL_FUNCTIONS[@]}"; do
     if fn_in_file "$fn" "$BASHRC"; then
@@ -982,6 +983,37 @@ _out=$(cd "$_ad" && DOTFILES="$_repo_root" bash "$_al" | awk '$2 ~ /^(Bajo|Medio
 [[ $_al_fail -eq 0 ]] && test_ok "alinear-proyecto: plantillas cubiertas y --apply alinea lo mecánico"
 rm -rf "$_ad"
 unset _al _al_fail _t _ad _id _out
+
+# Reglas escritas que se pueden comprobar: si se rompen, falla acá y no
+# depende de que el agente las recuerde.
+_rf=0
+# install.ps1 lo lee PowerShell 5.1 como cp1252: nada de no-ASCII fuera de comentarios.
+_na=$(LC_ALL=C grep -nP '^(?!\s*#).*[\x80-\xFF]' "$_repo_root/install.ps1" || true)
+[[ -z "$_na" ]] || { test_fail "install.ps1" "no-ASCII fuera de comentarios: ${_na%%$'\n'*}"; _rf=1; }
+# Trampas de set -e (AGENTS.md) y backups que no vuelven.
+_inc=$(grep -nE '\(\([A-Za-z_]+(\+\+|--)\)\)' "$_repo_root"/*.sh "$_repo_root"/shell/bashrc "$_repo_root"/shell/zshrc | grep -v '^[^:]*test-bootstrap.sh:' | grep -vE '^[^:]+:[0-9]+:\s*#' || true)
+[[ -z "$_inc" ]] || { test_fail "set -e" "((x++)) aborta con x=0: ${_inc%%$'\n'*}"; _rf=1; }
+grep -q 'BACKUP_DIR' "$_repo_root/bootstrap.sh" "$_repo_root/uninstall.sh" \
+    && { test_fail "sin backups" "BACKUP_DIR volvió a bootstrap/uninstall"; _rf=1; }
+# La tabla "Reglas por área" de AGENTS.md dice lo mismo que el paths: de cada regla.
+while IFS= read -r _row; do
+    _rule=$(grep -oE '\.claude/rules/[a-z0-9-]+\.md' <<< "$_row" | head -1)
+    _tabla=$(awk -F'|' '{print $4}' <<< "$_row" | grep -oE '`[^`]+`' | tr -d '`' | sort | tr '\n' ' ')
+    _front=$(awk '/^---$/{n++; next} n==1 && /^ *- /' "$_repo_root/$_rule" | grep -oE '"[^"]+"' | tr -d '"' | sort | tr '\n' ' ')
+    [[ "$_tabla" == "$_front" ]] || { test_fail "tabla de áreas" "$_rule: AGENTS.md dice [$_tabla], paths: [$_front]"; _rf=1; }
+done < <(grep -E '^\| .*\]\(\.claude/rules/' "$_repo_root/AGENTS.md")
+# Cada plugin habilitado figura en el catálogo.
+if has_cmd jq; then
+    for _p in $(jq -r '.enabledPlugins | keys[] | sub("@.*"; "")' "$_repo_root/.claude/settings.json"); do
+        grep -qF "\`$_p\`" "$_repo_root/docs/agent-skills-catalogo.md" \
+            || { test_fail "catálogo" "$_p está habilitado y no figura en docs/agent-skills-catalogo.md"; _rf=1; }
+    done
+fi
+# Atajos que usa Claude Code: un mod que los tome los pisa.
+_keys=$(grep -nE "['\"]alt\+[fbt]['\"]" "$_repo_root"/claude-skills/*/hooks/*.tsx 2>/dev/null || true)
+[[ -z "$_keys" ]] || { test_fail "atajos de mods" "alt+f/b/t son de Claude Code: ${_keys%%$'\n'*}"; _rf=1; }
+[[ $_rf -eq 0 ]] && test_ok "reglas del repo comprobables: ps1 ASCII, set -e, sin backups, tabla de áreas, catálogo, atajos"
+unset _rf _na _inc _row _rule _tabla _front _p _keys
 
 # ==============================================================================
 # 18. SCRIPTS DE NAUTILUS

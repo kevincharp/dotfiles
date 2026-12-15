@@ -66,8 +66,10 @@ distintos y el contexto se llena con las dos cosas.
   hace refactor mezclado con funcionalidad, escribe documentación nueva.
 - **Devuelve:** qué cambió (archivos), qué decidió por su cuenta, qué dejó
   fuera. Máximo 10 líneas.
-- **Hecho cuando:** cumple los criterios, los tests pasan, pasó la
-  simplificación y el cambio está listo para commitear.
+- **Hecho cuando:** cumple los criterios, los tests pasan, releyó el diff y
+  sacó el slop, y el cambio está listo para la revisión (si es grande, en
+  Claude Code el Orchestrator corre `/simplify` antes del verifier y el
+  reviewer).
 
 ## Adaptadores por herramienta
 

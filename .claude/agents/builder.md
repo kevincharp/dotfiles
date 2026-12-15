@@ -49,5 +49,8 @@ Un informe que se lea de un vistazo: qué cambió (archivos), qué decidió por 
 cuenta, qué dejó fuera.
 
 ## Hecho cuando
-Cumple los criterios, los tests pasan, el cambio quedó simplificado y está
-listo para commitear.
+Cumple los criterios, los tests pasan, se releyó el diff y se sacó el slop
+(duplicación, código de más, comentarios que sobran) y está listo para la
+revisión. Si el cambio es grande, el `/simplify` con subagentes lo corre el
+orquestador antes del verifier y el reviewer: un subagente no puede lanzar
+otros.

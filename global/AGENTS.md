@@ -1,21 +1,17 @@
 # Reglas globales — agentes de IA (todos los proyectos)
 
-Archivo único de reglas para cualquier agente: Claude Code lo lee como
-`~/.claude/CLAUDE.md`; Codex y opencode lo leen como `AGENTS.md` (symlinks que
-crea el bootstrap). Editar acá rige para todos.
+Rigen para Claude Code, Codex y opencode (el bootstrap enlaza este archivo).
 
 ## Commits
 
 - **Granulares:** uno por cambio lógico (separar por archivo/propósito).
-- **Conventional Commits:** `tipo(scope): descripción` (`feat`, `fix`, `docs`,
-  `refactor`, `chore`…).
-- **Mensaje breve:** una sola línea que diga el qué, sin cuerpo explicativo; la
-  historia larga va a `docs/`.
-- Sin línea `Co-Authored-By` ni trailer de coautoría.
+- **Conventional Commits** de una sola línea (`tipo(scope): descripción`), sin
+  cuerpo ni trailer de coautoría: la historia larga va a `docs/`.
 - **Commitear sin pedir autorización** tras cada cambio lógico terminado.
-- **Push solo de la rama del ticket:** `git push -u origin <rama>`; nunca a
-  `main`/`master`, ni con `--force`, ni sin rama explícita. El push de `main` y
-  los pushes forzados los hace el usuario.
+- **Push solo de la rama del ticket,** siempre con la rama explícita:
+  `git push -u origin <tipo/rama>`. El push de `main`/`master`, los pushes
+  forzados y reescribir historial ya publicado (rebase o amend de commits
+  pusheados) los hace el usuario.
 
 ## Git
 
@@ -23,18 +19,15 @@ crea el bootstrap). Editar acá rige para todos.
   `tipo/descripcion` creada desde `main` (crearla sin pedir permiso), sin ramas
   `dev` de larga vida.
 - **Sin ramas apiladas:** si el ticket anterior no está mergeado en `main`,
-  pedirle al usuario el merge de su PR antes de empezar el siguiente; no ramar desde otra
-  rama de ticket.
-- **PR por ticket:** al cerrar el ticket, push de su rama (`tipo/descripcion`) y
-  PR con `gh pr create`, sin preguntar: son la excepción a "acción hacia
-  afuera". El cuerpo lleva qué cambió y `Closes #n` si hay issue; en repos
-  públicos, nunca rutas del vault, de `~/.env` ni claves. El merge lo hace el
-  usuario, desde GitHub o el celular: el agente nunca mergea ni aprueba un PR,
-  ni escribe en el repo con `gh api`. Si el remoto no es GitHub, deja la rama
-  pusheada y avisa. Antes del primer push de un proyecto nuevo no hay remoto:
+  pedirle al usuario el merge de su PR antes de empezar el siguiente; no ramar
+  desde otra rama de ticket.
+- **PR por ticket:** al cerrar el ticket, push de su rama y PR con
+  `gh pr create`, sin preguntar: son la excepción a "acción hacia afuera". El
+  cuerpo lleva qué cambió y `Closes #n` si hay issue; en repos públicos, nunca
+  rutas del vault, de `~/.env` ni claves. El merge lo hace el usuario: el
+  agente nunca mergea ni aprueba un PR, ni escribe en el repo con `gh api`.
+  Si el remoto no es GitHub, deja la rama pusheada y avisa. Antes del primer push de un proyecto nuevo no hay remoto:
   no rige.
-- No reescribir historial ya publicado (rebase/amend de commits pusheados) ni
-  forzar el push: si hiciera falta, lo hace el usuario.
 - No commitear archivos ajenos al cambio (stagear por path, no `git add -A` a
   ciegas).
 - Si un commit falla por identidad ausente (`useConfigOnly` está activo), es un
@@ -50,8 +43,7 @@ Un ticket está terminado cuando se cumplen estos pasos, en orden:
    (`/simplify`, ver la regla en "Código"). Lo implementa el `builder` cuando
    el ticket es grande o hay varios independientes para hacer en paralelo; uno
    chico (pocos archivos, un cambio acotado) lo hace el orquestador directo,
-   porque cada subagente vuelve a leer el contexto y multiplica el costo. El
-   builder no commitea.
+   porque cada subagente vuelve a leer el contexto y multiplica el costo.
 2. Pasa la revisión con contexto limpio: primero `verifier` si hay
    comportamiento que pueda ejecutar solo (si solo se prueba a mano, el
    orquestador deja los pasos de prueba para el usuario), después `reviewer`,
@@ -61,11 +53,11 @@ Un ticket está terminado cuando se cumplen estos pasos, en orden:
    agentes (`AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, reglas, definiciones de
    agentes, skills o sus plantillas), porque un error ahí se repite en cada
    sesión, o si se ve en la interfaz (el reviewer la mira en el navegador).
-   Si no corre, el informe final lo dice. Un informe sin resultado por paso
-   (por ejemplo "estoy esperando…") no vale: se reanuda al subagente con
-   SendMessage y se le pide el informe.
-3. El orquestador commitea y, si el proyecto ya tiene remoto, pushea la rama y
-   abre el PR (ver "Git"). El merge lo hace el usuario.
+   Si no corre, el informe final lo dice y por qué. Las pruebas de carga y
+   los e2e pesados corren solos, no en paralelo con otro verifier. Un informe
+   sin resultado por paso (por ejemplo "estoy esperando…") no vale: se reanuda
+   al subagente con SendMessage y se le pide el informe.
+3. El orquestador commitea y abre el PR (ver "Git").
 4. El informe final termina con el enlace al PR (o el nombre de la rama
    pusheada si no hay PR), el nivel de riesgo y qué le toca mirar al usuario
    antes de mergear (tabla de abajo), y nombra lo que no se pudo verificar o
@@ -77,8 +69,7 @@ Un ticket está terminado cuando se cumplen estos pasos, en orden:
 | Normal | Una funcionalidad | El resumen y los pasos de "Cómo probarlo" del verifier |
 | Alto | Login, permisos, pagos, datos, infraestructura, borrados | El diff completo y el informe de `security` |
 
-Ante la duda entre dos niveles, el más alto. El merge siempre lo hace el
-usuario, en cualquier nivel.
+Ante la duda entre dos niveles, el más alto.
 
 Lo que aparezca además va al backlog, no a este ticket. Y además:
 
@@ -91,9 +82,9 @@ Lo que aparezca además va al backlog, no a este ticket. Y además:
   - Correcciones en archivos `*.local.*`.
 - Cuando el usuario dice que mergeó ("listo" alcanza): comprobarlo con
   `git fetch origin` y `git branch --merged origin/main`, y arrancar el siguiente ticket de la lista.
-- Se pregunta antes: cambiar el orden o el alcance de un ticket, sumar
-  dependencias, cualquier acción hacia afuera (salvo el push de la rama del
-  ticket y su PR) y los tickets que llevan entrevista.
+- Se pregunta antes: cambiar el orden o el alcance de un ticket, cualquier
+  acción hacia afuera (salvo el push de la rama del ticket y su PR) y los
+  tickets que llevan entrevista.
 
 ## Worktrees
 
@@ -120,16 +111,16 @@ formato del traspaso, solo `dotfiles-harness` edita el harness).
 - **Cambios quirúrgicos:** no tocar código, comentarios ni formato vecinos que
   no hacen al pedido, salvo lo que tu cambio vuelve falso; el código muerto
   ajeno al pedido se avisa en el informe, no se borra. Seguir el estilo del
-  archivo (formato, patrones) aunque harías otro, salvo lo que fijan estas
-  reglas (idioma, comentarios).
+  archivo aunque harías otro, salvo lo que fijan estas reglas (idioma,
+  comentarios).
 - **Sin defensas imaginarias:** nada de validaciones ni manejo de errores para
   casos que no pueden ocurrir, ni docstrings en todo; nombres del dominio, no
   genéricos (`data`, `result`, `handler`).
 - **Dependencias:** preguntar antes de sumar una nueva, con dos líneas sobre qué
   resuelve y qué alternativa hay; si ya hay una que resuelve el caso, usar esa.
-- **Dependencias dentro del proyecto:** declaradas en el manifiesto y con el
-  lock commiteado; nunca `npm install -g` ni `pip install` fuera de un entorno
-  virtual para algo que el código importa.
+  Van declaradas en el manifiesto y con el lock commiteado; nunca
+  `npm install -g` ni `pip install` fuera de un entorno virtual para algo que
+  el código importa.
 - **Clon limpio:** quien clone el repo tiene que poder correrlo siguiendo el
   README, sin instalar nada global salvo el runtime (Node, Python…) o Docker.
   Servicios como bases de datos van en un `docker compose` del proyecto, no
@@ -149,27 +140,21 @@ Al crear, clonar o publicar por primera vez un proyecto, seguir
 `~/.dotfiles/docs/proyecto-nuevo.md` (carpeta de contexto, stack, `ginit` y
 `gclone`, remotes, primer push, tests y CI).
 
-## Planes y especificaciones
+## Planes y estado de trabajo
 
-- **Especificaciones y planes de trabajo** (también los que generan las skills de
-  planificación): archivos `*.local.md` en la raíz, nunca en `docs/` ni
-  commiteados. Un proyecto chico (landing, script) va en una sesión, sin plan por
-  tareas ni scripts de prueba que nadie pidió.
-
-## Estado de trabajo
-
-`STATUS.local.md` lleva solo lo vivo, por secciones (Ahora, Te toca a vos,
-Próximo, Decisiones vigentes). Sin tablero, el backlog va en
-`BACKLOG.local.md`: las ideas nuevas van ahí, y se lee a demanda (al cerrar
-un tema, cuando Próximo queda vacío, cuando el usuario pregunta qué sigue y
-antes de anotar una idea). Estructura y reglas, incluido el
-paso del backlog al tablero: `~/.dotfiles/docs/estado-trabajo.md`.
-
-Al cerrar un tema en el turno (ticket mergeado, tarea hecha, decisión tomada,
-idea descartada), el STATUS se actualiza en ese mismo turno: se borra o se
-mueve el ítem. Lo que ya es un ticket del tablero no se repite en el STATUS.
-Lo de otro proyecto va al STATUS de ese proyecto, aunque se hable en otra
-sesión.
+- **Especificaciones y planes de trabajo** (también los que generan las skills
+  de planificación): archivos `*.local.md` en la raíz, nunca en `docs/`. Un
+  proyecto chico (landing, script) va en una sesión, sin plan por tareas ni
+  scripts de prueba que nadie pidió.
+- **Estado:** `STATUS.local.md` lleva solo lo vivo y se lee al empezar la
+  sesión. Sin tablero, las ideas van a `BACKLOG.local.md`, que se lee al cerrar
+  un tema, cuando Próximo queda vacío, cuando el usuario pregunta qué sigue y
+  antes de anotar una idea; en el primer push pasa al tablero. Estructura y
+  topes: `~/.dotfiles/docs/estado-trabajo.md`. Al cerrar un tema en el turno (ticket
+  mergeado, tarea hecha, decisión tomada, idea descartada), el STATUS se
+  actualiza en ese mismo turno. Lo que ya es un ticket del tablero no se
+  repite en el STATUS. Lo de otro proyecto va al STATUS de ese proyecto,
+  aunque se hable en otra sesión.
 
 ## Secretos
 
@@ -179,24 +164,22 @@ sesión.
 
 ## Verificación
 
-- Tras tocar código, correr la validación que el repo ya tenga (tests, linters,
-  chequeos de sintaxis) antes de dar el cambio por terminado.
-- No reportar algo como hecho/funcionando sin haberlo verificado; si no se pudo
-  verificar (p. ej. requiere otro SO), decirlo explícitamente.
+Tras tocar código, correr la validación que el repo ya tenga (tests, linters,
+chequeos de sintaxis) antes de dar el cambio por terminado. Nada se reporta
+como hecho o funcionando sin verificarlo; lo que no se pudo verificar (p. ej.
+requiere otro SO) se dice explícitamente.
 
 ## Preferencias
 
-- Responder en español.
-- **Dudas sobre cómo trabajar con Claude Code o con agentes:** se resuelven con
-  fuentes primarias de Anthropic (documentación, blog de ingeniería), citadas,
-  no con opinión; si contradicen al harness, se propone el cambio.
-- Comentarios, docs y mensajes de commit **en español**.
+- Responder en español; comentarios, docs y mensajes de commit también.
 - **Código en inglés:** identificadores (funciones, variables, clases) y
   nombres de archivos de código y scripts (`start-real.bat`, no
   `iniciar-real.bat`), por convención. Los textos que ve el usuario de la app
   siguen el idioma del producto. En proyectos existentes, lo nuevo va en
   inglés; renombrar lo viejo es un ticket aparte.
-- **Deploy: Vercel y Cloudflare son mis plataformas por defecto** (Cloudflare
-  para DNS/dominios/Workers/Pages, Vercel para frontends). Ante un despliegue
-  nuevo sin destino explícito, proponer una de estas dos antes que otra opción
-  (Railway, Docker+VPS, etc.).
+- **Dudas sobre cómo trabajar con Claude Code o con agentes:** se resuelven con
+  fuentes primarias de Anthropic (documentación, blog de ingeniería), citadas,
+  no con opinión; si contradicen al harness, se propone el cambio.
+- **Deploy:** sin destino explícito, proponer Vercel (frontends) o Cloudflare
+  (DNS, dominios, Workers, Pages) antes que otra opción
+  (`~/.dotfiles/docs/stacks.md`).

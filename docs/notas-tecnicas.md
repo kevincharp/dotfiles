@@ -210,6 +210,34 @@ Para agregar un marketplace conviene la URL completa (`https://…/repo.git`):
 la forma corta `owner/repo` puede resolver a SSH y volver a caer en el
 problema.
 
+### Atajos de teclado que "no funcionan"
+
+Casi nunca son un bug del archivo: los bindings son **por contexto** (`Task`,
+`Transcript`, `Scroll`…), no globales. Y el **terminal se queda las teclas
+antes** que Claude (`Ctrl+Shift+K` lo toma Windows Terminal, `Ctrl+Shift+C`/`B`
+los toma Ptyxis/GNOME, `ctrl+s` puede morir en el flow control del tty). Los
+warnings de validación salen con `claude --debug` (líneas `[keybindings]`).
+
+### Updates de plugins: `claude update` actualiza solo el CLI
+
+- **`"autoUpdate": true`** en cada entrada de `extraKnownMarketplaces` hay que
+  ponerlo **a mano** en marketplaces de terceros: el default sale de una
+  allowlist de nombres oficiales hardcodeada en el binario. Cualquier otro
+  nombre arranca en `false`, en silencio. Excepción: los plugins que corren
+  código propio con tus permisos y no se re-auditan solos (`watch`) van con
+  `false` explícito; `plugin-updates.sh` avisa cuando tienen versión nueva.
+- `claude plugin marketplace update [nombre]` refresca el índice;
+  `claude plugin update <plugin>` actualiza el código, de a uno: no existe un
+  "update all" de plugins.
+- **Trampa: el update compara el string `version`, no el commit.** Sin
+  `version` en el manifest, Claude Code usa el sha corto y cada commit upstream
+  es una versión nueva (agarra siempre). Con `version` fija, no actualiza hasta
+  que el autor la bumpee; para forzar igual, reinstalar
+  (`claude plugin install <plugin>@<marketplace> -y`).
+- `installed_plugins.json` guarda un `gitCommitSha` que **queda
+  desactualizado** tras un update: no sirve para saber qué commit está
+  instalado.
+
 ## Emojis a color en Chrome: por qué fontconfig y no basta con instalar la fuente
 
 `fontconfig/fonts.conf` fuerza los emoji a color en Chrome/Chromium. El

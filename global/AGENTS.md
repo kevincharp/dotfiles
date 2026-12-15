@@ -39,8 +39,8 @@ Rigen para Claude Code, Codex y opencode (el bootstrap enlaza este archivo).
 Un ticket está terminado cuando se cumplen estos pasos, en orden:
 
 1. El cambio queda listo: cumple los criterios de aceptación y la condición de
-   terminado del contrato del ticket, los tests pasan y quedó simplificado
-   (`/simplify`, ver la regla en "Código"). Lo implementa el `builder` cuando
+   terminado del contrato del ticket, los tests pasan y quedó sin slop
+   (ver la regla en "Código"). Lo implementa el `builder` cuando
    el ticket es grande o hay varios independientes para hacer en paralelo; uno
    chico (pocos archivos, un cambio acotado) lo hace el orquestador directo,
    porque cada subagente vuelve a leer el contexto y multiplica el costo.
@@ -128,11 +128,11 @@ formato del traspaso, solo `dotfiles-harness` edita el harness).
 - **Si un intento falla:** deshacer solo tus cambios, por archivo, antes de
   probar otro enfoque; nunca `git reset`/`checkout` sobre trabajo ajeno sin
   commitear.
-- **Antes del commit, pasar `/simplify`** sobre el cambio (Claude Code); en otros
-  agentes, releer el diff buscando lo mismo: duplicación, código de más y
-  comentarios que sobran. Con agentes solo si el cambio es grande por criterio
-  (varios archivos, una función o módulo nuevo, lógica delicada), no por número
-  de líneas.
+- **Antes del commit, limpiar el slop** (duplicación, código de más,
+  comentarios que sobran): siempre, sin excepción. En un cambio chico, releer
+  el diff buscando eso. En uno grande (varios archivos, una función o módulo
+  nuevo, lógica delicada), `/simplify` en Claude Code, que lanza subagentes
+  revisores; en Codex u opencode, releer el diff también.
 
 ## Proyectos nuevos
 

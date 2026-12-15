@@ -260,7 +260,7 @@ abierta.
 | El agente se equivoca 2 veces en lo mismo | Anotarlo en "Errores repetidos" del `AGENTS.md` del proyecto | — |
 | El agente hace cosas que no pedí | Pararlo y repetir el límite: solo lo del ticket | `/simplify` |
 | La sesión se puso larga y confusa | `/clear` sin argumento (conserva el nombre) y retomar con un resumen corto | `/ask-matt` indica cuándo cortar |
-| Antes de cada commit | Simplificar el cambio | `/simplify` |
+| Antes de cada commit | Limpiar el slop: releer el diff si el cambio es chico; revisión con subagentes si es grande | `/simplify` |
 | Terminé de implementar un ticket | Correr el verifier antes del reviewer, para confirmar que el comportamiento real coincide con el plan (`*.local.md`) o los criterios | agente `verifier` |
 | Antes de mergear una rama | CI en verde, probarlo en el preview o en pre, y revisión en contexto limpio (en riesgo Bajo, según "Cierre de ticket" del global) | `/code-review`, agente `reviewer` |
 | El explorer reporta un problema de seguridad | Es una hipótesis: confirmarla con el agente `security` o con una prueba antes de abrir un ticket | agente `security` |

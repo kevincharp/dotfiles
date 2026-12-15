@@ -957,6 +957,32 @@ else
 fi
 unset _stop
 
+# /alinear-proyecto: cada plantilla de git/ tiene su convención (si no, una
+# mejora del harness no llega a los proyectos), y en un repo vacío lo mecánico
+# se aplica y queda solo lo que va a mano.
+_al="$_repo_root/claude-skills/alinear-proyecto/scripts/check.sh"
+_al_fail=0
+for _t in "$_repo_root"/git/*; do
+    _t="git/$(basename "$_t")"
+    # ignore es el global de git; brief-cliente.md, solo para proyectos con cliente.
+    [[ "$_t" == git/ignore || "$_t" == git/brief-cliente.md ]] && continue
+    grep -qF "$_t" "$_al" || { test_fail "alinear-proyecto" "$_t no figura en ninguna convención de check.sh"; _al_fail=1; }
+done
+_ad=$(mktemp -d)
+(cd "$_ad" && git init -q && for _id in gitignore agents-md claude-md review-md hooks status; do
+    DOTFILES="$_repo_root" bash "$_al" --apply "$_id" >/dev/null || exit 1; done) \
+    || { test_fail "alinear-proyecto" "--apply falló en un repo vacío"; _al_fail=1; }
+_out=$(cd "$_ad" && DOTFILES="$_repo_root" bash "$_al" | awk '$2 ~ /^(Bajo|Medio|Alto)$/ {print $3}' | tr '\n' ' ')
+[[ "$_out" == "verify-sh ci " ]] || { test_fail "alinear-proyecto" "tras --apply debían quedar verify-sh y ci (quedó: $_out)"; _al_fail=1; }
+# Hooks propios del repo: --apply no los reemplaza.
+(cd "$_ad" && git config core.hooksPath .githooks \
+    && ! DOTFILES="$_repo_root" bash "$_al" --apply hooks >/dev/null 2>&1 \
+    && [[ "$(git config core.hooksPath)" == .githooks ]]) \
+    || { test_fail "alinear-proyecto" "--apply hooks pisó un core.hooksPath propio"; _al_fail=1; }
+[[ $_al_fail -eq 0 ]] && test_ok "alinear-proyecto: plantillas cubiertas y --apply alinea lo mecánico"
+rm -rf "$_ad"
+unset _al _al_fail _t _ad _id _out
+
 # ==============================================================================
 # 18. SCRIPTS DE NAUTILUS
 # ==============================================================================

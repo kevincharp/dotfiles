@@ -107,6 +107,7 @@
     "security-guidance@claude-plugins-official": true,
     "watch@claude-video": true,
     "librarian@kevincharp-dotfiles": true,
+    "alinear-proyecto@kevincharp-dotfiles": true,
     "agent-board@kevincharp-dotfiles": true,
     "file-board@kevincharp-dotfiles": true,
     "status-board@kevincharp-dotfiles": true,

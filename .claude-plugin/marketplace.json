@@ -61,6 +61,13 @@
       "category": "development"
     },
     {
+      "name": "alinear-proyecto",
+      "source": "./claude-skills/alinear-proyecto",
+      "description": "Compara el proyecto actual contra las convenciones vigentes del harness, muestra las diferencias por riesgo y aplica las que elija el usuario, en una rama y con verificacion. Se invoca con /alinear-proyecto.",
+      "keywords": ["harness", "convenciones", "plantillas"],
+      "category": "development"
+    },
+    {
       "name": "agent-board",
       "source": "./claude-skills/agent-board",
       "description": "Mod: banda sobre el prompt con las tareas y los subagentes, y panel (/subagents-board o alt+a) con tipo, estado, modelo, contexto, tokens y costo estimado de cada uno.",

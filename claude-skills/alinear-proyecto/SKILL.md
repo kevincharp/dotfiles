@@ -1,0 +1,85 @@
+---
+name: alinear-proyecto
+description: Compara el proyecto actual contra las convenciones vigentes del harness de dotfiles (plantillas de ginit, hooks, verify.sh, CI, STATUS, citas que ya no existen), muestra las diferencias por riesgo y aplica solo las que el usuario elija, en una rama y con verificación. Se invoca con /alinear-proyecto.
+disable-model-invocation: true
+---
+
+# Alinear el proyecto al harness
+
+Lo que se lee desde `~/.dotfiles` (reglas globales, agentes, hooks de Claude,
+`settings.json`) ya llega solo a cada proyecto. Esta skill cubre lo que se
+copia a cada uno. La lista de convenciones vive en el script, versionada con
+el harness: cuando una plantilla cambia, se cambia ahí.
+
+## 1. Diagnóstico (solo lectura)
+
+Desde la raíz del repo:
+
+```bash
+bash ~/.dotfiles/claude-skills/alinear-proyecto/scripts/check.sh
+```
+
+Usar siempre esa ruta, no la copia del plugin: así corre la versión del
+harness que está en la máquina. `--list` muestra todas las convenciones con la
+fecha en que entraron.
+
+Mostrarle al usuario una tabla con lo que dio el script, de 🔴 a 🟢:
+
+| Riesgo | Convención | Qué falta (evidencia del script) | Qué puede romper | Cómo se aplica |
+|---|---|---|---|---|
+
+"Qué puede romper" se deduce para este proyecto, mirando el repo, no se copia
+de la plantilla. Por nivel:
+
+- 🟢 **Bajo:** suma archivos que solo leen los agentes. No rompe nada.
+- 🟡 **Medio:** cambia cómo se comportan las herramientas o los agentes:
+  - `.gitignore`: correr `git ls-files -ci --exclude-standard` y nombrar los
+    archivos versionados que quedarían ignorados.
+  - `hooks`: commits frenados por un falso positivo de gitleaks.
+  - `verify-sh`: si los tests fallan hoy o tardan más de un minuto, cada turno
+    queda bloqueado.
+  - secciones de `AGENTS.md`/`REVIEW.md`: cambian cómo trabajan los agentes acá.
+- 🔴 **Alto:** toca lo que usan la CI, producción u otras personas (CI, mover
+  o borrar archivos versionados). Buscar referencias con `grep` en el código,
+  `Jenkinsfile`, la CI y el README antes de proponerlo.
+
+Si el proyecto tiene una excepción deliberada (en su `AGENTS.md` o en las
+Decisiones vigentes de su STATUS), se informa y no se propone.
+
+## 2. Elegir
+
+Preguntar cuáles aplicar (selección múltiple). Los 🔴 se aplican de a uno y
+con confirmación aparte. Si el usuario no elige ninguno, terminar acá.
+
+## 3. Aplicar
+
+- Árbol de trabajo limpio; si no, frenar y avisar.
+- Rama `chore/alinear-harness` desde `main`, salvo que el `AGENTS.md` del
+  proyecto diga otra cosa sobre ramas.
+- Lo mecánico: `check.sh --apply <id>`. El resto, a mano, partiendo de la
+  plantilla de `~/.dotfiles/git/` que nombra el script y completándola con lo
+  del proyecto (los `<huecos>` se completan con el usuario, no se inventan).
+- Un commit por convención (`chore: …`, en español). `hooks` y `status` no
+  dejan nada que commitear: son configuración y archivos locales.
+
+## 4. Verificar
+
+1. `check.sh` otra vez: las convenciones elegidas ya no aparecen.
+2. Los tests del proyecto y `.claude/verify.sh` si existe: pasan como antes.
+3. Si se tocó `.gitignore`, `git ls-files -ci --exclude-standard` no muestra
+   archivos nuevos.
+4. `reviewer` si se tocó `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `verify.sh`
+   o la CI; `security` además si se tocó la CI (es infraestructura).
+
+El cierre (push de la rama, PR, informe) sigue "Cierre de ticket" de las
+reglas globales y lo que diga el `AGENTS.md` del proyecto. Los colores de
+arriba son por convención; el riesgo del informe final usa la tabla global
+(con CI, Alto). Lo que no se aplicó queda nombrado en el informe.
+
+## Lo que no hace
+
+- No edita `~/.dotfiles`. Si una convención está mal o falta una, se le pide a
+  la sesión `dotfiles-harness` (`~/.dotfiles/docs/sesiones.md`).
+- No pisa archivos existentes: `--apply` solo crea lo que falta o suma líneas.
+- No mueve contenido de un `CLAUDE.md` ignorado por git a `AGENTS.md`: son
+  notas privadas y `AGENTS.md` se publica.

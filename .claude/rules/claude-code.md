@@ -36,9 +36,11 @@ las trampas.
 
 ## Hooks y permisos
 
-- `block-commands.sh` mira el texto crudo del comando: un heredoc o un mensaje
-  que nombre un push, un merge o `conenv` se frena. Esos archivos se escriben
-  con la herramienta de edición. Lleva `"onFailure": "block"`: si el hook,
+- `block-commands.sh` ignora el texto entre comillas (con `jq`), pero no el
+  cuerpo de un heredoc: uno que nombre un push o un merge se frena, y esos
+  archivos se escriben con la herramienta de edición. `conenv` y la ruta de
+  `~/.env` se frenan aunque vayan entre comillas: buscarlos en los docs va con
+  la herramienta Grep. Lleva `"onFailure": "block"`: si el hook,
   `jq` o Git Bash se rompen, se frena todo Bash. Es una red, no un muro: el
   respaldo es la protección de rama en GitHub.
 - `permissions.deny` es la única garantía (se evalúa antes que allow y que el

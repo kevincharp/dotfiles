@@ -85,7 +85,8 @@ nada de esto se puede verificar desde Linux.
 ## Verificar cambios de nvim sin abrir nvim
 
 Se prueba **headless** contra un fixture, comparando contra la realidad (extmarks,
-mapeos, items del picker), no contra el README del plugin. Dos trampas:
+mapeos, items del picker), no contra el README del plugin, y `:checkhealth`
+para las dependencias externas. Dos trampas:
 
 - **Un error dentro de `vim.defer_fn`/`vim.schedule` se come el `qa!`** y nvim
   headless, sin UI, **se cuelga para siempre**. Siempre `pcall` alrededor del

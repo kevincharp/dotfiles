@@ -22,6 +22,11 @@ symlink se reemplaza sin copia previa. No reintroducir `BACKUP_DIR` ni
 **Docs al día:** si un cambio contradice una regla o una nota
 (`.claude/rules/`, `docs/`), se actualiza en el mismo commit.
 
+**Plantillas de proyecto (`git/`, `ginit`):** lo que los proyectos existentes
+también deban recibir se suma como convención en
+`claude-skills/alinear-proyecto/scripts/check.sh`, en el mismo commit; así
+`/alinear-proyecto` lo detecta en cada proyecto.
+
 **Estado de trabajo:** `STATUS.local.md` (no se commitea), con la estructura y
 las reglas de [`docs/estado-trabajo.md`](docs/estado-trabajo.md). Este repo no
 tiene tablero: el backlog va en `BACKLOG.local.md`. El diario es `git log`;

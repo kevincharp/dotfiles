@@ -15,7 +15,8 @@
   `git/gitignore-proyecto` de los dotfiles), un `AGENTS.md`, un `CLAUDE.md`
   de una línea que lo importa (`@AGENTS.md`) y un `REVIEW.md`
   (criterios de revisión que leen `/code-review` y el agente `reviewer`; se
-  completan los `<…>` con lo propio del proyecto y se commitea). Cuando el
+  completan los `<…>` con lo propio del proyecto y se commitea). Un proyecto
+  ya creado se pone al día con `/alinear-proyecto`. Cuando el
   proyecto ya tiene historial, las reglas propias se rehacen a partir de sus
   bugs reales, no de una lista genérica. El agente `reviewer` lo aplica en
   cuanto está en el árbol; `/code-review` local recién cuando está mergeado,

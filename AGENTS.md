@@ -3,9 +3,8 @@
 Dotfiles multiplataforma (Linux/Fedora + Windows). Configs de shell, terminal,
 git y Claude Code, reproducibles en cualquier máquina vía `bootstrap`.
 
-Este archivo tiene solo **reglas activas** (qué hacer). El porqué largo de las
-que costó diagnosticar vive en [`docs/notas-tecnicas.md`](docs/notas-tecnicas.md),
-enlazado donde aplica.
+El porqué largo de las reglas vive en
+[`docs/notas-tecnicas.md`](docs/notas-tecnicas.md).
 
 ## Reglas del repo
 
@@ -16,8 +15,7 @@ usuario.)
 
 **Sin backups:** bootstrap y uninstall no respaldan ni restauran nada. El repo
 (y el vault) es el historial: un archivo o carpeta real en el destino de un
-symlink se reemplaza sin copia previa. No reintroducir `BACKUP_DIR` ni
-`~/.local/backups/`.
+symlink se reemplaza sin copia previa.
 
 **Docs al día:** si un cambio contradice una regla o una nota
 (`.claude/rules/`, `docs/`), se actualiza en el mismo commit.
@@ -27,18 +25,16 @@ también deban recibir se suma como convención en
 `claude-skills/alinear-proyecto/scripts/check.sh`, en el mismo commit; así
 `/alinear-proyecto` lo detecta en cada proyecto.
 
-**Estado de trabajo:** `STATUS.local.md` (no se commitea), con la estructura y
-las reglas de [`docs/estado-trabajo.md`](docs/estado-trabajo.md). Este repo no
-tiene tablero: el backlog va en `BACKLOG.local.md`. El diario es `git log`;
-no hay changelog aparte.
+**Estado de trabajo:** sin tablero: el backlog va en `BACKLOG.local.md`. El
+diario es `git log`; no hay changelog aparte.
 
 ## Reglas de `set -e` (bootstrap/install/uninstall)
 
 Los scripts corren con `set -euo pipefail`; tres trampas ya nos mordieron y
 están prohibidas:
 
-- **`((x++))`** devuelve exit 1 cuando `x` vale 0 y aborta el script. Usar
-  `x=$((x + 1))`.
+- **`((x++))`** devuelve exit 1 cuando `x` vale 0 y aborta el script: usar
+  `x=$((x + 1))` (lo frena `test-bootstrap.sh`).
 - **`var="$(comando)"`** hereda el exit del comando: si puede fallar
   legítimamente (p.ej. un test con FAILs), capturar con `|| rc=$?`.
 - **Operadores dentro de variables** (`CMD="algo || true"`) no funcionan al
@@ -47,11 +43,9 @@ están prohibidas:
 
 ## Paridad obligatoria
 
-Cualquier función o alias que se toque en un shell **debe replicarse en los otros**:
-
-- `shell/bashrc` ↔ `shell/zshrc` ↔ `shell/profile.ps1` (PowerShell, cuando aplique).
-- `test-bootstrap.sh` verifica la paridad de funciones bash↔zsh. Correr tras tocar
-  los shells: `bash test-bootstrap.sh`.
+Una función o alias que se toque en un shell **se replica en los otros**:
+`shell/bashrc` ↔ `shell/zshrc` ↔ `shell/profile.ps1` (cuando aplique).
+`test-bootstrap.sh` compara bash con zsh; PowerShell, a mano.
 
 ## Arquitectura
 
@@ -60,7 +54,6 @@ Cualquier función o alias que se toque en un shell **debe replicarse en los otr
 - **`bootstrap.sh`** (Linux) / **`bootstrap.ps1`** (Windows): instalan paquetes y
   crean los symlinks. Primitivas: `copy_dotfile <src> <dst> [link|copy]` para
   archivos y `link_dir <src> <dst>` para directorios (nvim, user-themes).
-  Flags: `--dry-run`, `--skip-packages`, `--with-aws`, `--all-tools`.
 - **Contextos:** `personal`, `work` y `cei_walle` son a la vez las carpetas
   bajo `~/repositorios/` y los sufijos de `~/.gitconfig-<sufijo>`; están fijos
   en bootstrap, uninstall y tests.
@@ -105,10 +98,7 @@ regla nueva de área va a su archivo, no acá.
 
 ## Verificación
 
-- Sintaxis: `bash -n shell/bashrc`, `zsh -n shell/zshrc`.
-- `bash test-bootstrap.sh` tras cambios en shells/symlinks (verifica paridad).
-- CI (`.github/workflows/ci.yml`): en cada push corre `gitleaks` sobre todo el
-  historial (el repo es público) y `test-bootstrap.sh --repo`, que salta las
-  secciones que necesitan la máquina instalada. Avisa después del push, no lo frena.
-- Tras tocar `nvim/`: prueba headless contra un fixture (ver
-  `.claude/rules/neovim.md`) y `:checkhealth` para las dependencias externas.
+- `bash .claude/verify.sh`: sintaxis de los shells y `test-bootstrap.sh` (lo
+  corre el hook Stop al cerrar cada turno).
+- CI: `gitleaks` sobre todo el historial (el repo es público) y
+  `test-bootstrap.sh --repo`. Avisa después del push, no lo frena.

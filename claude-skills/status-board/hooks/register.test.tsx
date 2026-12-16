@@ -243,3 +243,131 @@ test('si ifVersion no se cumple el borrado no confirma y no pierde nada', async 
   expect(writes).toHaveLength(1)
   await ui.unmount()
 })
+
+const PRIORITIES = `# Backlog
+
+- [!] Alta: primera
+- Sin marca: segunda
+  sigue segunda
+- [-] Baja: tercera
+`
+
+// `files` se puede cambiar a mitad del test para simular a un agente que edita el archivo.
+async function openBacklog(
+  $: Parameters<TestBody>[0],
+  on: Parameters<TestBody>[1],
+  writes: string[],
+  files: Record<string, string> = { 'BACKLOG.local.md': PRIORITIES },
+  isSet = true,
+) {
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false, version: 4 } }))
+  on('fs.write', (_, e) => {
+    writes.push((e as unknown as { text: string }).text)
+    return { value: { isSet, version: 5 } as never }
+  })
+  const ui = await openBoard($, on, files)
+  await ui.press({ key: 'toggle:backlog' })
+  return ui
+}
+
+test('un clic en el punto rota la prioridad del ítem del backlog', async ($, on) => {
+  const writes: string[] = []
+  const ui = await openBacklog($, on, writes)
+  await ui.press({ key: 'prio:backlog:Sin marca' })
+  await ui.press({ key: 'prio:backlog:Alta' })
+  await ui.press({ key: 'prio:backlog:Baja' })
+
+  expect(writes).toHaveLength(3)
+  // Sin prioridad pasa a alta; solo cambia la marca y la línea de continuación queda igual.
+  expect(writes[0]).toContain('- [!] Sin marca: segunda\n  sigue segunda\n')
+  expect(writes[0]).toContain('- [!] Alta: primera\n')
+  expect(writes[1]).toContain('- [~] Alta: primera\n')
+  // Baja vuelve a sin prioridad.
+  expect(writes[2]).toContain('- Baja: tercera\n')
+  await ui.unmount()
+})
+
+test('editar abre el texto del archivo y guarda conservando la prioridad', async ($, on) => {
+  const writes: string[] = []
+  const ui = await openBacklog($, on, writes)
+  await ui.press({ key: 'edit:backlog:Alta' })
+  const field = (await ui.find({ type: 'Input', key: 'edit-item' })) as unknown as { props: { value: string } } | undefined
+  expect(field?.props.value).toBe('Alta: primera')
+
+  await ui.input({ key: 'edit-item', text: 'Alta: primera, reescrita' })
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toContain('- [!] Alta: primera, reescrita\n')
+  expect(writes[0]).toContain('- Sin marca: segunda\n  sigue segunda\n')
+  expect(await ui.find({ type: 'Input', key: 'edit-item' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('cancelar la edición no escribe nada', async ($, on) => {
+  const writes: string[] = []
+  const ui = await openBacklog($, on, writes)
+  await ui.press({ key: 'edit:backlog:Baja' })
+  await ui.press({ key: 'edit-cancel' })
+  expect(writes).toHaveLength(0)
+  expect(await ui.find({ type: 'Input', key: 'edit-item' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('las secciones del STATUS no tienen editar ni punto clickeable', async ($, on) => {
+  const status = '# Estado\n\n## Ahora\n\n- [~] Uno: a\n\n## Te toca a vos\n\n- [~] Dos: b\n\n## Próximo\n\n1. [!] Tres: c\n'
+  const ui = await openBoard($, on, { 'STATUS.local.md': status })
+  for (const key of ['now:Uno', 'you:Dos', 'next:Tres']) {
+    expect(await ui.find({ type: 'Button', key: `edit:${key}` })).toBeUndefined()
+    expect(await ui.find({ type: 'Button', key: `prio:${key}` })).toBeUndefined()
+  }
+  await ui.unmount()
+})
+
+test('la rotación sigue la prioridad del archivo: media pasa a baja', async ($, on) => {
+  const writes: string[] = []
+  const files = { 'BACKLOG.local.md': '# Backlog\n\n- [!] Media: x\n' }
+  const ui = await openBacklog($, on, writes, files)
+  // Un agente la bajó a media después del último sondeo: el clic parte de lo que dice el archivo.
+  files['BACKLOG.local.md'] = '# Backlog\n\n- [~] Media: x\n'
+  await ui.press({ key: 'prio:backlog:Media' })
+  expect(writes[0]).toContain('- [-] Media: x\n')
+  await ui.unmount()
+})
+
+test('rotar la prioridad conserva los fines de línea \\r\\n', async ($, on) => {
+  const writes: string[] = []
+  const ui = await openBacklog($, on, writes, { 'BACKLOG.local.md': '# Backlog\r\n\r\n- Uno: a\r\n  sigue\r\n- Dos: b\r\n' })
+  await ui.press({ key: 'prio:backlog:Uno' })
+  expect(writes[0]).toBe('# Backlog\r\n\r\n- [!] Uno: a\r\n  sigue\r\n- Dos: b\r\n')
+  await ui.unmount()
+})
+
+test('si un agente cambió el ítem mientras se editaba, no lo pisa y el campo sigue abierto', async ($, on) => {
+  const writes: string[] = []
+  const files = { 'BACKLOG.local.md': PRIORITIES }
+  const ui = await openBacklog($, on, writes, files)
+  await ui.press({ key: 'edit:backlog:Alta' })
+  files['BACKLOG.local.md'] = PRIORITIES.replace('Alta: primera', 'Alta: primera, con detalle del agente')
+  await ui.input({ key: 'edit-item', text: 'Alta: mi versión' })
+  expect(writes).toHaveLength(0)
+  expect(await ui.find({ type: 'Input', key: 'edit-item' })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('si ifVersion no se cumple al guardar la edición, el campo sigue abierto', async ($, on) => {
+  const writes: string[] = []
+  const ui = await openBacklog($, on, writes, undefined, false)
+  await ui.press({ key: 'edit:backlog:Baja' })
+  await ui.input({ key: 'edit-item', text: 'Baja: otra' })
+  expect(writes).toHaveLength(1)
+  expect(await ui.find({ type: 'Input', key: 'edit-item' })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('editar abre el markdown y las líneas de continuación del archivo', async ($, on) => {
+  const writes: string[] = []
+  const ui = await openBacklog($, on, writes, { 'BACKLOG.local.md': '# Backlog\n\n- [-] **Idea** con `código`:\n  sigue acá\n' })
+  await ui.press({ key: 'edit:backlog:Idea' })
+  const field = (await ui.find({ type: 'Input', key: 'edit-item' })) as unknown as { props: { value: string } } | undefined
+  expect(field?.props.value).toBe('**Idea** con `código`: sigue acá')
+  await ui.unmount()
+})

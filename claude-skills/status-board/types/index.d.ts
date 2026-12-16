@@ -29,6 +29,11 @@ export type Board = {
   draftPriority: '' | 'high' | 'mid' | 'low'
   // Texto del buscador de tareas e ideas.
   query: string
+  // Clave del ítem del backlog que se está editando, el texto de su campo y el que tenía el
+  // archivo al abrirlo (si cambió al guardar, un agente lo tocó y no se pisa).
+  editing: string
+  editDraft: string
+  editOriginal: string
 }
 
 declare module 'claude-code' {

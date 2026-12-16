@@ -12,7 +12,7 @@ const SECTIONS: Record<SectionKey, { label: string; hint: string; color: string 
   now: { label: '🚧 NOW', hint: 'What is being worked on', color: '#a371f7' },
   you: { label: '🙋 YOUR TURN', hint: 'What only you can do', color: '#d97757' },
   next: { label: '🔜 NEXT', hint: 'What comes next, in this order', color: '#7c8cf8' },
-  backlog: { label: '📥 BACKLOG', hint: 'Saved ideas, no date', color: '#f85149' },
+  backlog: { label: '📥 BACKLOG', hint: 'Saved ideas · tap the dot for priority, ✏️ to edit', color: '#f85149' },
 }
 const SOURCES: Record<SectionKey, string> = {
   now: 'sección Ahora del STATUS.local.md',
@@ -55,8 +55,11 @@ const board = atom(
     branch: '',
     draftPriority: '',
     query: '',
+    editing: '',
+    editDraft: '',
+    editOriginal: '',
   } as Board,
-  { shape: 'board-7' },
+  { shape: 'board-8' },
 )
 
 const toPosix = (p: string) => p.replace(/\\/g, '/')
@@ -85,11 +88,19 @@ const PRIORITY_MARK = { high: '[!]', mid: '[~]', low: '[-]' } as const
 const PRIORITY_DOT = { high: '🔴', mid: '🟡', low: '🟢' } as const
 const PRIORITY_NAME = { high: 'alta', mid: 'media', low: 'baja' } as const
 const PRIORITY_LABEL = { high: 'High', mid: 'Medium', low: 'Low' } as const
+const MARK_RE = /^\[([!~-])\]\s*/
+const PRIORITY_OF_MARK = { '!': 'high', '~': 'mid', '-': 'low' } as const
+
+// La sección del STATUS según su encabezado `## …`; las demás (Decisiones…) no son pendientes.
+function sectionOf(heading: string): SectionKey | undefined {
+  const name = heading.toLowerCase()
+  return name.startsWith('ahora') ? 'now' : name.startsWith('te toca') ? 'you' : /^pr[oó]ximo/.test(name) ? 'next' : undefined
+}
 
 function splitItem(raw: string) {
   const all = raw.replace(/\s+/g, ' ').trim()
-  const mark = /^\[([!~-])\]\s*/.exec(all)
-  const priority: 'high' | 'mid' | 'low' | undefined = mark ? (mark[1] === '!' ? 'high' : mark[1] === '~' ? 'mid' : 'low') : undefined
+  const mark = MARK_RE.exec(all)
+  const priority = mark ? PRIORITY_OF_MARK[mark[1] as keyof typeof PRIORITY_OF_MARK] : undefined
   const { title, detail } = splitText(mark ? all.slice(mark[0].length) : all)
   return { title, detail, priority }
 }
@@ -156,8 +167,7 @@ function parseStatus(text: string) {
     const heading = /^##\s+(.*)$/.exec(line)
     if (heading) {
       flush()
-      const name = (heading[1] ?? '').toLowerCase()
-      section = name.startsWith('ahora') ? 'now' : name.startsWith('te toca') ? 'you' : /^pr[oó]ximo/.test(name) ? 'next' : undefined
+      section = sectionOf(heading[1] ?? '')
     } else {
       lines.push(line)
     }
@@ -237,8 +247,8 @@ async function addToBacklog($: EngineInterface, raw: string, priority: Board['dr
   await $.ui.toast(`Saved to the backlog: ${text}`)
 }
 
-// Saca de `text` el ítem de `section` con esa clave, con sus líneas con sangría; `missing` si no está.
-function removeItem(text: string, section: SectionKey, key: string) {
+// Ubica en `text` el ítem de `section` con esa clave, con sus líneas con sangría.
+function findItem(text: string, section: SectionKey, key: string) {
   const lines = text.split('\n')
   let current: SectionKey | undefined = section === 'backlog' ? 'backlog' : undefined
   const seen = new Map<string, number>()
@@ -246,8 +256,7 @@ function removeItem(text: string, section: SectionKey, key: string) {
     const line = (lines[i] ?? '').replace(/\r$/, '')
     const heading = section === 'backlog' ? null : /^##\s+(.*)$/.exec(line)
     if (heading) {
-      const name = (heading[1] ?? '').toLowerCase()
-      current = name.startsWith('ahora') ? 'now' : name.startsWith('te toca') ? 'you' : /^pr[oó]ximo/.test(name) ? 'next' : undefined
+      current = sectionOf(heading[1] ?? '')
       continue
     }
     const start = current === section ? /^(?:[-*]|\d+\.)\s+(.*)$/.exec(line) : null
@@ -255,31 +264,110 @@ function removeItem(text: string, section: SectionKey, key: string) {
     let end = i + 1
     let body = start[1] ?? ''
     for (; end < lines.length && /^\s+\S/.test(lines[end] ?? ''); end++) body += ` ${(lines[end] ?? '').trim()}`
-    if (itemKey(seen, section, splitItem(body).title) === key) {
-      lines.splice(i, end - i)
-      return { body: lines.join('\n') }
-    }
+    if (itemKey(seen, section, splitItem(body).title) === key) return { lines, start: i, end, body: body.replace(/\s+/g, ' ').trim() }
   }
   return undefined
 }
 
-// Borra el ítem de su archivo; con `ifVersion`, si un agente lo tocó mientras tanto, no escribe nada.
-async function discardItem($: EngineInterface, section: SectionKey, item: Item) {
-  const path = `${(await read($, board)).root}/${section === 'backlog' ? 'BACKLOG' : 'STATUS'}.local.md`
+const fileOf = (root: string, section: SectionKey) => `${root}/${section === 'backlog' ? 'BACKLOG' : 'STATUS'}.local.md`
+const NEXT_PRIORITY = { none: 'high', high: 'mid', mid: 'low', low: undefined } as const
+const priorityOf = (body: string) => splitItem(body).priority
+const withoutMark = (body: string) => body.replace(MARK_RE, '')
+
+type Found = NonNullable<ReturnType<typeof findItem>>
+
+// Reescribe las líneas del ítem con `change`: `[]` lo borra; un texto corta la escritura y se
+// muestra como aviso. Con `ifVersion`, si un agente tocó el archivo mientras tanto, no escribe.
+async function rewriteItem($: EngineInterface, section: SectionKey, key: string, change: (found: Found) => string[] | string, done: string) {
+  const path = fileOf((await read($, board)).root, section)
   try {
-    const stat = await $.fs.stat(path)
-    const removed = removeItem(await $.fs.read(path), section, item.key)
-    if (!removed) {
+    const [stat, text] = await Promise.all([$.fs.stat(path), $.fs.read(path)])
+    const found = findItem(text, section, key)
+    if (!found) {
       await $.ui.toast('Could not find that item in the file: it already changed.')
-    } else {
-      const result = await $.fs.write(path, removed.body, { ifVersion: stat.version ?? 0 })
-      await $.ui.toast(result?.isSet === false ? 'Nothing deleted: the file changed in the meantime. Try again.' : `Discarded: ${item.title}`)
+      return false
     }
+    const lines = change(found)
+    if (typeof lines === 'string') {
+      await $.ui.toast(lines)
+      return false
+    }
+    // Conserva el fin de línea del archivo (\r\n en Windows).
+    const eol = (found.lines[found.start] ?? '').endsWith('\r') ? '\r' : ''
+    found.lines.splice(found.start, found.end - found.start, ...lines.map(l => `${l}${eol}`))
+    const result = await $.fs.write(path, found.lines.join('\n'), { ifVersion: stat.version ?? 0 })
+    if (result?.isSet === false) {
+      await $.ui.toast('Nothing changed: the file changed in the meantime. Try again.')
+      return false
+    }
+    await $.ui.toast(done)
+    return true
   } catch (err) {
-    await $.ui.toast(`Could not discard: ${err instanceof Error ? err.message : String(err)}`)
+    await $.ui.toast(`Could not update the file: ${err instanceof Error ? err.message : String(err)}`)
+    return false
+  } finally {
+    await load($)
   }
+}
+
+// Un clic en el punto rota la prioridad según la del archivo, no la de la pantalla: sin
+// prioridad → alta → media → baja → sin prioridad. Solo toca la marca de la primera línea.
+async function cyclePriority($: EngineInterface, item: Item) {
+  await rewriteItem(
+    $,
+    'backlog',
+    item.key,
+    found => {
+      const next = NEXT_PRIORITY[priorityOf(found.body) ?? 'none']
+      const first = (found.lines[found.start] ?? '').replace(/\r$/, '')
+      const marked = first.replace(/^(\s*(?:[-*]|\d+\.)\s+)(?:\[[!~-]\]\s*)?/, (_, bullet: string) => `${bullet}${next ? `${PRIORITY_MARK[next]} ` : ''}`)
+      return [marked, ...found.lines.slice(found.start + 1, found.end).map(l => l.replace(/\r$/, ''))]
+    },
+    `Priority changed · ${item.title}`,
+  )
+}
+
+// Abre el campo con el texto del archivo tal cual (markdown incluido), sin la marca de prioridad;
+// `editOriginal` guarda ese texto para notar al guardar si un agente lo cambió mientras tanto.
+async function startEdit($: EngineInterface, item: Item) {
+  const found = findItem(await $.fs.read(fileOf((await read($, board)).root, 'backlog')).catch(() => ''), 'backlog', item.key)
+  if (!found) {
+    await $.ui.toast('Could not find that item in the file: it already changed.')
+    return
+  }
+  const text = withoutMark(found.body)
+  await update($, board, prev => ({ ...prev, editing: item.key, editDraft: text, editOriginal: text, confirming: '' }))
+}
+
+function closeEdit($: EngineInterface) {
+  return update($, board, prev => ({ ...prev, editing: '', editDraft: '', editOriginal: '' }))
+}
+
+async function saveEdit($: EngineInterface, key: string, raw: string) {
+  const text = raw.replace(/\s+/g, ' ').trim()
+  if (!text) {
+    await $.ui.toast('The text is empty: use 🗑️ to delete the item.')
+    return
+  }
+  const { editOriginal } = await read($, board)
+  const isSaved = await rewriteItem(
+    $,
+    'backlog',
+    key,
+    found => {
+      if (withoutMark(found.body) !== editOriginal) return 'Not saved: an agent changed this item while you edited. Your text is still in the field.'
+      // Una marca tipeada en el campo manda; si no, queda la que tiene el archivo al guardar.
+      const mark = MARK_RE.test(text) ? '' : (MARK_RE.exec(found.body)?.[0] ?? '')
+      return wrapItem(`- ${mark}${text}`).split('\n')
+    },
+    'Saved the edited item.',
+  )
+  if (isSaved) await closeEdit($)
+}
+
+async function discardItem($: EngineInterface, section: SectionKey, item: Item) {
+  await rewriteItem($, section, item.key, () => [], `Discarded: ${item.title}`)
   await update($, board, prev => ({ ...prev, confirming: '' }))
-  await load($)
 }
 
 // Manda la idea cruda a la sesión: `agent` la redacta y la anota en BACKLOG.local.md (si el
@@ -429,6 +517,7 @@ export const register: Register = on => {
 
     const itemRow = (section: SectionKey, item: Item, i: number) => {
       const isNow = section === 'now'
+      const isBacklog = section === 'backlog'
       const isOpen = isNow || b.opened.includes(item.key)
       const mark = section === 'now' ? SPINNER[Math.floor(t.now / 120) % SPINNER.length]! : section === 'you' ? '☐' : section === 'next' ? `${item.num ?? i + 1}.` : '○'
       return (
@@ -440,9 +529,13 @@ export const register: Register = on => {
                   {mark}
                 </Text>
               </Box>
-              {item.priority && (
+              {(isBacklog || item.priority) && (
                 <Box flexShrink={0} marginRight={1}>
-                  <Text>{PRIORITY_DOT[item.priority]}</Text>
+                  {isBacklog ? (
+                    <Button key={`prio:${item.key}`} plain label={item.priority ? PRIORITY_DOT[item.priority] : '⚪'} onPress={() => cyclePriority($, item)} />
+                  ) : (
+                    <Text>{PRIORITY_DOT[item.priority!]}</Text>
+                  )}
                 </Box>
               )}
               {isNow ? (
@@ -470,6 +563,8 @@ export const register: Register = on => {
                 <Box>
                   {section !== 'you' && <Button key={`go:${item.key}`} plain label="🚀" onPress={() => start(section, item)} />}
                   {section !== 'you' && <Text> </Text>}
+                  {isBacklog && <Button key={`edit:${item.key}`} plain label="✏️" onPress={() => startEdit($, item)} />}
+                  {isBacklog && <Text> </Text>}
                   <Button
                     key={`del:${item.key}`}
                     plain
@@ -480,9 +575,28 @@ export const register: Register = on => {
               )}
             </Box>
           </Box>
-          {item.detail && isOpen && (
+          {item.detail && isOpen && b.editing !== item.key && (
             <Box paddingLeft={3}>
               <Text>{inline(item.detail)}</Text>
+            </Box>
+          )}
+          {b.editing === item.key && (
+            <Box flexDirection="column" paddingLeft={3}>
+              <Box width={Math.max(20, (e.props.bodyColumns || 60) - 10)} borderStyle="round" borderColor={SECTIONS.backlog.color} paddingX={1}>
+                <Input
+                  key="edit-item"
+                  rows={3}
+                  autoFocus
+                  submitLabel="save"
+                  value={b.editDraft}
+                  onInput={value => update($, board, prev => ({ ...prev, editDraft: value }))}
+                  onSubmit={value => saveEdit($, item.key, value)}
+                />
+              </Box>
+              <Box>
+                <Text dimColor>Enter saves · </Text>
+                <Button key="edit-cancel" plain label="⛔ Cancel" onPress={() => closeEdit($)} />
+              </Box>
             </Box>
           )}
         </Box>

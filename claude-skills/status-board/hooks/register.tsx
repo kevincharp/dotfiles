@@ -21,6 +21,7 @@ const SOURCES: Record<SectionKey, string> = {
   backlog: 'BACKLOG.local.md',
 }
 const SHIMMER_TICK_MS = 100
+const TOUCHED_MS = 10_000
 // Los glifos del spinner de Claude, de ida y vuelta.
 const SPINNER = ['·', '✢', '✳', '∗', '✻', '✽', '✻', '∗', '✳', '✢']
 const RANK = { high: 0, mid: 1, low: 2, none: 3 }
@@ -59,8 +60,9 @@ const board = atom(
     editDraft: '',
     editOriginal: '',
     touched: '',
+    touchedAt: 0,
   } as Board,
-  { shape: 'board-9' },
+  { shape: 'board-10' },
 )
 
 // Lo que muestra el buscador: el texto buscado en el título o el detalle.
@@ -203,7 +205,15 @@ async function load($: EngineInterface) {
   }
   // Sin cambios no se escribe, para no redibujar de balde.
   const isSame = (Object.keys(next) as (keyof typeof next)[]).every(k => JSON.stringify(cur[k]) === JSON.stringify(next[k]))
-  if (!isSame) await update($, board, prev => ({ ...prev, ...next }))
+  if (isSame) return
+  // El ítem del backlog nuevo o cambiado (desde el panel o por un agente) brilla un rato. En la
+  // primera lectura o al cambiar de proyecto no hay con qué comparar.
+  // Sin `num`: en una lista numerada, agregar o borrar un ítem renumera los siguientes.
+  const content = (i: Item) => JSON.stringify([i.title, i.detail, i.priority])
+  const before = new Map(cur.items.backlog.map(i => [i.key, content(i)]))
+  const changed = cur.hasBacklog && cur.root === root ? next.items.backlog.find(i => before.get(i.key) !== content(i)) : undefined
+  const touchedAt = changed ? await $.clock.now() : 0
+  await update($, board, prev => ({ ...prev, ...next, ...(changed ? { touched: changed.key, touchedAt } : {}) }))
 }
 
 // El archivo corta a unas 80 columnas, con las líneas siguientes sangradas.
@@ -317,7 +327,6 @@ async function rewriteItem($: EngineInterface, section: SectionKey, key: string,
 // Un clic en el punto rota la prioridad según la del archivo, no la de la pantalla: sin
 // prioridad → alta → media → baja → sin prioridad. Solo toca la marca de la primera línea.
 async function cyclePriority($: EngineInterface, item: Item) {
-  await update($, board, prev => ({ ...prev, touched: item.key }))
   await rewriteItem(
     $,
     'backlog',
@@ -367,10 +376,7 @@ async function saveEdit($: EngineInterface, key: string, raw: string) {
     },
     'Saved the edited item.',
   )
-  if (!isSaved) return
-  await closeEdit($)
-  // La clave sale del título nuevo (`#n` si se repite queda afuera: no brilla, nada más).
-  await update($, board, prev => ({ ...prev, touched: `backlog:${splitItem(text).title}` }))
+  if (isSaved) await closeEdit($)
 }
 
 async function discardItem($: EngineInterface, section: SectionKey, item: Item) {
@@ -436,13 +442,18 @@ export const register: Register = on => {
     if (e.isInteractive) {
       await load($)
       // Con el panel cerrado no lee nada: el archivo se vuelve a leer solo mientras se mira.
-      // El brillo de lo que está en curso y del último ítem tocado: solo escribe con el panel abierto.
+      // El brillo de lo que está en curso y del último ítem cambiado: solo escribe con el panel
+      // abierto; el del ítem cambiado se apaga solo a los 10 s.
       let isTicking = false
       $.clock.every(SHIMMER_TICK_MS, () => {
         if (isTicking) return
         isTicking = true
         void (async () => {
           const [b, now] = await Promise.all([read($, board), $.clock.now()])
+          if (b.touched && now - b.touchedAt >= TOUCHED_MS) {
+            await update($, board, prev => ({ ...prev, touched: '' }))
+            return
+          }
           const touched = b.items.backlog.find(i => i.key === b.touched)
           const isTouchedShown = touched !== undefined && (b.query.trim() ? matches(touched, b.query) : !b.collapsed.includes('backlog'))
           if ((b.items.now.length > 0 || isTouchedShown) && (await isPaneOpen($))) await update($, tick, () => ({ now }))
@@ -479,7 +490,7 @@ export const register: Register = on => {
     const b = await read($, board)
     const t = await read($, tick)
 
-    // Una franja clara que cruza el título de lo que está en curso y del último ítem tocado.
+    // Una franja clara que cruza el título de lo que está en curso y del último ítem cambiado.
     const shimmer = (text: string, color: string, now: number) => {
       const pos = (Math.floor(now / 50) % (text.length + 12)) - 6
       return [...text].map((ch, i) => (
@@ -638,8 +649,8 @@ export const register: Register = on => {
               update($, board, prev => ({
                 ...prev,
                 collapsed: prev.collapsed.includes(key) ? prev.collapsed.filter(k => k !== key) : [...prev.collapsed, key],
-                // Plegar el backlog apaga el brillo del último ítem tocado.
-                touched: key === 'backlog' ? '' : prev.touched,
+                // Plegar el backlog apaga el brillo del último ítem cambiado.
+                touched: key === 'backlog' && !prev.collapsed.includes('backlog') ? '' : prev.touched,
               }))
             }
           >

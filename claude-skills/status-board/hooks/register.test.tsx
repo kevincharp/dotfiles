@@ -312,10 +312,11 @@ test('editar abre el texto del archivo y guarda conservando la prioridad', async
 const isShimmering = async (ui: Awaited<ReturnType<typeof openBacklog>>, key: string) =>
   (((await ui.find({ type: 'Button', key })) as unknown as { children?: unknown[] } | undefined)?.children?.length ?? 0) > 0
 
-test('el último ítem tocado brilla hasta tocar otro o plegar el backlog', async ($, on) => {
+test('el último ítem cambiado brilla hasta cambiar otro o plegar el backlog', async ($, on) => {
   const writes: string[] = []
   const ui = await openBacklog($, on, writes)
-  expect(await isShimmering(ui, 'item:backlog:Sin marca')).toBe(false)
+  // En la primera lectura no hay con qué comparar: nada brilla.
+  for (const key of ['Alta', 'Sin marca', 'Baja']) expect(await isShimmering(ui, `item:backlog:${key}`)).toBe(false)
 
   await ui.press({ key: 'prio:backlog:Sin marca' })
   expect(await isShimmering(ui, 'item:backlog:Sin marca')).toBe(true)
@@ -332,14 +333,48 @@ test('el último ítem tocado brilla hasta tocar otro o plegar el backlog', asyn
   await ui.unmount()
 })
 
-test('el ítem tocado brilla aunque la escritura falle', async ($, on) => {
+test('si la escritura falla, nada brilla', async ($, on) => {
   const ui = await openBacklog($, on, [], { 'BACKLOG.local.md': PRIORITIES }, false)
   await ui.press({ key: 'prio:backlog:Sin marca' })
-  expect(await isShimmering(ui, 'item:backlog:Sin marca')).toBe(true)
+  expect(await isShimmering(ui, 'item:backlog:Sin marca')).toBe(false)
   await ui.unmount()
 })
 
-test('el brillo del ítem tocado avanza con el reloj, también si lo muestra el buscador', async ($, on) => {
+test('un ítem que agrega un agente brilla y se apaga a los 10 s', async ($, on) => {
+  const files = { 'BACKLOG.local.md': PRIORITIES }
+  const ui = await openBacklog($, on, [], files)
+  files['BACKLOG.local.md'] = `${PRIORITIES}- Nueva: la anotó un agente\n`
+  await boardClock.advance(2000)
+  expect(await isShimmering(ui, 'item:backlog:Nueva')).toBe(true)
+
+  await boardClock.advance(9000)
+  expect(await isShimmering(ui, 'item:backlog:Nueva')).toBe(true)
+  await boardClock.advance(1200)
+  expect(await isShimmering(ui, 'item:backlog:Nueva')).toBe(false)
+  await ui.unmount()
+})
+
+test('lo que cambia con el backlog plegado sigue brillando al desplegarlo', async ($, on) => {
+  const files = { 'BACKLOG.local.md': PRIORITIES }
+  const ui = await openBacklog($, on, [], files)
+  await ui.press({ key: 'toggle:backlog' })
+  files['BACKLOG.local.md'] = `${PRIORITIES}- Nueva: la anotó un agente\n`
+  await boardClock.advance(2000)
+  await ui.press({ key: 'toggle:backlog' })
+  expect(await isShimmering(ui, 'item:backlog:Nueva')).toBe(true)
+  await ui.unmount()
+})
+
+test('renumerar una lista numerada no hace brillar a los ítems que solo cambiaron de número', async ($, on) => {
+  const files = { 'BACKLOG.local.md': '# Backlog\n\n1. Uno: a\n2. Dos: b\n3. Tres: c\n' }
+  const ui = await openBacklog($, on, [], files)
+  files['BACKLOG.local.md'] = '# Backlog\n\n1. Uno: a\n2. Tres: c\n'
+  await boardClock.advance(2000)
+  expect(await isShimmering(ui, 'item:backlog:Tres')).toBe(false)
+  await ui.unmount()
+})
+
+test('el brillo del ítem cambiado avanza con el reloj, también si lo muestra el buscador', async ($, on) => {
   const ui = await openBacklog($, on, [])
   // Con el backlog plegado, el buscador lo muestra igual.
   await ui.press({ key: 'toggle:backlog' })

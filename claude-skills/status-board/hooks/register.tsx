@@ -58,9 +58,13 @@ const board = atom(
     editing: '',
     editDraft: '',
     editOriginal: '',
+    touched: '',
   } as Board,
-  { shape: 'board-8' },
+  { shape: 'board-9' },
 )
+
+// Lo que muestra el buscador: el texto buscado en el título o el detalle.
+const matches = (item: Item, query: string) => `${item.title}\n${item.detail}`.toLowerCase().includes(query.trim().toLowerCase())
 
 const toPosix = (p: string) => p.replace(/\\/g, '/')
 const baseOf = (p: string) => p.slice(p.lastIndexOf('/') + 1)
@@ -313,6 +317,7 @@ async function rewriteItem($: EngineInterface, section: SectionKey, key: string,
 // Un clic en el punto rota la prioridad según la del archivo, no la de la pantalla: sin
 // prioridad → alta → media → baja → sin prioridad. Solo toca la marca de la primera línea.
 async function cyclePriority($: EngineInterface, item: Item) {
+  await update($, board, prev => ({ ...prev, touched: item.key }))
   await rewriteItem(
     $,
     'backlog',
@@ -362,7 +367,10 @@ async function saveEdit($: EngineInterface, key: string, raw: string) {
     },
     'Saved the edited item.',
   )
-  if (isSaved) await closeEdit($)
+  if (!isSaved) return
+  await closeEdit($)
+  // La clave sale del título nuevo (`#n` si se repite queda afuera: no brilla, nada más).
+  await update($, board, prev => ({ ...prev, touched: `backlog:${splitItem(text).title}` }))
 }
 
 async function discardItem($: EngineInterface, section: SectionKey, item: Item) {
@@ -428,14 +436,16 @@ export const register: Register = on => {
     if (e.isInteractive) {
       await load($)
       // Con el panel cerrado no lee nada: el archivo se vuelve a leer solo mientras se mira.
-      // El brillo de lo que está en curso: solo escribe con el panel abierto y algo en Ahora.
+      // El brillo de lo que está en curso y del último ítem tocado: solo escribe con el panel abierto.
       let isTicking = false
       $.clock.every(SHIMMER_TICK_MS, () => {
         if (isTicking) return
         isTicking = true
         void (async () => {
           const [b, now] = await Promise.all([read($, board), $.clock.now()])
-          if (b.items.now.length > 0 && (await isPaneOpen($))) await update($, tick, () => ({ now }))
+          const touched = b.items.backlog.find(i => i.key === b.touched)
+          const isTouchedShown = touched !== undefined && (b.query.trim() ? matches(touched, b.query) : !b.collapsed.includes('backlog'))
+          if ((b.items.now.length > 0 || isTouchedShown) && (await isPaneOpen($))) await update($, tick, () => ({ now }))
         })().finally(() => {
           isTicking = false
         })
@@ -469,7 +479,7 @@ export const register: Register = on => {
     const b = await read($, board)
     const t = await read($, tick)
 
-    // Una franja clara que cruza el título de lo que está en curso.
+    // Una franja clara que cruza el título de lo que está en curso y del último ítem tocado.
     const shimmer = (text: string, color: string, now: number) => {
       const pos = (Math.floor(now / 50) % (text.length + 12)) - 6
       return [...text].map((ch, i) => (
@@ -519,6 +529,8 @@ export const register: Register = on => {
       const isNow = section === 'now'
       const isBacklog = section === 'backlog'
       const isOpen = isNow || b.opened.includes(item.key)
+      const isTouched = isBacklog && item.key === b.touched
+      const touchedTitle = isTouched && <Text wrap="truncate-end">{shimmer(item.title, SECTIONS.backlog.color, t.now)}</Text>
       const mark = section === 'now' ? SPINNER[Math.floor(t.now / 120) % SPINNER.length]! : section === 'you' ? '☐' : section === 'next' ? `${item.num ?? i + 1}.` : '○'
       return (
         <Box key={item.key} flexDirection="column">
@@ -540,6 +552,14 @@ export const register: Register = on => {
               )}
               {isNow ? (
                 <Text wrap="truncate-end">{shimmer(item.title, SECTIONS.now.color, t.now)}</Text>
+              ) : isTouched ? (
+                item.detail ? (
+                  <Button key={`item:${item.key}`} plain onPress={() => toggleItem(item.key)}>
+                    {touchedTitle}
+                  </Button>
+                ) : (
+                  touchedTitle
+                )
               ) : item.detail ? (
                 <Button key={`item:${item.key}`} plain label={item.title} onPress={() => toggleItem(item.key)} />
               ) : (
@@ -606,7 +626,7 @@ export const register: Register = on => {
     const section = (key: SectionKey) => {
       const meta = SECTIONS[key]
       const needle = b.query.trim().toLowerCase()
-      const list = needle ? b.items[key].filter(i => `${i.title}\n${i.detail ?? ''}`.toLowerCase().includes(needle)) : b.items[key]
+      const list = needle ? b.items[key].filter(i => matches(i, needle)) : b.items[key]
       if (needle && list.length === 0) return null
       const isFolded = !needle && b.collapsed.includes(key)
       return (
@@ -618,6 +638,8 @@ export const register: Register = on => {
               update($, board, prev => ({
                 ...prev,
                 collapsed: prev.collapsed.includes(key) ? prev.collapsed.filter(k => k !== key) : [...prev.collapsed, key],
+                // Plegar el backlog apaga el brillo del último ítem tocado.
+                touched: key === 'backlog' ? '' : prev.touched,
               }))
             }
           >

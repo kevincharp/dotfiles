@@ -34,6 +34,8 @@ export type Board = {
   editing: string
   editDraft: string
   editOriginal: string
+  // Último ítem del backlog cambiado desde el panel: brilla para encontrarlo tras reordenarse.
+  touched: string
 }
 
 declare module 'claude-code' {

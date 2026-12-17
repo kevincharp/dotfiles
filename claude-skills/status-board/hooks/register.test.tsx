@@ -45,6 +45,9 @@ Revisado el 2026-12-11. Ideas sin prioridad.
 - terminal-browser (zenbu-labs, MIT): navegador real en la terminal.
 `
 
+// El reloj del último panel abierto, para los tests que avanzan el brillo.
+let boardClock: ReturnType<typeof mock.clock>
+
 // El panel abierto hace que el sondeo lea los archivos; se les da dos segundos.
 async function openBoard($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], files: Record<string, string>) {
   const clock = mock.clock(on)
@@ -59,6 +62,7 @@ async function openBoard($: Parameters<TestBody>[0], on: Parameters<TestBody>[1]
   })
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
   await clock.advance(2000)
+  boardClock = clock
   return $.ui.mount(PANE)
 }
 
@@ -262,7 +266,9 @@ async function openBacklog(
 ) {
   on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false, version: 4 } }))
   on('fs.write', (_, e) => {
-    writes.push((e as unknown as { text: string }).text)
+    const { text } = e as unknown as { text: string }
+    writes.push(text)
+    if (isSet) files['BACKLOG.local.md'] = text
     return { value: { isSet, version: 5 } as never }
   })
   const ui = await openBoard($, on, files)
@@ -299,6 +305,50 @@ test('editar abre el texto del archivo y guarda conservando la prioridad', async
   expect(writes[0]).toContain('- [!] Alta: primera, reescrita\n')
   expect(writes[0]).toContain('- Sin marca: segunda\n  sigue segunda\n')
   expect(await ui.find({ type: 'Input', key: 'edit-item' })).toBeUndefined()
+  await ui.unmount()
+})
+
+// El título que brilla va como hijos del botón (un Text por letra); el normal, como `label`.
+const isShimmering = async (ui: Awaited<ReturnType<typeof openBacklog>>, key: string) =>
+  (((await ui.find({ type: 'Button', key })) as unknown as { children?: unknown[] } | undefined)?.children?.length ?? 0) > 0
+
+test('el último ítem tocado brilla hasta tocar otro o plegar el backlog', async ($, on) => {
+  const writes: string[] = []
+  const ui = await openBacklog($, on, writes)
+  expect(await isShimmering(ui, 'item:backlog:Sin marca')).toBe(false)
+
+  await ui.press({ key: 'prio:backlog:Sin marca' })
+  expect(await isShimmering(ui, 'item:backlog:Sin marca')).toBe(true)
+
+  // Tras editar, brilla con la clave del título nuevo.
+  await ui.press({ key: 'edit:backlog:Alta' })
+  await ui.input({ key: 'edit-item', text: 'Muy alta: primera' })
+  expect(await isShimmering(ui, 'item:backlog:Muy alta')).toBe(true)
+  expect(await isShimmering(ui, 'item:backlog:Sin marca')).toBe(false)
+
+  await ui.press({ key: 'toggle:backlog' })
+  await ui.press({ key: 'toggle:backlog' })
+  expect(await isShimmering(ui, 'item:backlog:Muy alta')).toBe(false)
+  await ui.unmount()
+})
+
+test('el ítem tocado brilla aunque la escritura falle', async ($, on) => {
+  const ui = await openBacklog($, on, [], { 'BACKLOG.local.md': PRIORITIES }, false)
+  await ui.press({ key: 'prio:backlog:Sin marca' })
+  expect(await isShimmering(ui, 'item:backlog:Sin marca')).toBe(true)
+  await ui.unmount()
+})
+
+test('el brillo del ítem tocado avanza con el reloj, también si lo muestra el buscador', async ($, on) => {
+  const ui = await openBacklog($, on, [])
+  // Con el backlog plegado, el buscador lo muestra igual.
+  await ui.press({ key: 'toggle:backlog' })
+  await ui.input({ key: 'search', text: 'segunda', kind: 'change' })
+  await ui.press({ key: 'prio:backlog:Sin marca' })
+  const frame = async () => JSON.stringify(await ui.find({ type: 'Button', key: 'item:backlog:Sin marca' }))
+  const before = await frame()
+  await boardClock.advance(300)
+  expect(await frame()).not.toBe(before)
   await ui.unmount()
 })
 

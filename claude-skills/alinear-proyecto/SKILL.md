@@ -1,6 +1,6 @@
 ---
 name: alinear-proyecto
-description: Compara el proyecto actual contra las convenciones vigentes del harness de dotfiles (plantillas de ginit, hooks, verify.sh, CI, STATUS, tablero, citas que ya no existen), muestra las diferencias por riesgo y aplica solo las que el usuario elija, en una rama y con verificación. Se invoca con /alinear-proyecto.
+description: Compara el proyecto actual contra las convenciones vigentes del harness de dotfiles (plantillas de ginit, hooks, verify.sh, CI, STATUS, tablero, citas que ya no existen), muestra las diferencias por riesgo y aplica solo las que el usuario elija, en `main` local (sin PR; el push es del usuario) y con verificación; lo que no elige queda en BACKLOG.local.md. Se invoca con /alinear-proyecto.
 disable-model-invocation: true
 ---
 
@@ -73,9 +73,16 @@ Si el usuario no elige ninguno, terminar acá, con el ítem anotado.
 
 ## 3. Aplicar
 
-- Árbol de trabajo limpio; si no, frenar y avisar.
-- Rama `chore/alinear-harness` desde `main`, salvo que el `AGENTS.md` del
-  proyecto diga otra cosa sobre ramas.
+- Árbol de trabajo limpio y la sesión en `main`, al día con el remoto; si no
+  (cambios sin commitear, un ticket abierto en otra rama), frenar y avisar.
+- Directo en `main` local, sin rama ni PR: alinear es mantenimiento del flujo
+  de trabajo, no un cambio del producto, y no va al historial de PRs. El push
+  de `main` lo hace el usuario. Antes de aplicar, mirar si el remoto exige PR
+  para `main`, solo con lecturas: en GitHub, una regla `pull_request` en
+  `gh api repos/<o>/<r>/rules/branches/main` (rulesets) o la protección
+  clásica en `.../branches/main/protection` (404 = sin proteger); en GitLab,
+  `glab api projects/<id>/protected_branches/main`. Si lo exige, el push va a
+  fallar: decirlo y que el usuario elija antes de commitear.
 - Lo mecánico: `check.sh --apply <id>`. El resto, a mano, partiendo de la
   plantilla de `~/.dotfiles/git/` que nombra el script y completándola con lo
   del proyecto (los `<huecos>` se completan con el usuario, no se inventan).
@@ -97,13 +104,18 @@ Si el usuario no elige ninguno, terminar acá, con el ítem anotado.
 3. Si se tocó `.gitignore`, `git ls-files -ci --exclude-standard` no muestra
    archivos nuevos.
 4. `reviewer` si se tocó `AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, `verify.sh`
-   o la CI; `security` además si se tocó la CI (es infraestructura).
+   o la CI; `security` además si se tocó la CI (es infraestructura). Sin PR,
+   es el único filtro antes del push: revisa los commits de la alineación
+   (`git diff origin/main..main`; sin remoto, desde el commit anterior al
+   primero), y lo que corrija va como commit nuevo, antes del push.
 
-El cierre (push de la rama, PR, informe) sigue "Cierre de ticket" de las
-reglas globales y lo que diga el `AGENTS.md` del proyecto. Sin remoto, la rama
-queda local y el informe dice que el merge a `main` es del usuario (antes
-del ticket siguiente) y qué espera al primer push (tablero, PR, CI en el
-remoto), con el puntero a "Antes del primer push" de
+El cierre es el informe: qué se aplicó (con los commits), el riesgo y, con
+remoto, que el push de `main` le toca al usuario antes de empezar el ticket
+siguiente (si no, sus commits entrarían en el PR de ese ticket). En riesgo
+Alto (la CI), el usuario mira el diff completo y el informe de `security`
+antes del push. Sin remoto,
+el informe dice además qué espera al primer push (tablero, CI en el remoto),
+con el puntero a "Antes del primer push" de
 `~/.dotfiles/docs/playbook-desarrollo.md`. Los colores de
 arriba son por convención; el riesgo del informe final usa la tabla global
 (con CI, Alto). Lo que no se aplicó queda nombrado en el informe y en el ítem

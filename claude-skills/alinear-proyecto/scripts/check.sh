@@ -170,12 +170,12 @@ apply_status() {
 
 # Sin remoto no hay tablero (se arma en el primer push). Consulta la API: sin
 # gh o glab autenticado, lo informa como diferencia para que no pase por alineado.
-# Revisa columnas y etiquetas (no el campo Priority ni las listas del board de
-# GitLab), y solo los Projects del dueño del repo.
-TABLERO_TYPES=(bug feature task incident)
+# Revisa columnas, tipos y etiquetas (no el campo Priority ni las listas del
+# board de GitLab), y solo los Projects del dueño del repo.
+TABLERO_TYPES=(Bug Feature Task Incident)
 TABLERO_STATUS='To do,In progress,In review,Done'
 check_tablero() {
-    local url missing=() l labels
+    local url missing=() l labels types
     url="$(git remote get-url origin 2>/dev/null)" || return 0
     # El CRM de clientes tiene su propio tablero (docs/estado-trabajo.md).
     [[ "$(basename "$url" .git)" == dashboard-clients ]] && return 0
@@ -194,8 +194,12 @@ check_tablero() {
         elif [[ "${board#*|}" != "$TABLERO_STATUS" ]]; then
             missing+=("columnas de \"${board%%|*}\": ${board#*|}")
         fi
-        labels="$(gh label list --limit 200 --json name -q '.[].name' 2>/dev/null)" \
-            || { echo "no se pudo consultar las etiquetas de $repo"; return 1; }
+        # En GitHub el tipo es el tipo de issue nativo (de la cuenta o la organización).
+        types="$(gh api graphql -f r="${repo#*/}" -f o="$owner" -f query='query($o:String!,$r:String!){ repository(owner:$o, name:$r) { issueTypes(first:50) { nodes { name isEnabled } } } }' --jq '.data.repository.issueTypes.nodes[] | select(.isEnabled) | .name' 2>/dev/null)" \
+            || { echo "no se pudo consultar los tipos de issue de $repo"; return 1; }
+        for l in "${TABLERO_TYPES[@]}"; do
+            grep -qxF -- "$l" <<< "$types" || missing+=("tipo de issue $l")
+        done
     elif [[ "$url" == *gitlab* ]]; then
         # El alias SSH por perfil (gitlab.com-<perfil>) no es un host que glab conozca.
         local host path
@@ -209,15 +213,12 @@ check_tablero() {
         [[ "$host" == gitlab.com-* ]] && host=gitlab.com
         labels="$(GITLAB_HOST="$host" glab label list -R "$path" --per-page 100 --output json 2>/dev/null | jq -r '.[].name' 2>/dev/null)" \
             || { echo "no se pudo consultar GitLab (¿glab auth en $host con la cuenta de este repo?)"; return 1; }
-        for l in "In progress" "In review" "priority: high" "priority: medium" "priority: low"; do
+        for l in "In progress" "In review" "priority: high" "priority: medium" "priority: low" "${TABLERO_TYPES[@],,}"; do
             grep -qxF -- "$l" <<< "$labels" || missing+=("etiqueta $l")
         done
     else
         return 0
     fi
-    for l in "${TABLERO_TYPES[@]}"; do
-        grep -qxF -- "$l" <<< "$labels" || missing+=("etiqueta $l")
-    done
     # El ítem de alineación queda local a propósito (SKILL.md, paso 2).
     if [[ -f BACKLOG.local.md ]] && awk '/^- / && !/^- (\[.\] )?Alinear con el harness/ { found = 1 } END { exit !found }' BACKLOG.local.md; then
         missing+=("BACKLOG.local.md sin pasar a tickets")

@@ -23,6 +23,13 @@ Usar siempre esa ruta, no la copia del plugin: así corre la versión del
 harness que está en la máquina. `--list` muestra todas las convenciones con la
 fecha en que entraron.
 
+Si la carpeta no es un repo git, el script corta ("No es un repo git"): no
+hay nada que alinear todavía. Decirlo y ofrecer arrancarlo siguiendo
+`~/.dotfiles/docs/proyecto-nuevo.md` (`ginit <perfil>`, nunca `git init`
+pelado); dónde va el remoto (GitHub o GitLab) se decide en el primer push, no
+acá. Recién iniciado con `ginit` (sin commits) tampoco hay nada que alinear:
+`ginit` ya copió las plantillas; falta el primer commit.
+
 Mostrarle al usuario una tabla con lo que dio el script, de 🔴 a 🟢:
 
 | Riesgo | Convención | Qué falta (evidencia del script) | Qué puede romper | Cómo se aplica |
@@ -81,7 +88,11 @@ con confirmación aparte. Si el usuario no elige ninguno, terminar acá.
    o la CI; `security` además si se tocó la CI (es infraestructura).
 
 El cierre (push de la rama, PR, informe) sigue "Cierre de ticket" de las
-reglas globales y lo que diga el `AGENTS.md` del proyecto. Los colores de
+reglas globales y lo que diga el `AGENTS.md` del proyecto. Sin remoto, la rama
+queda local y el informe dice que el merge a `main` es del usuario (antes
+del ticket siguiente) y qué espera al primer push (tablero, PR, CI en el
+remoto), con el puntero a "Antes del primer push" de
+`~/.dotfiles/docs/playbook-desarrollo.md`. Los colores de
 arriba son por convención; el riesgo del informe final usa la tabla global
 (con CI, Alto). Lo que no se aplicó queda nombrado en el informe.
 

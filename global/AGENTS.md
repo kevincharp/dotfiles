@@ -17,10 +17,12 @@ Rigen para Claude Code, Codex y opencode (el bootstrap enlaza este archivo).
 
 - **Ramas:** `main` es producción: cada ticket va en una rama corta
   `tipo/descripcion` creada desde `main` (crearla sin pedir permiso), sin ramas
-  `dev` de larga vida.
+  `dev` de larga vida. `/alinear-proyecto` no es un ticket: va en `main` local
+  (ver "PR por ticket").
 - **Sin ramas apiladas:** si el ticket anterior no está mergeado en `main`,
   pedirle al usuario el merge de su PR antes de empezar el siguiente; no ramar
-  desde otra rama de ticket.
+  desde otra rama de ticket. Lo mismo con commits de `/alinear-proyecto` en
+  `main` local sin pushear (con remoto): primero el push del usuario.
 - **PR por ticket:** al cerrar el ticket, push de su rama y PR asignado al
   usuario, sin preguntar: son la excepción a "acción hacia afuera". En GitHub,
   `gh pr create --assignee @me`; en GitLab, un MR con
@@ -31,8 +33,9 @@ Rigen para Claude Code, Codex y opencode (el bootstrap enlaza este archivo).
   aprueba un PR o MR, ni usa `gh api` o `glab api` para tocar ramas,
   protecciones, secretos o el contenido del repo. Es el estándar de todo
   proyecto: uno que todavía commitea directo en `main` lo declara en su
-  `AGENTS.md` como excepción. Antes del primer push de un proyecto nuevo no
-  hay remoto: no rige.
+  `AGENTS.md` como excepción. Tampoco rige para `/alinear-proyecto` (cambios
+  del harness, no del producto: commits en `main` local, push del usuario) ni
+  antes del primer push de un proyecto nuevo, que no tiene remoto.
 - No commitear archivos ajenos al cambio (stagear por path, no `git add -A` a
   ciegas).
 - Si un commit falla por identidad ausente (`useConfigOnly` está activo), es un

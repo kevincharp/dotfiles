@@ -39,10 +39,10 @@ no lo lleva.
 
 - **El tablero manda** sobre qué trabajo existe y en qué estado; el STATUS,
   sobre dónde quedé. Si no coinciden, gana el tablero.
-- **Ideas, mejoras y bugs son tickets en la columna Todo**, no líneas del
+- **Ideas, mejoras y bugs son tickets en la columna To Do**, no líneas del
   STATUS. Al evaluarlos llevan prioridad (sin prioridad = sin evaluar); si no
   avanzan, se **cierran con una línea de motivo**: el ticket cerrado es el
-  registro de que ya se evaluó. "La lista" de tickets es Todo ordenado por
+  registro de que ya se evaluó. "La lista" de tickets es To Do ordenado por
   prioridad.
 - **El STATUS queda en 20 a 40 líneas:** dónde quedé (ticket, rama y paso),
   lo privado (trabajo, clientes: un issue de un repo público es público),
@@ -64,7 +64,7 @@ Cada repo publicado tiene su tablero, igual en GitHub y en GitLab. No aplica a
 "Trabajo con clientes").
 
 - **Columnas y quién las mueve** (el agente, salvo Done):
-  - **Todo:** lo pendiente.
+  - **To Do:** lo pendiente.
   - **In progress:** al crear la rama del ticket.
   - **In review:** todo lo que espera al usuario: el PR o MR para probar y
     mergear, o una decisión que el agente deja escrita en un comentario del
@@ -78,7 +78,7 @@ Cada repo publicado tiene su tablero, igual en GitHub y en GitLab. No aplica a
 
 | | GitHub | GitLab |
 |---|---|---|
-| Columnas | Campo Status del Project | Listas Open (Todo) y Closed (Done) del Issue Board, más las etiquetas `In progress` e `In review` como listas |
+| Columnas | Campo Status del Project | Listas Open (To Do) y Closed (Done) del Issue Board, más las etiquetas `In progress` e `In review` como listas |
 | Prioridad | Campo Priority | Etiquetas `priority: high`, `priority: medium` y `priority: low` |
 | Tipo | Etiquetas `bug`, `feature`, `task` e `incident` (los tipos de issue nativos son solo de organizaciones); `enhancement` se borra | Las mismas etiquetas |
 | Armado | `gh project copy 4 --source-owner kevincharp` (el Project modelo privado `Project template`: campos, vistas y flujos, sin ítems), `gh project link --repo` y `gh label create --force` (el repo puede traer ya `bug`); el token necesita el permiso `project`. El flujo "Auto-add to project" no se copia: se activa en la web, en Workflows | `glab label create` para todas las etiquetas; las listas del board, con `glab api` |

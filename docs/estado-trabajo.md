@@ -55,7 +55,9 @@ no lo lleva.
 - **En el primer push**, el agente propone los tickets que salen de
   `BACKLOG.local.md` y de Próximo (las marcas `[!]`, `[~]` y `[-]` pasan a
   High, Medium y Low), crea el tablero y los tickets tras la confirmación del
-  usuario, borra el archivo y saca Próximo del STATUS.
+  usuario, borra el archivo y saca Próximo del STATUS. La excepción es el
+  ítem "Alinear con el harness" de `/alinear-proyecto`: queda en
+  `BACKLOG.local.md` también con tablero, y la revisión no lo propone borrar.
 
 ### Plantilla del tablero de proyecto
 

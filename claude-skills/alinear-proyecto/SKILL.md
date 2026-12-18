@@ -58,7 +58,18 @@ Decisiones vigentes de su STATUS), se informa y no se propone.
 ## 2. Elegir
 
 Preguntar cuáles aplicar (selección múltiple). Los 🔴 se aplican de a uno y
-con confirmación aparte. Si el usuario no elige ninguno, terminar acá.
+con confirmación aparte.
+
+Lo que no se elige queda como pendiente en `BACKLOG.local.md`, siempre local
+(también con tablero: es mantenimiento del harness, no trabajo del producto),
+en un solo ítem que se reemplaza en cada corrida:
+`- [-] Alinear con el harness (DD/MM): <ids>`. No entran las excepciones
+declaradas ni lo que dio "no se pudo consultar". Si el archivo no existe, se
+crea con la primera línea `Revisado el AAAA-MM-DD`; si solo tiene este ítem,
+esa fecha se actualiza. Cuando ya no queda nada por alinear, el ítem se borra
+(y el archivo, si no tiene otro).
+
+Si el usuario no elige ninguno, terminar acá, con el ítem anotado.
 
 ## 3. Aplicar
 
@@ -75,8 +86,9 @@ con confirmación aparte. Si el usuario no elige ninguno, terminar acá.
   aparte y sigue "Plantilla del tablero de proyecto" de
   `~/.dotfiles/docs/estado-trabajo.md`. Después, los ítems de
   `BACKLOG.local.md` se proponen como tickets y se crean tras la confirmación;
-  con todos creados, se borra el archivo (confirmarlo: un `*.local` no se
-  recupera), como dice "En el primer push" del mismo doc.
+  con todos creados, se borran del archivo (confirmarlo: un `*.local` no se
+  recupera), como dice "En el primer push" del mismo doc. El ítem "Alinear
+  con el harness" se queda en el archivo.
 
 ## 4. Verificar
 
@@ -94,7 +106,8 @@ del ticket siguiente) y qué espera al primer push (tablero, PR, CI en el
 remoto), con el puntero a "Antes del primer push" de
 `~/.dotfiles/docs/playbook-desarrollo.md`. Los colores de
 arriba son por convención; el riesgo del informe final usa la tabla global
-(con CI, Alto). Lo que no se aplicó queda nombrado en el informe.
+(con CI, Alto). Lo que no se aplicó queda nombrado en el informe y en el ítem
+"Alinear con el harness", que se reescribe con lo que quedó (paso 2).
 
 ## Lo que no hace
 

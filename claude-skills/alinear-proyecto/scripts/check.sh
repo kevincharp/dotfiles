@@ -218,7 +218,10 @@ check_tablero() {
     for l in "${TABLERO_TYPES[@]}"; do
         grep -qxF -- "$l" <<< "$labels" || missing+=("etiqueta $l")
     done
-    [[ -f BACKLOG.local.md ]] && missing+=("BACKLOG.local.md sin pasar a tickets")
+    # El ítem de alineación queda local a propósito (SKILL.md, paso 2).
+    if [[ -f BACKLOG.local.md ]] && awk '/^- / && !/^- (\[.\] )?Alinear con el harness/ { found = 1 } END { exit !found }' BACKLOG.local.md; then
+        missing+=("BACKLOG.local.md sin pasar a tickets")
+    fi
     ((${#missing[@]} == 0)) && return 0
     local out
     out="$(printf '%s; ' "${missing[@]}")"

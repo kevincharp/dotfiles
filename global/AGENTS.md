@@ -154,7 +154,8 @@ Al crear, clonar o publicar por primera vez un proyecto, seguir
 - **Estado:** `STATUS.local.md` lleva solo lo vivo y se lee al empezar la
   sesión. Sin tablero, las ideas van a `BACKLOG.local.md`, que se lee al cerrar
   un tema, cuando Próximo queda vacío, cuando el usuario pregunta qué sigue y
-  antes de anotar una idea; en el primer push pasa al tablero. Estructura y
+  antes de anotar una idea; en el primer push pasa al tablero, salvo el ítem
+  de `/alinear-proyecto`, que queda local. Estructura y
   topes: `~/.dotfiles/docs/estado-trabajo.md`. Al cerrar un tema en el turno (ticket
   mergeado, tarea hecha, decisión tomada, idea descartada), el STATUS se
   actualiza en ese mismo turno. Lo que ya es un ticket del tablero no se

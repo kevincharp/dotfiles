@@ -1,6 +1,6 @@
 ---
 name: alinear-proyecto
-description: Compara el proyecto actual contra las convenciones vigentes del harness de dotfiles (plantillas de ginit, hooks, verify.sh, CI, STATUS, citas que ya no existen), muestra las diferencias por riesgo y aplica solo las que el usuario elija, en una rama y con verificación. Se invoca con /alinear-proyecto.
+description: Compara el proyecto actual contra las convenciones vigentes del harness de dotfiles (plantillas de ginit, hooks, verify.sh, CI, STATUS, tablero, citas que ya no existen), muestra las diferencias por riesgo y aplica solo las que el usuario elija, en una rama y con verificación. Se invoca con /alinear-proyecto.
 disable-model-invocation: true
 ---
 
@@ -39,6 +39,8 @@ de la plantilla. Por nivel:
   - `verify-sh`: si los tests fallan hoy o tardan más de un minuto, cada turno
     queda bloqueado.
   - secciones de `AGENTS.md`/`REVIEW.md`: cambian cómo trabajan los agentes acá.
+  - `tablero`: crea un Project y etiquetas visibles en el remoto; en un repo
+    público, los tickets del backlog quedan públicos.
 - 🔴 **Alto:** toca lo que usan la CI, producción u otras personas (CI, mover
   o borrar archivos versionados). Buscar referencias con `grep` en el código,
   `Jenkinsfile`, la CI y el README antes de proponerlo.
@@ -59,8 +61,15 @@ con confirmación aparte. Si el usuario no elige ninguno, terminar acá.
 - Lo mecánico: `check.sh --apply <id>`. El resto, a mano, partiendo de la
   plantilla de `~/.dotfiles/git/` que nombra el script y completándola con lo
   del proyecto (los `<huecos>` se completan con el usuario, no se inventan).
-- Un commit por convención (`chore: …`, en español). `hooks` y `status` no
-  dejan nada que commitear: son configuración y archivos locales.
+- Un commit por convención (`chore: …`, en español). `hooks`, `status` y
+  `tablero` no dejan nada que commitear: son configuración, archivos locales y
+  cosas del remoto.
+- `tablero` crea cosas en GitHub o GitLab (Project, etiquetas): se confirma
+  aparte y sigue "Plantilla del tablero de proyecto" de
+  `~/.dotfiles/docs/estado-trabajo.md`. Después, los ítems de
+  `BACKLOG.local.md` se proponen como tickets y se crean tras la confirmación;
+  con todos creados, se borra el archivo (confirmarlo: un `*.local` no se
+  recupera), como dice "En el primer push" del mismo doc.
 
 ## 4. Verificar
 

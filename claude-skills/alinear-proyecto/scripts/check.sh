@@ -26,6 +26,7 @@ CONVENTIONS=(
     "verify-sh|2026-11-29|Medio|.claude/verify.sh ejecutable: tests y linter rápidos al cerrar cada turno|a mano: armarlo con los comandos del proyecto; tiene que pasar y tardar poco"
     "ci|2026-11-14|Alto|Workflow de CI que corre los tests (git/ci-github.yml o git/ci-gitlab.yml)|a mano: partir de la plantilla; afecta a quien use el remoto"
     "status|2026-12-09|Bajo|STATUS.local.md con Ahora, Te toca a vos y Decisiones vigentes (Próximo, solo sin tablero)|--apply crea el esqueleto si falta el archivo; si existe, sumar las secciones a mano"
+    "tablero|2026-12-18|Medio|Repo publicado con su tablero según la plantilla (docs/estado-trabajo.md, \"Plantilla del tablero de proyecto\")|a mano y con confirmación (crea cosas en GitHub o GitLab): seguir esa sección; después, BACKLOG.local.md pasa a tickets"
     "refs|2026-12-15|Medio|Las rutas que citan AGENTS.md, CLAUDE.md, REVIEW.md y .claude/rules existen|a mano: corregir o borrar la cita"
 )
 
@@ -165,6 +166,64 @@ apply_status() {
     [[ -f STATUS.local.md ]] && { echo "STATUS.local.md ya existe: completar las secciones a mano" >&2; return 1; }
     { echo "# Estado de $(basename "$PWD")"; echo
       printf '%s\n\n' "## Ahora" "## Te toca a vos" "## Próximo" "## Decisiones vigentes"; } > STATUS.local.md
+}
+
+# Sin remoto no hay tablero (se arma en el primer push). Consulta la API: sin
+# gh o glab autenticado, lo informa como diferencia para que no pase por alineado.
+# Revisa columnas y etiquetas (no el campo Priority ni las listas del board de
+# GitLab), y solo los Projects del dueño del repo.
+TABLERO_TYPES=(bug feature task incident)
+TABLERO_STATUS='To do,In progress,In review,Done'
+check_tablero() {
+    local url missing=() l labels
+    url="$(git remote get-url origin 2>/dev/null)" || return 0
+    # El CRM de clientes tiene su propio tablero (docs/estado-trabajo.md).
+    [[ "$(basename "$url" .git)" == dashboard-clients ]] && return 0
+    if [[ "$url" == *github.com* ]]; then
+        local repo owner board
+        repo="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null)" \
+            || { echo "no se pudo consultar GitHub (¿gh auth con permiso read:project?)"; return 1; }
+        owner="${repo%%/*}"
+        # El enlace se ve desde el Project, no desde el repo.
+        local query='query($o:String!){ repositoryOwner(login:$o) { ... on ProjectV2Owner { projectsV2(first:50) { nodes { closed title field(name:"Status") { ... on ProjectV2SingleSelectField { options { name } } } repositories(first:20) { nodes { nameWithOwner } } } } } } }'
+        local pick='[.data.repositoryOwner.projectsV2.nodes[] | select(.closed | not) | select(any(.repositories.nodes[]; .nameWithOwner == $repo))][0] | if . then "\(.title)|\([.field.options[]?.name] | join(","))" else "" end'
+        board="$(gh api graphql -f o="$owner" -f query="$query" | jq -r --arg repo "$repo" "$pick" 2>/dev/null)" \
+            || { echo "no se pudo consultar los Projects (¿gh auth con permiso read:project?)"; return 1; }
+        if [[ -z "$board" ]]; then
+            missing+=("sin Project enlazado al repo")
+        elif [[ "${board#*|}" != "$TABLERO_STATUS" ]]; then
+            missing+=("columnas de \"${board%%|*}\": ${board#*|}")
+        fi
+        labels="$(gh label list --limit 200 --json name -q '.[].name' 2>/dev/null)" \
+            || { echo "no se pudo consultar las etiquetas de $repo"; return 1; }
+    elif [[ "$url" == *gitlab* ]]; then
+        # El alias SSH por perfil (gitlab.com-<perfil>) no es un host que glab conozca.
+        local host path
+        host="$(sed -E 's#^[a-z]+://##; s#^[^@/]*@##; s#[:/].*##' <<< "$url")"
+        if [[ "$url" == *://* ]]; then
+            path="$(sed -E 's#^[a-z]+://[^/]+/##' <<< "$url")"
+        else
+            path="${url#*:}"
+        fi
+        path="${path%/}"; path="${path%.git}"
+        [[ "$host" == gitlab.com-* ]] && host=gitlab.com
+        labels="$(GITLAB_HOST="$host" glab label list -R "$path" --per-page 100 --output json 2>/dev/null | jq -r '.[].name' 2>/dev/null)" \
+            || { echo "no se pudo consultar GitLab (¿glab auth en $host con la cuenta de este repo?)"; return 1; }
+        for l in "In progress" "In review" "priority: high" "priority: medium" "priority: low"; do
+            grep -qxF -- "$l" <<< "$labels" || missing+=("etiqueta $l")
+        done
+    else
+        return 0
+    fi
+    for l in "${TABLERO_TYPES[@]}"; do
+        grep -qxF -- "$l" <<< "$labels" || missing+=("etiqueta $l")
+    done
+    [[ -f BACKLOG.local.md ]] && missing+=("BACKLOG.local.md sin pasar a tickets")
+    ((${#missing[@]} == 0)) && return 0
+    local out
+    out="$(printf '%s; ' "${missing[@]}")"
+    echo "${out%; }"
+    return 1
 }
 
 # Citas entre comillas invertidas con forma de ruta: con extensión o barra

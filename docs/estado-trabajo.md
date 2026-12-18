@@ -35,22 +35,57 @@ no lo lleva.
 - El hook `read-status.sh` avisa al abrir o compactar si se pasa de esos topes
   o si "Ahora" tiene más de 3 ítems.
 
-## Con tablero (proyectos publicados en GitHub)
+## Con tablero (proyectos publicados en GitHub o GitLab)
 
 - **El tablero manda** sobre qué trabajo existe y en qué estado; el STATUS,
   sobre dónde quedé. Si no coinciden, gana el tablero.
-- **Ideas, mejoras y bugs son tickets en la columna Backlog**, no líneas del
-  STATUS. Si avanza, pasa a Listo; si no avanza, se **cierra con una línea de
-  motivo**: el ticket cerrado es el registro de que ya se evaluó.
+- **Ideas, mejoras y bugs son tickets en la columna Todo**, no líneas del
+  STATUS. Al evaluarlos llevan prioridad (sin prioridad = sin evaluar); si no
+  avanzan, se **cierran con una línea de motivo**: el ticket cerrado es el
+  registro de que ya se evaluó. "La lista" de tickets es Todo ordenado por
+  prioridad.
 - **El STATUS queda en 20 a 40 líneas:** dónde quedé (ticket, rama y paso),
   lo privado (trabajo, clientes: un issue de un repo público es público),
-  y las decisiones y salvedades del proyecto o de la máquina.
+  y las decisiones y salvedades del proyecto o de la máquina. "Te toca a vos"
+  lleva solo lo que no es un ticket (una acción en la máquina, algo privado);
+  lo de un ticket está en In review.
 - Sin tablero (los dotfiles, o un proyecto antes de su primer push), el
   backlog vive en `BACKLOG.local.md` y se evalúa igual: pasa a Próximo o se
   borra.
 - **En el primer push**, el agente propone los tickets que salen de
-  `BACKLOG.local.md` y de Próximo, los crea tras la confirmación del usuario,
-  borra el archivo y saca Próximo del STATUS.
+  `BACKLOG.local.md` y de Próximo (las marcas `[!]`, `[~]` y `[-]` pasan a
+  High, Medium y Low), crea el tablero y los tickets tras la confirmación del
+  usuario, borra el archivo y saca Próximo del STATUS.
+
+### Plantilla del tablero de proyecto
+
+Cada repo publicado tiene su tablero, igual en GitHub y en GitLab. No aplica a
+`dashboard-clients`, que es el CRM de clientes (`playbook-desarrollo.md`,
+"Trabajo con clientes").
+
+- **Columnas y quién las mueve** (el agente, salvo Done):
+  - **Todo:** lo pendiente.
+  - **In progress:** al crear la rama del ticket.
+  - **In review:** todo lo que espera al usuario: el PR o MR para probar y
+    mergear, o una decisión que el agente deja escrita en un comentario del
+    issue.
+  - **Done:** el issue se cierra al mergear el PR o MR (`Closes #n`).
+- **Prioridad:** High (rojo), Medium (amarillo) y Low (verde).
+- **Tipo:** Bug, Feature, Task e Incident (algo roto en producción).
+- **Asignación:** todo issue y todo PR o MR, al usuario: `--assignee @me` en
+  `gh`; en `glab`, su nombre de usuario.
+
+| | GitHub | GitLab |
+|---|---|---|
+| Columnas | Campo Status del Project | Listas Open (Todo) y Closed (Done) del Issue Board, más las etiquetas `In progress` e `In review` como listas |
+| Prioridad | Campo Priority | Etiquetas `priority: high`, `priority: medium` y `priority: low` |
+| Tipo | Etiquetas `bug`, `feature`, `task` e `incident` (los tipos de issue nativos son solo de organizaciones); `enhancement` se borra | Las mismas etiquetas |
+| Armado | `gh project copy` del Project modelo privado `Project template` (campos y vistas, sin ítems), `gh project link --repo` y `gh label create --force` (el repo ya trae `bug`); el token necesita el permiso `project` | `glab label create` para todas las etiquetas; las listas del board, con `glab api` |
+| Cada issue | `gh project item-add` y Status/Priority con `gh project item-edit` | Etiquetas al crearlo; al cambiar de estado o prioridad se saca la anterior (`glab issue update --unlabel`) |
+
+Las etiquetas con `::` de GitLab (una sola por issue) son de los planes
+pagos: en Free es el agente el que evita que un issue quede con dos estados o
+dos prioridades.
 
 ## Backlog sin tablero (`BACKLOG.local.md`)
 

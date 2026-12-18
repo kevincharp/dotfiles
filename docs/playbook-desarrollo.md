@@ -30,7 +30,7 @@ cero no existe: lo que sí existe es esta línea, y sin ella el pulido no para.
 
 ## Backlog
 
-Columna Backlog del tablero (un ticket por idea) o, sin tablero,
+Columna Todo del tablero (un ticket por idea) o, sin tablero,
 `BACKLOG.local.md`: ahí anoto todo lo que se me ocurre mientras trabajo: mejoras, refactors,
 diagramas, documentación. No se hace ahora; se revisa al cerrar el ticket o el
 fin de semana.
@@ -108,7 +108,7 @@ costó un 15% más y ahorró 3,5 de 22 minutos en dos tickets chicos):
    del `AGENTS.md`: sin eso, el `verifier` termina releyendo el código.
 9. Seguir con la especificación y los tickets. Al armarlos, marcar cuál es el
    último del MVP (la versión más chica que ya le sirve a alguien): un milestone
-   `MVP` si van como GitHub Issues, o una marca en el ticket si son archivos.
+   `MVP` si van como issues (GitHub o GitLab), o una marca en el ticket si son archivos.
 
 En un proyecto ya iniciado no hay entrevista sobre la idea: el agente lee el
 código, informa el stack que ya tiene y propone cambios sin aplicarlos hasta que
@@ -138,6 +138,10 @@ El primer push se hace cuando se cumple todo esto:
    huellas de `.gitleaksignore` llevan el hash del commit: tras aplanar se
    regeneran.
 8. **Identidad** del perfil correcto en el commit, y remoto con `gremote`.
+
+Después del push, con la confirmación del usuario, el tablero sale de la
+plantilla de [`estado-trabajo.md`](estado-trabajo.md) ("Plantilla del tablero
+de proyecto") y se cargan los tickets del backlog.
 
 Excepción: si alguien más tiene que trabajar en el proyecto antes del MVP, se
 pushea antes, con los puntos 2 a 8; desde entonces rige el PR por ticket.

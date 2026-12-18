@@ -70,7 +70,8 @@ Cada repo publicado tiene su tablero, igual en GitHub y en GitLab. No aplica a
     mergear, o una decisión que el agente deja escrita en un comentario del
     issue.
   - **Done:** el issue se cierra al mergear el PR o MR (`Closes #n`).
-- **Prioridad:** High (rojo), Medium (amarillo) y Low (verde).
+- **Prioridad:** High (rojo), Medium (amarillo) y Low (verde); un ticket nuevo
+  entra en Low, salvo que el usuario diga otra.
 - **Tipo:** Bug, Feature, Task e Incident (algo roto en producción).
 - **Asignación:** todo issue y todo PR o MR, al usuario: `--assignee @me` en
   `gh`; en `glab`, su nombre de usuario.
@@ -80,7 +81,7 @@ Cada repo publicado tiene su tablero, igual en GitHub y en GitLab. No aplica a
 | Columnas | Campo Status del Project | Listas Open (Todo) y Closed (Done) del Issue Board, más las etiquetas `In progress` e `In review` como listas |
 | Prioridad | Campo Priority | Etiquetas `priority: high`, `priority: medium` y `priority: low` |
 | Tipo | Etiquetas `bug`, `feature`, `task` e `incident` (los tipos de issue nativos son solo de organizaciones); `enhancement` se borra | Las mismas etiquetas |
-| Armado | `gh project copy` del Project modelo privado `Project template` (campos y vistas, sin ítems), `gh project link --repo` y `gh label create --force` (el repo ya trae `bug`); el token necesita el permiso `project` | `glab label create` para todas las etiquetas; las listas del board, con `glab api` |
+| Armado | `gh project copy 4 --source-owner kevincharp` (el Project modelo privado `Project template`: campos, vistas y flujos, sin ítems), `gh project link --repo` y `gh label create --force` (el repo puede traer ya `bug`); el token necesita el permiso `project`. El flujo "Auto-add to project" no se copia: se activa en la web, en Workflows | `glab label create` para todas las etiquetas; las listas del board, con `glab api` |
 | Cada issue | `gh project item-add` y Status/Priority con `gh project item-edit` | Etiquetas al crearlo; al cambiar de estado o prioridad se saca la anterior (`glab issue update --unlabel`) |
 
 Las etiquetas con `::` de GitLab (una sola por issue) son de los planes

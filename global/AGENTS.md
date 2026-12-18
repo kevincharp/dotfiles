@@ -21,13 +21,18 @@ Rigen para Claude Code, Codex y opencode (el bootstrap enlaza este archivo).
 - **Sin ramas apiladas:** si el ticket anterior no está mergeado en `main`,
   pedirle al usuario el merge de su PR antes de empezar el siguiente; no ramar
   desde otra rama de ticket.
-- **PR por ticket:** al cerrar el ticket, push de su rama y PR con
-  `gh pr create`, sin preguntar: son la excepción a "acción hacia afuera". El
-  cuerpo lleva qué cambió y `Closes #n` si hay issue; en repos públicos, nunca
-  rutas del vault, de `~/.env` ni claves. El merge lo hace el usuario: el
-  agente nunca mergea ni aprueba un PR, ni escribe en el repo con `gh api`.
-  Si el remoto no es GitHub, deja la rama pusheada y avisa. Antes del primer push de un proyecto nuevo no hay remoto:
-  no rige.
+- **PR por ticket:** al cerrar el ticket, push de su rama y PR asignado al
+  usuario, sin preguntar: son la excepción a "acción hacia afuera". En GitHub,
+  `gh pr create --assignee @me`; en GitLab, un MR con
+  `glab mr create --assignee <usuario>` (el usuario, de `glab auth status`);
+  con otro host, deja la rama pusheada y avisa. El cuerpo lleva qué cambió y
+  `Closes #n` si hay issue; en repos públicos, nunca rutas del vault, de
+  `~/.env` ni claves. El merge lo hace el usuario: el agente nunca mergea ni
+  aprueba un PR o MR, ni usa `gh api` o `glab api` para tocar ramas,
+  protecciones, secretos o el contenido del repo. Es el estándar de todo
+  proyecto: uno que todavía commitea directo en `main` lo declara en su
+  `AGENTS.md` como excepción. Antes del primer push de un proyecto nuevo no
+  hay remoto: no rige.
 - No commitear archivos ajenos al cambio (stagear por path, no `git add -A` a
   ciegas).
 - Si un commit falla por identidad ausente (`useConfigOnly` está activo), es un

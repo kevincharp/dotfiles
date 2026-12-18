@@ -194,6 +194,8 @@ check_tablero() {
         elif [[ "${board#*|}" != "$TABLERO_STATUS" ]]; then
             missing+=("columnas de \"${board%%|*}\": ${board#*|}")
         fi
+        [[ -n "$board" && "${board%%|*}" != "${repo#*/}" ]] \
+            && missing+=("el Project se llama \"${board%%|*}\" y no ${repo#*/}")
         # En GitHub el tipo es el tipo de issue nativo (de la cuenta o la organización).
         types="$(gh api graphql -f r="${repo#*/}" -f o="$owner" -f query='query($o:String!,$r:String!){ repository(owner:$o, name:$r) { issueTypes(first:50) { nodes { name isEnabled } } } }' --jq '.data.repository.issueTypes.nodes[] | select(.isEnabled) | .name' 2>/dev/null)" \
             || { echo "no se pudo consultar los tipos de issue de $repo"; return 1; }

@@ -170,7 +170,7 @@ cliente es un ticket nuevo en `dashboard-clients`.
 - **El campo Propuesta** (Pendiente, Aprobada, Rechazada, Cancelada) dice cómo
   terminó. Con Aprobada se crea la tarea de crear el repo del proyecto; con
   Rechazada o Cancelada el cliente se cierra.
-- **El estado** se ve en el project "Dashboard Clients", en cuatro columnas: Por
+- **El estado** se ve en el project `dashboard-clients`, en cuatro columnas: Por
   hacer, En curso (me toca a mí), Esperando (le toca al cliente) y Hecho. Cambia
   solo: el primer paso cerrado lo pasa a En curso, enviar la propuesta a
   Esperando, y crear el repo (o rechazar o cancelar) a Hecho. Lo hace un

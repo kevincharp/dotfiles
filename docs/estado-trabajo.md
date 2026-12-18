@@ -63,7 +63,8 @@ no lo lleva.
 
 Cada repo publicado tiene su tablero, igual en GitHub y en GitLab. No aplica a
 `dashboard-clients`, que es el CRM de clientes (`playbook-desarrollo.md`,
-"Trabajo con clientes").
+"Trabajo con clientes"). El tablero se llama como el repo, en minúsculas
+y con guiones (`la-casita-yoga`); el CRM también sigue esa regla.
 
 - **Columnas y quién las mueve** (el agente, salvo Done):
   - **To do:** lo pendiente.
@@ -83,7 +84,7 @@ Cada repo publicado tiene su tablero, igual en GitHub y en GitLab. No aplica a
 | Columnas | Campo Status del Project | Listas Open (To do) y Closed (Done) del Issue Board, más las etiquetas `In progress` e `In review` como listas |
 | Prioridad | Campo Priority | Etiquetas `priority: high`, `priority: medium` y `priority: low` |
 | Tipo | Tipo de issue nativo (`gh issue create --type Bug`), de la cuenta o la organización dueña; un tipo que falta se crea una vez en su configuración web (Issue types) y sirve para todos sus repos. Las etiquetas `bug` y `enhancement` que trae el repo se borran, con confirmación y después de pasar sus issues al tipo (`gh issue edit --type`) | Etiquetas `bug`, `feature`, `task` e `incident` |
-| Armado | `gh project copy 4 --source-owner kevincharp` (el Project modelo privado `Project template`: campos, vistas y flujos, sin ítems) y `gh project link --repo`; el token necesita el permiso `project`. El flujo "Auto-add to project" no se copia: se activa en la web, en Workflows, con el filtro `is:issue,pr is:open` (GitHub propone `label:bug` de más). En Settings del Project, "Default repository" = el repo (donde se crean los issues desde el tablero) | `glab label create` para todas las etiquetas; las listas del board, con `glab api` |
+| Armado | `gh project copy 4 --source-owner kevincharp` (el Project modelo privado `project-template`: campos, vistas y flujos, sin ítems) y `gh project link --repo`; el token necesita el permiso `project`. El flujo "Auto-add to project" no se copia: se activa en la web, en Workflows, con el filtro `is:issue,pr is:open` (GitHub propone `label:bug` de más). En Settings del Project, "Default repository" = el repo (donde se crean los issues desde el tablero) | `glab label create` para todas las etiquetas; las listas del board, con `glab api` |
 | Cada issue | `gh project item-add` y Status/Priority con `gh project item-edit` | Etiquetas al crearlo; al cambiar de estado o prioridad se saca la anterior (`glab issue update --unlabel`) |
 
 Las etiquetas con `::` de GitLab (una sola por issue) son de los planes

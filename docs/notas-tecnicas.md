@@ -506,3 +506,13 @@ espera nada, y `command.run` no tiene ese límite: por eso el comando abría.
 Arreglo: abrir el panel primero y cargar git y archivos en segundo plano. Para
 diagnosticar un atajo que "no hace nada": buscar `hook skipped` en el log.
 `Alt+F` queda descartada: la usa Claude Code para mover el cursor.
+
+## Bedrock desde opencode: el prefijo del inference profile
+
+Probado el 20/12/2026 con un modelo de OpenAI en Bedrock: el ID sin prefijo
+(`amazon-bedrock/openai.<modelo>`) responde que el modelo no existe, y con
+`global.` o `us.` adelante funciona. Si un modelo aparece en
+`aws bedrock list-foundation-models` pero "no existe" al llamarlo, probar con
+el prefijo del inference profile (`global.`, `us.`, `eu.`…). Que un modelo
+figure en la lista tampoco prueba acceso: un deny en la política del rol
+recién aparece al invocarlo.

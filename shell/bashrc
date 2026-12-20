@@ -1771,6 +1771,10 @@ update-all() {
         echo "==> npm (paquetes globales, p.ej. codex)"
         npm update -g
     fi
+    if command -v opencode &>/dev/null; then
+        echo "==> opencode"
+        opencode upgrade
+    fi
     # 'claude update' no hace nada si ya esta al dia.
     if command -v claude &>/dev/null; then
         echo "==> claude (Claude Code)"
@@ -1819,7 +1823,7 @@ update-all() {
         fi
     fi
     echo "Listo. Nota: lazyssh y lazysql (binarios GitHub) y los instalados por curl"
-    echo "(oh-my-posh, zoxide, opencode) se actualizan aparte."
+    echo "(oh-my-posh, zoxide) se actualizan aparte."
     _new_fedora_notice
 }
 

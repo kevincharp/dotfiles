@@ -49,6 +49,10 @@ Una función o alias que se toque en un shell **se replica en los otros**:
 
 ## Arquitectura
 
+- **Harness portable:** núcleo (reglas, agentes, skills, seguridad, estado de
+  trabajo) independiente de la herramienta y del modelo; un adaptador por herramienta
+  (Claude Code, opencode). Algo nuevo del harness se ubica según
+  [`docs/harness-portable.md`](docs/harness-portable.md).
 - **Dos repos:** este es el **público**. Lo sensible (claves SSH, identidades git,
   tokens) vive en `dotfiles-vault` (privado), referenciado vía `$VAULT_DIR`.
 - **`bootstrap.sh`** (Linux) / **`bootstrap.ps1`** (Windows): instalan paquetes y
@@ -86,7 +90,7 @@ regla nueva de área va a su archivo, no acá.
 | `install.ps1` (ASCII puro, PowerShell 5.1) | [`.claude/rules/install-ps1.md`](.claude/rules/install-ps1.md) | `install.ps1` |
 | dconf: Ptyxis y GNOME | [`.claude/rules/gnome-dconf.md`](.claude/rules/gnome-dconf.md) | `gnome/**`, `terminal/**` |
 | Ulauncher / Flow Launcher | [`.claude/rules/launcher.md`](.claude/rules/launcher.md) | `ulauncher/**`, `flowlauncher/**`, `gnome/media-keys.dconf` |
-| Claude Code, plugins y skills | [`.claude/rules/claude-code.md`](.claude/rules/claude-code.md) | `.claude/**`, `.claude-plugin/**`, `claude-skills/**`, `docs/agent-skills-catalogo.md`, `AGENTS.md`, `global/**`, `orchestrator/**` |
+| Claude Code, plugins y skills | [`.claude/rules/claude-code.md`](.claude/rules/claude-code.md) | `.claude/**`, `.claude-plugin/**`, `claude-skills/**`, `docs/agent-skills-catalogo.md`, `docs/harness-portable.md`, `AGENTS.md`, `global/**`, `orchestrator/**` |
 | Mods (paneles de Claude Code) | [`.claude/rules/mods.md`](.claude/rules/mods.md) | `claude-skills/*/hooks/**` |
 | Emojis a color en Chrome | [`.claude/rules/fontconfig.md`](.claude/rules/fontconfig.md) | `fontconfig/**` |
 | Override del `.desktop` de Chrome | [`.claude/rules/chrome-predeterminado.md`](.claude/rules/chrome-predeterminado.md) | `bootstrap.sh`, `uninstall.sh` |

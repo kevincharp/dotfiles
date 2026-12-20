@@ -7,6 +7,7 @@ paths:
   - "AGENTS.md"
   - "global/**"
   - "orchestrator/**"
+  - "docs/harness-portable.md"
 ---
 
 # Claude Code (`.claude/`)
@@ -62,7 +63,7 @@ las trampas.
 - **Los plugins viajan solos:** `/plugin marketplace add` y `/plugin install`
   escriben `extraKnownMarketplaces` y `enabledPlugins` en `settings.json`, o
   sea en el archivo versionado. Las skills de `~/.claude/skills/` **no** se
-  versionan: lo portable va como plugin.
+  versionan: lo que viaja entre máquinas va como plugin.
 - **`.claude-plugin/marketplace.json` es un marketplace envoltorio** para repos
   que no publican el suyo:
   - un `SKILL.md` en la raíz del repo alcanza;

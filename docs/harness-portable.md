@@ -1,0 +1,80 @@
+# Harness portable
+
+El harness es la carrocería y el modelo es el cerebro: las reglas, los
+agentes, las skills, la seguridad y el estado de trabajo tienen que andar con
+cualquier herramienta de agentes (Claude Code, opencode, la que venga) y con
+cualquier modelo (Claude, GPT, uno local). Decidido el 20/12/2026.
+
+## Dos capas
+
+| Capa | Qué es | Regla |
+|---|---|---|
+| **Núcleo** | Lo que define cómo trabajamos | Una sola fuente, escrita sin depender de una herramienta ni de un modelo |
+| **Adaptador** | Cómo cada herramienta carga el núcleo | Uno por herramienta; se apoya en el núcleo, nunca al revés |
+
+- El **modelo** no va en el núcleo: cada adaptador elige el cerebro de cada
+  agente (el `reviewer` con un modelo, el `builder` con otro).
+- La **seguridad** es núcleo en dos partes: la política (qué rutas y comandos
+  se niegan) y los scripts que la aplican. Cada adaptador traduce la política
+  a sus permisos nativos y llama a los scripts antes de ejecutar. Una
+  herramienta que no pueda hacer las dos cosas no se usa en el trabajo.
+- Lo **exclusivo de una herramienta** (mods, auto mode, mensajes entre
+  sesiones) es un extra del adaptador: nada del núcleo depende de eso.
+- Un **modelo local** entra por un adaptador que lo soporte (opencode habla
+  con Ollama o LM Studio), sin tocar el núcleo.
+
+Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
+**Codex** solo comparte `global/AGENTS.md` y no tiene adaptador por ahora.
+
+## Inventario
+
+| Pieza | Núcleo | Claude Code | opencode |
+|---|---|---|---|
+| Reglas globales | `global/AGENTS.md` | Enlace como `~/.claude/CLAUDE.md` | Enlace como `~/.config/opencode/AGENTS.md` (bootstrap) |
+| Reglas del proyecto | `AGENTS.md` de cada repo | Lo lee | Lo lee |
+| Reglas por área | `.claude/rules/*.md` (contenido) | Carga por `paths:` | A mano: la tabla de `AGENTS.md` dice qué archivo leer antes de tocar un área |
+| Docs de proceso | `docs/` (`playbook-desarrollo`, `estado-trabajo`, `sesiones`, `worktrees`, `proyecto-nuevo`) | Punteros desde el global | Igual |
+| Agentes | El molde: [`docs/molde-agente.md`](molde-agente.md) | `.claude/agents/*.md` (con `model` y herramientas) | Agentes con `model` propio: pendiente |
+| Skills propias | `claude-skills/*/SKILL.md` | Plugins del marketplace | Apuntar a `claude-skills/`: pendiente |
+| Skills de terceros | — | Plugins (`mattpocock-skills`, marketplace) | Sin camino todavía |
+| Plantillas de proyecto | `git/` y `/alinear-proyecto` (`scripts/check.sh`) | Skill | Igual que las skills propias |
+| Política de seguridad | Rutas y comandos negados (hoy en `permissions.deny`) | `permissions.deny` | Config de permisos: pendiente |
+| Bloqueo de comandos | `.claude/hooks/block-commands.sh` | Hook `PreToolUse` | Plugin antes de cada herramienta: pendiente |
+| Sensor de secretos | `git/hooks/pre-commit` | Igual (es de git) | Igual (es de git) |
+| Agente `security` | Su rol en el molde | `.claude/agents/security.md` | Pendiente, como los demás agentes |
+| Guías de seguridad | — | `security-guidance`, `blast-radius` (mod) | Sin equivalente conocido |
+| Estado al arrancar | `STATUS.local.md` | `.claude/hooks/read-status.sh` (`SessionStart`) | `instructions` de la config: pendiente |
+| Verificación al cerrar | `.claude/verify.sh` de cada repo | `.claude/hooks/verify-on-stop.sh` (`Stop`, frena el cierre) | Al quedar quieta la sesión: pendiente |
+| Formato al editar | `.claude/hooks/format.sh` | Hook `PostToolUse` | Pendiente |
+| Sesión orquestadora | `orchestrator/AGENTS.md` | `orchestrator/CLAUDE.md` | Pendiente |
+| MCP | Lista de servidores que usamos | `~/.claude.json` (sin versionar) y conectores de claude.ai | Config propia: pendiente |
+| Statusline | — | `.claude/statusline.sh` | Pendiente de investigar |
+| Mods (paneles) | — | `claude-skills/*/hooks/` | Pendiente de investigar |
+| Avisos de plugins | — | `.claude/hooks/plugin-updates.sh` (`SessionStart`) | No aplica |
+| Mensajes entre sesiones | Pedido listo para pegar (`docs/sesiones.md`) | `SendMessage` | Pegar el pedido a mano |
+| Auto mode | — | Nativo | Sin equivalente conocido |
+
+## Deuda conocida
+
+- Todos los scripts de `.claude/hooks/` hablan hoy el protocolo de hooks de
+  Claude Code: leen `.tool_input` del JSON de stdin, bloquean con `exit 2`, y
+  `verify-on-stop.sh` y `read-status.sh` usan variables propias
+  (`stop_hook_active`, `CLAUDE_PROJECT_DIR`). Falta separar la lógica (qué se
+  bloquea, qué se verifica, los topes del STATUS) del gancho para que otro
+  adaptador la llame.
+- El núcleo todavía nombra herramientas de Claude Code: `SendMessage` en
+  `global/AGENTS.md`, y `SendMessage` y `ListAgents` en `docs/sesiones.md` y
+  `orchestrator/AGENTS.md`.
+
+## Uso por contexto
+
+- **Personal:** Claude Code con la suscripción propia.
+- **Trabajo:** opencode con los modelos de Bedrock de la empresa, cuando su
+  adaptador tenga la seguridad del núcleo.
+
+## Al sumar algo al harness
+
+- Si es una regla, un rol de agente, una skill o un chequeo de seguridad, va
+  al núcleo, escrito sin depender de una herramienta.
+- Si solo existe en una herramienta, va a su adaptador y se anota en la tabla
+  de arriba qué hace la otra (o que no tiene equivalente).

@@ -71,6 +71,9 @@ Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
 - **Personal:** Claude Code con la suscripción propia.
 - **Trabajo:** opencode con los modelos de Bedrock de la empresa, cuando su
   adaptador tenga la seguridad del núcleo.
+- Los dos adaptadores se mantienen a la par: un cambio del núcleo se prueba en
+  los dos. Pasar todo a una sola herramienta (o sumar otra suscripción, como
+  Codex) se decide después de usar opencode en serio, sin tocar el núcleo.
 
 ## Al sumar algo al harness
 

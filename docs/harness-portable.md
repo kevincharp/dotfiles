@@ -124,6 +124,20 @@ Como `claude` y `claude-smg`, la cuenta se elige al abrir, sin importar la carpe
   renueva el login de AWS si venció. Ese archivo es local de cada PC (datos de la
   empresa): `model`, los modelos de los agentes, y `profile` y `region` en
   `providers.amazon-bedrock.settings`.
+- La cuenta del trabajo muestra solo Bedrock (`provider.use` en sus `policies`) y,
+  de Bedrock, solo los modelos probados: el catálogo de opencode lista todos los
+  que existen, no los que la cuenta tiene habilitados. Sin filtro por patrón, el
+  resto lleva `disabled: true`; un modelo nuevo del catálogo aparece hasta volver
+  a generarlos (en `KEEP`, los que quedan):
+
+  ```bash
+  C=~/.config/opencode-smg/opencode.json
+  KEEP='^global\.(openai\.gpt-6\.3-astra|anthropic\.claude-(sonnet|haiku)-5-5)$'
+  ids=$(OPENCODE_CONFIG=$C opencode models | sed -n 's#^amazon-bedrock/##p')
+  jq --arg ids "$ids" --arg keep "$KEEP" '.providers["amazon-bedrock"].models =
+    ($ids | split("\n") | map(select(length > 0 and (test($keep) | not)))
+     | map({(.): {disabled: true}}) | add)' "$C" > "$C.tmp" && mv "$C.tmp" "$C"
+  ```
 - Las reglas, los agentes y las prohibiciones son los mismos en las dos cuentas.
 - Un modelo por defecto o por agente para la cuenta personal iría en otro archivo
   local, nunca en la config global del repo.

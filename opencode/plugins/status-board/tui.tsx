@@ -58,10 +58,12 @@ export default Plugin.define({
         ),
       now: async () => Date.now(),
       toast: async (message) => context.ui.toast.show({ message }),
-      // opencode no distingue lo tipeado de lo leído de un archivo: todo va como prompt. "queue" espera
-      // a que la sesión quede libre, como $.prompt.submit; el valor por defecto ("steer") cambia la tarea en curso.
-      submit: async (text) => {
-        await context.client.session.prompt({ sessionID: panel?.sessionID ?? "", text, delivery: "queue" })
+      // Lo leído de archivos que editan agentes va como mensaje sintético, no del usuario (como sin asUser en
+      // Claude Code). "queue" espera a que la sesión quede libre; el valor por defecto ("steer") corta la tarea.
+      submit: async (text, asUser) => {
+        const sessionID = panel?.sessionID ?? ""
+        if (asUser) await context.client.session.prompt({ sessionID, text, delivery: "queue" })
+        else await context.client.session.synthetic({ sessionID, text, description: "status-board", delivery: "queue" })
       },
       board: async () => board(),
       update: async (change) => {

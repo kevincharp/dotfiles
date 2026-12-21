@@ -1,10 +1,19 @@
 ---
 paths:
   - "claude-skills/*/hooks/**"
+  - "claude-skills/*/core/**"
+  - "opencode/plugins/status-board/**"
 ---
 
-# Mods (`claude-skills/*/hooks/`)
+# Mods (`claude-skills/*/hooks/`, `core/` y sus adaptadores de opencode)
 
+- **Un panel, dos herramientas:** la lógica y el dibujo van en
+  `claude-skills/<mod>/core/` (dentro del plugin: Claude Code copia solo esa
+  carpeta), sin `$` ni Solid; la E/S pasa por la interfaz `Host`. El dibujo es
+  un árbol neutro (`core/tree.ts`): un cambio visual se hace en `core/view.ts`
+  y se ve en las dos. `hooks/register.tsx` (Claude Code) y
+  `opencode/plugins/<mod>/tui.tsx` (opencode) son adaptadores finos; algo nuevo
+  en el vocabulario del árbol se suma a los dos.
 - **Atajos (`ui.key`): 50 ms en total por pulsación**, llamadas a la API
   incluidas. El handler abre o cierra el panel y nada más: cargar archivos o
   correr `git` va después, sin esperarlo. Un `ui.key` sin matcher corre en

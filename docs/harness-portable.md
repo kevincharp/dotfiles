@@ -34,14 +34,14 @@ Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
 | Reglas del proyecto | `AGENTS.md` de cada repo | Lo lee | Lo lee |
 | Reglas por área | `.claude/rules/*.md` (contenido) | Carga por `paths:` | A mano: la tabla de `AGENTS.md` dice qué archivo leer antes de tocar un área |
 | Docs de proceso | `docs/` (`playbook-desarrollo`, `estado-trabajo`, `sesiones`, `worktrees`, `proyecto-nuevo`) | Punteros desde el global | Igual |
-| Agentes | El molde: [`docs/molde-agente.md`](molde-agente.md) | `.claude/agents/*.md` (con `model` y herramientas) | Agentes con `model` propio: pendiente |
+| Agentes | El molde: [`docs/molde-agente.md`](molde-agente.md) | `.claude/agents/*.md` (con `model` y herramientas): el texto se edita acá | `opencode/agents/*.md`, generados con `opencode/build-agents.sh`; el modelo, en la config de cada carpeta |
 | Skills propias | `claude-skills/*/SKILL.md` | Plugins del marketplace | Apuntar a `claude-skills/`: pendiente |
 | Skills de terceros | — | Plugins (`mattpocock-skills`, marketplace) | Sin camino todavía |
 | Plantillas de proyecto | `git/` y `/alinear-proyecto` (`scripts/check.sh`) | Skill | Igual que las skills propias |
 | Política de seguridad | Rutas y comandos negados (hoy en `permissions.deny`) | `permissions.deny` | `policies` de `opencode/opencode.jsonc` (`test-bootstrap.sh` compara las dos listas) |
 | Bloqueo de comandos | `harness/check-command.sh` | `.claude/hooks/block-commands.sh` (`PreToolUse`) | `opencode/plugins/harness-guard` (`execute.before`), enlazado por el bootstrap |
 | Sensor de secretos | `git/hooks/pre-commit` | Igual (es de git) | Igual (es de git) |
-| Agente `security` | Su rol en el molde | `.claude/agents/security.md` | Pendiente, como los demás agentes |
+| Agente `security` | Su rol en el molde | `.claude/agents/security.md` | `opencode/agents/security.md` |
 | Guías de seguridad | — | `security-guidance`, `blast-radius` (mod) | Sin equivalente conocido |
 | Estado al arrancar | `STATUS.local.md` y `harness/status-context.sh` | `.claude/hooks/read-status.sh` (`SessionStart`) | `instructions` de `opencode/opencode.jsonc`, sin los avisos de topes |
 | Verificación al cerrar | `.claude/verify.sh` de cada repo y `harness/verify-project.sh` | `.claude/hooks/verify-on-stop.sh` (`Stop`, frena el cierre) | Al quedar quieta la sesión: pendiente |
@@ -68,9 +68,8 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
 
 ## Deuda conocida
 
-- El núcleo todavía nombra herramientas de Claude Code: `SendMessage` en
-  `global/AGENTS.md`, y `SendMessage` y `ListAgents` en `docs/sesiones.md` y
-  `orchestrator/AGENTS.md`.
+- El núcleo todavía nombra herramientas de Claude Code: `SendMessage` y
+  `ListAgents` en `docs/sesiones.md` y `orchestrator/AGENTS.md`.
 
 ## Uso por contexto
 
@@ -88,14 +87,19 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
 | `policies` (`~/.config/opencode/opencode.jsonc`) | Rutas de secretos y comandos fijos (merge, push a `main`) | No: gana la config más amplia |
 | Plugin `harness-guard` | Lo mismo escrito de otras formas, y las reglas de `check-command.sh` | Sí, con `"-harness-guard"` en `plugins` |
 
-- La herramienta `grep` sobre `~/.env` o sobre todo el home la frena solo el
-  plugin. Si no carga (por ejemplo, tras actualizar opencode), opencode sigue sin
+- La herramienta `grep` sobre un archivo suelto (`~/.env`, `~/.netrc`, `~/.npmrc`…),
+  sobre todo el home, `~/.config` o `~/.claude` la frena solo el plugin. Si no carga (por ejemplo, tras actualizar opencode), opencode sigue sin
   él: después de actualizar, probar que un `grep` sobre `~` se bloquee.
 - La config global es un enlace a este repo público: los MCP y los modelos nunca
   van ahí (`opencode mcp add` global guarda sus tokens). Van en la config de la
   carpeta o del proyecto; `test-bootstrap.sh` falla si aparece otra clave.
-- También se niegan el `.env` de otro proyecto por ruta absoluta y
-  `ssh -i ~/.ssh/clave` (usar un alias de `~/.ssh/config`).
+- También se niegan el `.env` de otro proyecto por ruta absoluta,
+  `ssh -i ~/.ssh/clave` (usar un alias de `~/.ssh/config`), `kubectl --kubeconfig`
+  con la ruta de `~/.kube` y un commit que nombre uno de esos archivos.
+- No se frena copiar o recorrer por shell la carpeta entera (`cp -r ~/.kube x`,
+  `grep -r x ~/.config`), ni un comando que imprime su token (`gh auth token`).
+- Una prohibición de una carpeta o proyecto va en `policies`: los agentes de solo
+  lectura tapan las que estén en `permissions`.
 - Es una red contra errores, no una jaula: el shell corre con los permisos del
   usuario. En `main`, la barrera firme es la protección de rama.
 - No abrir opencode en el home: ahí las rutas son relativas y `external_directory`
@@ -103,6 +107,26 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
 - El modelo y el perfil de AWS del trabajo van en `~/repositorios/work/opencode.json`,
   que opencode hereda en cada repo de esa carpeta. Es local de cada PC (datos de la
   empresa): `model`, y `profile` y `region` en `providers.amazon-bedrock.settings`.
+
+## opencode: agentes y modelos
+
+- Un agente se edita en `.claude/agents/` y después se corre
+  `opencode/build-agents.sh`, que copia el texto y traduce `tools` a permisos.
+  `test-bootstrap.sh` falla si quedaron distintos.
+- Los agentes globales no llevan modelo: usan el de la sesión. El de cada uno va
+  en la config de la carpeta (`~/repositorios/work/opencode.json`, local de cada
+  PC), que se suma al agente global:
+
+  ```json
+  "agents": {
+    "builder":  { "model": "amazon-bedrock/<modelo>#medium" },
+    "reviewer": { "model": "amazon-bedrock/<modelo>#high" },
+    "explorer": { "model": "amazon-bedrock/<modelo-chico>#low" }
+  }
+  ```
+
+  Lo que va después de `#` es el nivel de razonamiento (`effort` en Claude Code).
+- El orquestador es la sesión principal, con el `model` de la carpeta.
 
 ## Al sumar algo al harness
 

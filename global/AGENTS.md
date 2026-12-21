@@ -64,7 +64,8 @@ Un ticket está terminado cuando se cumplen estos pasos, en orden:
    Si no corre, el informe final lo dice y por qué. Las pruebas de carga y
    los e2e pesados corren solos, no en paralelo con otro verifier. Un informe
    sin resultado por paso (por ejemplo "estoy esperando…") no vale: se reanuda
-   al subagente con SendMessage y se le pide el informe.
+   al mismo subagente (SendMessage en Claude Code, su `sessionID` en opencode) y
+   se le pide el informe.
 3. El orquestador commitea y abre el PR (ver "Git").
 4. El informe final termina con el enlace al PR (o el nombre de la rama
    pusheada si no hay PR), el nivel de riesgo y qué le toca mirar al usuario

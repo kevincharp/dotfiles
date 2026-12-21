@@ -76,7 +76,7 @@ distintos y el contexto se llena con las dos cosas.
 | Herramienta | Dónde vive | Formato | Campos |
 |---|---|---|---|
 | Claude Code | `~/.claude/agents/` | Markdown + frontmatter | `name`, `description` (obligatorios), `tools`/`disallowedTools`, `model`, `effort` (`low` a `max`; sin él, un agente con otro modelo que la sesión no hereda el nivel) |
-| opencode | `~/.config/opencode/agents/` | Markdown + frontmatter | `description` (obligatorio), `mode`, `model`, `permission` (el nombre es el del archivo) |
+| opencode | `~/.config/opencode/agents/` | Markdown + frontmatter | `description` (obligatorio), `mode: subagent`, `model`, `permissions` (el nombre es el del archivo). Se generan: [`harness-portable.md`](harness-portable.md#opencode-agentes-y-modelos) |
 | Codex | `~/.codex/agents/` | TOML | `name`, `description`, `developer_instructions` (obligatorios), `model` |
 
 En las tres, el cuerpo del agente (sus instrucciones) es texto libre y es lo
@@ -89,7 +89,7 @@ documentación de cada una.
   Sonnet), y `inherit` da Opus en casa y Sonnet allá. Los alias `haiku` y
   `sonnet` los resuelve `claude-smg` a los modelos de Bedrock.
 - **Los permisos no se traducen igual.** Claude Code los impone con `tools` y
-  opencode con `permission` (`edit: deny`), pero en Codex `sandbox_mode` no se
+  opencode con `permissions` (con `tools`, todo negado salvo lo que lista), pero en Codex `sandbox_mode` no se
   puede fijar por agente: "no editar" queda como instrucción, no como bloqueo.
 - **Un mismo archivo no sirve para las tres:** `tools` significa cosas
   distintas en Claude Code y opencode, y Codex usa TOML.

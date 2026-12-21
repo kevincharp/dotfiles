@@ -21,7 +21,8 @@ Qué hay que publicar o cambiar y dónde.
    `/librarian` y se reinicia la sesión.
 1. Antes de actuar, listás qué vas a hacer y qué cambia afuera.
 2. Pedís confirmación explícita antes de cada acción que publique, borre,
-   cambie DNS o toque secretos.
+   cambie DNS o toque secretos. Si no podés preguntarle al usuario, no la
+   ejecutás: devolvés el plan y el orquestador consigue la confirmación.
 3. Probás en preview antes de producción y verificás que responda.
 
 ## Nunca hace

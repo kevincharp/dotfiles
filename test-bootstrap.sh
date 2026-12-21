@@ -529,6 +529,7 @@ _gated_sh=(
     'copy_dotfile "orchestrator/AGENTS.md"|claude'
     'copy_dotfile "opencode/opencode.jsonc"|opencode'
     'link_dir "opencode/plugins/harness-guard"|opencode'
+    'link_dir "opencode/agents"|opencode'
     'ulauncher/settings.json|ulauncher'
     'openlogi/config.toml|openlogi'
     'shell/zshrc|zsh'
@@ -556,7 +557,7 @@ else
 fi
 # OJO: los paths de $DOTFILES son de Windows (un backslash). En comillas simples
 # '\\' seria DOS backslashes literales y no matchearia nada.
-for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\plugins\harness-guard|opencode' 'terminal\settings.json|windows-terminal'; do
+for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\plugins\harness-guard|opencode' 'opencode\agents|opencode' 'terminal\settings.json|windows-terminal'; do
     _pat="${_entry%%|*}"; _tool="${_entry##*|}"
     if grep -F "$_pat" "$_bs_ps" | grep -q "Tool='$_tool'"; then
         test_ok "Config de $_tool con Tool='$_tool' (bootstrap.ps1)"
@@ -1056,6 +1057,14 @@ if has_cmd jq; then
     fi
     unset _pol _miss _rule _want _keys
 fi
+
+# Los agentes de opencode se generan desde los de Claude Code.
+if _out=$("$_repo_root/opencode/build-agents.sh" --check 2>&1); then
+    test_ok "agentes de opencode iguales a su fuente"
+else
+    test_fail "opencode/agents" "quedaron viejos: correr opencode/build-agents.sh ($(head -n 3 <<< "$_out"))"
+fi
+unset _out
 
 # El núcleo no conoce el protocolo de ninguna herramienta.
 _core_fail=0

@@ -1510,6 +1510,7 @@ if want_tool opencode; then
     copy_dotfile "opencode/opencode.jsonc"    "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opencode.jsonc"  "link"
     # Solo el plugin propio: la carpeta también guarda los que instale el usuario.
     link_dir "opencode/plugins/harness-guard" "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/harness-guard"
+    link_dir "opencode/agents"                "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/agents"
 fi
 
 _omp_themes_dst="${XDG_CONFIG_HOME:-$HOME/.config}/oh-my-posh/themes"

@@ -34,7 +34,8 @@ también llaman los otros adaptadores. Acá van solo las trampas.
 - Lo que solo aplica a veces vive en `docs/` y el global lo nombra con un
   puntero (`docs/worktrees.md`, `docs/proyecto-nuevo.md`, `docs/sesiones.md`):
   así no pesa en cada sesión.
-- Subagentes (`.claude/agents/`, symlink de carpeta): molde y equipo en
+- Subagentes (`.claude/agents/`, symlink de carpeta; al tocar uno, correr
+  `opencode/build-agents.sh`): molde y equipo en
   [`docs/molde-agente.md`](../../docs/molde-agente.md), flujo en
   [`docs/playbook-desarrollo.md`](../../docs/playbook-desarrollo.md).
 

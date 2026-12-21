@@ -25,6 +25,16 @@
       "Read(~/.env)",
       "Read(~/.dotfiles-vault/**)",
       "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.config/glab-cli/**)",
+      "Read(~/.config/rclone/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.netrc)",
+      "Read(~/.git-credentials)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.npmrc)",
       "Read(//proc/**/environ)"
     ],
     "ask": [

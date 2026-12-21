@@ -860,6 +860,7 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'x="$(case $y in a) echo 1;; (b) echo 2;; esac)"' 'echo "${x:-"a b"} ${#x}"' 'echo ${x#a} ${x%%b*}' \
               'git -C "$dir" status' 'diff <(ls a) <(ls b) >/dev/null 2>&1' 'git push origin feat/x >/tmp/l 2>&1' \
               $'cat > a.cpp <<\'EOF\'\ncout << "it\'s" << x;\nEOF' $'cat <<-EOF\n\tdon\'t\n\tEOF' 'cat <<< "a"' 'git config --get "remote.origin.url"' "git config --global --get-regexp 'url.*'" 'git config user.name "a b"' \
+              'cat .npmrc' 'cat ~/repositorios/x/.npmrc' 'ls ~/.docker ~/.claude' \
               'gh api repos/o/r/contents/x -X GET -f ref=main' 'curl -s -4 https://api.github.com/repos/o/r' 'cd /home && ls u' 'source .venv/bin/activate && pip install x' \
               'x=$(git config --get remote.origin.url | sed s/a/b/); git log v$(cat VERSION)..HEAD' \
               $'git commit -m "$(cat <<EOF\nno usar git push origin main\nEOF\n)"'; do
@@ -932,6 +933,7 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'bash <(echo "gh pr merge 3")' 'source <(echo "gh pr merge 3")' '. <(echo "gh pr merge 3")' 'echo "gh pr merge 3" |& bash' \
               'git config "remote.origin.url" x' 'git config --get "a.b"; git config "remote.origin.url" x' 'git config --global "alias.p" push' 'git config set "alias.p" push' \
               'curl -4XPUT https://api.github.com/repos/o/r/x' 'curl -4d x https://api.github.com/repos/o/r/merges' \
+              'cat ~/.netrc' 'cat "$HOME"/.npmrc' 'cp ~/.git-credentials x' 'jq . ~/.docker/config.json' 'grep a ~/.claude/.credentials.json' \
               'cat ${HOME%/}/.env' 'cat ${HOME:-x}/.env' 'cd /home && cat u/.env' \
               'git submodule foreach "git push origin main"' 'git rebase -x "git push origin main" HEAD~1' \
               'trap "git push origin main" EXIT' 'echo "a'; do
@@ -1002,6 +1004,8 @@ const cases = process.argv[2] === "sin-nucleo" ? [[true, "shell", { command: "ls
   [true, "grep", { pattern: "a", path: "/home/u/.env" }], [true, "read", { path: "~/.env" }], [true, "read", { path: "../../home/u/.env" }],
   [false, "read", { path: ".env" }], [false, "grep", { pattern: "a" }], [false, "grep", { pattern: "a", path: "~/proyecto" }],
   [true, "grep", { pattern: "a", path: "~" }], [true, "grep", { pattern: "a", path: "/" }], [false, "glob", { pattern: "a", path: "~" }],
+  [true, "grep", { pattern: "a", path: "~/.netrc" }], [true, "grep", { pattern: "a", path: "~/.config" }], [true, "grep", { pattern: "a", path: "~/.claude/" }],
+  [false, "grep", { pattern: "a", path: "~/.config/nvim" }], [false, "read", { path: "~/p/.npmrc" }],
   [true, "automation_create", { action: { type: "shell", command: "gh pr merge 3" } }],
 ]
 for (const [want, tool, input] of cases)
@@ -1030,10 +1034,13 @@ if has_cmd jq; then
                 [[ "$_want" == *'*' ]] || _want+=" *" ;; # cubre también "main 2>&1"
             "Read(~/.env)") _want="read:/home/*/.env" ;;
             "Read(//proc/**/environ)") _want="read:/proc/*/environ" ;;
+            "Read(~/.npmrc)") _want="read:/home/*/.npmrc" ;;
             "Read(~/"*"/**)") _want="${_rule#Read(\~/}"; _want="read:*/${_want%/\*\*)}/*" ;;
+            "Read(~/"*) _want="${_rule#Read(\~/}"; _want="read:*/${_want%)}" ;;
             *) _want="(sin traducción) $_rule" ;;
         esac
-        grep -qxF -- "$_want" <<< "$_pol" || _miss+=" $_want;"
+        # Sin la barra ("read:*.kube/*") cubre además la ruta relativa.
+        grep -qxF -e "$_want" -e "${_want/\*\//*}" <<< "$_pol" || _miss+=" $_want;"
     done < <(jq -r '.permissions.deny[]' "$_repo_root/.claude/settings.json")
     if [[ -z "$_miss" ]]; then
         test_ok "opencode.jsonc niega lo mismo que permissions.deny de Claude Code"

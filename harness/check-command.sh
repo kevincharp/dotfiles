@@ -173,6 +173,10 @@ home='(~[[:alnum:]_-]*|\$HOME|\$\{HOME[^}]*\}|/home/[^/[:space:];&|]+)(/\.\./[^/
         paths_match "(^|[^[:alnum:]_./-])([.]/)*[^/[:space:];&|]+/([.]env([^[:alnum:]._-]|\$)|$env_glob)"; }; } &&
     block "no leas ni copies ~/.env ni el entorno de un proceso: usá conenv o dotenv-get, que piden confirmación."
 
+# Archivos sueltos con credenciales de otros programas; las carpetas enteras las niega cada adaptador.
+paths_match "$home/[.](netrc|git-credentials|npmrc|docker/config[.]json|claude/[.]credentials[.]json)([^[:alnum:]._-]|\$)" &&
+    block "ese archivo guarda credenciales: usá el programa dueño (npm, docker, git…) sin abrirlo."
+
 # Un PR o un issue en un repo público no lleva claves.
 if raw_matches "gh${sp}([^|;&]*${sp})?(pr|issue)${sp}+(create|comment|edit)" &&
     raw_matches 'ghp_[A-Za-z0-9]{20,}|github_pat_|gho_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY|AGE-SECRET-KEY-|age1[a-z0-9]{50,}'; then

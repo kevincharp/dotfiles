@@ -38,9 +38,11 @@ export default Plugin.define({
       const file = (event.input as { path?: unknown } | undefined)?.path
       const target = path.resolve(ctx.location.directory, typeof file === "string" ? file.replace(/^~(?=\/|$)/, homedir()) : ".")
       if (typeof file === "string") check({ command: `cat '${target.replaceAll("'", "")}'` }, ctx.location.directory)
-      // grep entra en las carpetas ocultas: desde el home (o más arriba) mostraría las claves.
-      if (event.tool === "grep" && !path.relative(target, homedir()).startsWith(".."))
-        throw new Error("Bloqueado: grep sobre todo el home lee secretos. Buscá en una carpeta más acotada.")
+      // grep entra en las carpetas ocultas: desde el home (o más arriba) mostraría las claves, igual que
+      // desde estas dos, que no se niegan enteras porque también tienen configuración y skills.
+      const holdsSecrets = [".config", ".claude"].some((name) => target === path.join(homedir(), name))
+      if (event.tool === "grep" && (holdsSecrets || !path.relative(target, homedir()).startsWith("..")))
+        throw new Error("Bloqueado: grep sobre esa carpeta lee secretos. Buscá en una más acotada.")
     })
   },
 })

@@ -39,7 +39,7 @@ Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
 | Skills de terceros | — | Plugins (`mattpocock-skills`, marketplace) | Sin camino todavía |
 | Plantillas de proyecto | `git/` y `/alinear-proyecto` (`scripts/check.sh`) | Skill | Igual que las skills propias |
 | Política de seguridad | Rutas y comandos negados (hoy en `permissions.deny`) | `permissions.deny` | Config de permisos: pendiente |
-| Bloqueo de comandos | `harness/check-command.sh` | `.claude/hooks/block-commands.sh` (`PreToolUse`) | Plugin antes de cada herramienta: pendiente |
+| Bloqueo de comandos | `harness/check-command.sh` | `.claude/hooks/block-commands.sh` (`PreToolUse`) | `opencode/plugins/harness-guard` (`execute.before`): probado, falta instalarlo con el bootstrap |
 | Sensor de secretos | `git/hooks/pre-commit` | Igual (es de git) | Igual (es de git) |
 | Agente `security` | Su rol en el molde | `.claude/agents/security.md` | Pendiente, como los demás agentes |
 | Guías de seguridad | — | `security-guidance`, `blast-radius` (mod) | Sin equivalente conocido |
@@ -61,7 +61,7 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
 
 | Script | Entrada | Salida |
 |---|---|---|
-| `check-command.sh` | El comando por stdin (`--raw`: el evento sin interpretar, si no se pudo extraer) | `0` pasa; `2` prohibido, motivo en stderr. El adaptador bloquea ante **cualquier** código distinto de 0 |
+| `check-command.sh` | El comando por stdin (`--raw`: el evento sin interpretar, si no se pudo extraer) | `0` pasa; `2` prohibido, motivo en stderr. Usa `split-command.awk` para separar lo que se ejecuta de lo que es texto. El adaptador bloquea ante **cualquier** código distinto de 0 |
 | `verify-project.sh` | La carpeta | `0` pasa; `1` falla, resumen en stdout; `3` ya fallaba y nada cambió |
 | `status-context.sh` | La carpeta | El texto para el contexto |
 | `format-file.sh` | El archivo | Siempre `0` |

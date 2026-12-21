@@ -39,14 +39,17 @@ también llaman los otros adaptadores. Acá van solo las trampas.
 
 ## Hooks y permisos
 
-- `harness/check-command.sh` ignora el texto entre comillas (con `jq`), pero no el
-  cuerpo de un heredoc: uno que nombre un push o un merge se frena, y esos
-  archivos se escriben con la herramienta de edición. `conenv` y la ruta de
-  `~/.env` se frenan aunque vayan entre comillas: buscarlos en los docs va con
-  la herramienta Grep. Lleva `"onFailure": "block"`: si el hook,
-  `jq` o Git Bash se rompen, se frena todo Bash (también al editarlo o
-  moverlo: primero el núcleo, después el hook). Es una red, no un muro: el
-  respaldo es la protección de rama en GitHub.
+- `harness/check-command.sh` lee el comando de dos maneras (una simple y
+  `split-command.awk`, que sigue las reglas del shell) y las dos tienen que
+  pasar: al tocarlo no se saca ninguna. Lo ambiguo o sin cerrar se frena.
+- Ignora el texto entre comillas (con `jq`), pero no un `$(…)` que haya adentro
+  ni el cuerpo de un heredoc: uno que nombre un push o un merge se frena, y esos
+  archivos se escriben con la herramienta de edición. La excepción es
+  `"$(cat <<'EOF' … EOF)"`, que es solo texto. `conenv` y la ruta de `~/.env` se
+  frenan aunque vayan entre comillas: buscarlos en los docs va con Grep.
+- Lleva `"onFailure": "block"`: si el hook, `jq` o Git Bash se rompen, se frena
+  todo Bash (también al editarlo o moverlo: primero el núcleo, después el
+  hook). Es una red, no un muro: el respaldo es la protección de rama en GitHub.
 - `permissions.deny` es la única garantía (se evalúa antes que allow y que el
   clasificador de auto mode), pero cubre la herramienta Read y comandos
   simples, no lo que abre un script por dentro: para eso, el sandbox, todavía
@@ -54,8 +57,8 @@ también llaman los otros adaptadores. Acá van solo las trampas.
   escriben como archivo local y nunca se publican en claude.ai.
 - Los `settings.local.json` no acumulan `allow` amplios (`git *`, `node *`,
   `Read` del home).
-- Hooks y permisos solo rigen en Claude Code; en Codex y opencode las mismas
-  reglas son texto. En Windows necesitan bash (sin verificar).
+- Hooks y permisos solo rigen en Claude Code; en Codex las mismas reglas son
+  texto, y en opencode también hasta instalar `opencode/plugins/harness-guard`. En Windows necesitan bash (sin verificar).
 - `skillOverrides` apaga `/auto-mode-setup`: guarda su resultado en
   `~/.claude/settings.json`, que acá es este archivo versionado y público;
   `autoMode` no se lee de `settings.local.json` ni del `settings.json` del

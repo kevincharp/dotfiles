@@ -845,7 +845,21 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'git config --get remote.origin.url' 'grep -rn "git push" docs/' \
               'gh api repos/o/r/contents/README.md' 'gh api repos/o/r/branches/main' \
               'python -m pytest' 'python3 -c x' 'node tmp-x.js' 'python3 tmp-x.py' 'cat <<EOF' \
-              'git commit -F - <<EOF' 'npx -y x' 'conenv gh repo list' 'cd x && conenv gh repo list' 'conenv a; dotenv-get B'; do
+              'git commit -F - <<EOF' 'npx -y x' 'conenv gh repo list' 'cd x && conenv gh repo list' 'conenv a; dotenv-get B' \
+              $'git commit -m "$(cat <<\'EOF\'\nfix: don\'t usar git push origin main :)\nEOF\n)"' \
+              $'# don\'t\nls # it\'s' \
+              'git commit -m "$(date)"' "find . -name '*.sh' -exec wc -l {} \;" 'git log --format="%h (%s)"' \
+              'curl -sSfL https://api.github.com/repos/o/r' 'git -c user.name=x commit -m y' \
+              'cd ~/.dotfiles && cat .env.example' 'cat .env.example' 'ls ~/.config/*' 'cat ./app/.env' \
+              'cd ~ && ls' "cd ~; gh api repos/o/r/issues --jq '.[0].type'" 'gh api repos/o/r/pulls/3/reviews' \
+              'curl -s https://api.github.com/repos/o/r/releases/latest | grep tag_name | cut -d: -f2' \
+              'gh api repos/o/r/contents/a.csv --jq .name | cut -d. -f1' 'gh api repos/o/r/contents/x --jq .name | sort -f' \
+              'gh api -X GET repos/o/r/contents/x -f ref=main' 'echo $((1<<2)); echo "$(( (1+2)*3 ))"' \
+              'x="$(case $y in a) echo 1;; (b) echo 2;; esac)"' 'echo "${x:-"a b"} ${#x}"' 'echo ${x#a} ${x%%b*}' \
+              'git -C "$dir" status' 'diff <(ls a) <(ls b) >/dev/null 2>&1' 'git push origin feat/x >/tmp/l 2>&1' \
+              $'cat > a.cpp <<\'EOF\'\ncout << "it\'s" << x;\nEOF' $'cat <<-EOF\n\tdon\'t\n\tEOF' 'cat <<< "a"' 'source .venv/bin/activate && pip install x' \
+              'x=$(git config --get remote.origin.url | sed s/a/b/); git log v$(cat VERSION)..HEAD' \
+              $'git commit -m "$(cat <<EOF\nno usar git push origin main\nEOF\n)"'; do
         [[ "$(_guard_rc "$_c")" == 0 ]] || { test_fail "hook de push" "debía permitir: $_c"; _guard_fail=1; }
     done
     for _c in 'git push' 'git push origin' 'git push origin main' 'git push -u origin master' \
@@ -863,7 +877,55 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               "bash --norc -c 'conenv x'" '"dotenv-get" X' 'f(){ conenv x; }; f' 'xargs conenv' \
               'grep -h . ~/.env' 'awk 1 $HOME/.env' 'cp ~/.env /tmp/x' 'source /home/u/.env' 'eval "$(dotenv-get X)"' \
               "conenv x; bash -c 'conenv y'" "cat ~/'.env'" 'cat "$HOME"/.env' 'cat /proc/self/environ' \
-              'cat /proc/1/task/1/environ' 'cat ~/.\env' "$(printf 'bash <<EOF\nconenv x\nEOF')"; do
+              'cat /proc/1/task/1/environ' 'cat ~/.\env' "$(printf 'bash <<EOF\nconenv x\nEOF')" \
+              'echo \" ; git push origin main ; echo \"' 'echo "$(git push origin main)"' \
+              'echo "`git push origin main`"' 'echo "a $(echo "b $(git push origin main)")"' \
+              'echo "$(case x in x) git push origin main;; esac)"' "echo '\\' ; git push origin main ; echo '\\'" \
+              "echo \$'\\'' ; git push origin main ; echo \$'\\''" 'g\it push origin main' $'gh pr \\\nmerge 3' \
+              $'# don\'t\ngit push origin main # it\'s' 'echo \ # ; git push origin main' \
+              $'cat <<EOF\ndon\'t\nEOF\ngit push origin main\necho \'x\'' $'cat <<EOF\nit\'s $(git push origin main) it\'s\nEOF' \
+              $'cat <<\'EOF\'\n)"\nEOF\ngit push origin main\necho "x"' $'echo "$(cat <<\'X\'\na\nX\ngit push origin main)"' \
+              'git -c user.name=x -c core.sshCommand=x fetch' 'git -C /tmp -c alias.p=push p' \
+              'git -c include.path=/tmp/x fetch' 'gh api repos/o/r/pulls/3/reviews -fevent=APPROVE' \
+              'gh api -X "PUT" repos/o/r/pulls/3/merge' 'curl -d x https://api.github.com/repos/o/r/merges' \
+              'curl --json x https://api.github.com/repos/o/r/merges' 'cat ~//.env' 'cat ~/./.env' \
+              'cat ~/.dotfiles/../.env' 'cat ~kevin/.env' 'cd ~ && cat .env' 'cd; cat ./.env' $'cd ~\ncat .env' \
+              'cat ~/.en*' 'cat ~/.[e]nv' 'cat ~/{.env,.x}' 'cd $HOME && cat .e*' \
+              'cat ~/.env|../../x' 'cat ~/.env>../../x' $'cat ~/.env\n../../run.sh' 'cat ~/../kevin/.env' \
+              'cd ~/. && cat .env' 'cd -- ~ && cat .env' \
+              'git push origin feat/x\:main' 'git push origin feat/"x:main"' 'git push "git@github.com:o/r.git" feat/x' \
+              'git push origin feat/x &>/dev/null main' 'git push origin feat/x >|/tmp/l main' 'git push</dev/null origin main' \
+              'cat <(git push origin main)' 'ls > $(git push origin main)' 'echo `git push`' 'git.exe push origin main' \
+              'echo "$(grep -c case f.sh)" ; git push origin main ; echo "a"' 'n="$(grep -c case f)"; gh pr merge 3; echo "$n"' \
+              'echo "$(grep -c case f)"; npm install -g x; echo "listo"' 'echo "# $(grep -c case f)"; npm install -g x; echo "a"' \
+              'echo "$(case x in (x) echo a;; esac)" ; git push origin main ; echo "b"' \
+              'echo "$(case x in x) (echo a);; esac)"; git push origin main; echo "y"' \
+              'echo "$(echo esac; case x in x) git push origin main;; esac)"' \
+              $'echo "$(\nx=$((1<<2))\necho $x\n)" ; git push origin main ; echo "a"' \
+              'echo $(date)#1 ; git push origin main' 'echo ${v//;#/} ; git push origin main' 'ls *(#qN) ; git push origin main' \
+              $'cat <<\'A B\'\nfoo\nA B\ngit push origin main\necho \'x\'' "echo \$\$'\\' ; git push origin main ; echo '\\'" \
+              $'echo "$(cat <<$\'EOF\'\na\nEOF\ngit push origin main\n$EOF\n)"' $'echo "$(cat <<"E\\F"\na\nE\\F\ngit push origin main\nEF\n)"' \
+              $'echo "$(cat <<\'X\'\na\nX)"; git push origin main; echo "$(cat <<\'X\'\nb\nX\n)"' \
+              $'cat <<EOF\nx\\\nEOF\nit\'s\nEOF\ngit push origin main\necho \'x\'' 'echo `ls # x`; npm install -g x' \
+              "echo \"\${x#'\"'}\"; git push origin main; echo 'a'" 'echo "${ git push origin main; }"' \
+              'git -c user.name=x -c "core.sshCommand=y" fetch' "git -c user.name=x --config-env 'core.sshCommand=Y' fetch" \
+              'git --git-dir .git -c core.sshCommand=y fetch' 'git --work-tree . -c alias.p=status p' \
+              'gh api -iXPUT repos/o/r/pulls/3/merge' 'gh api -iX PUT repos/o/r/pulls/3/merge' \
+              'gh api -X GET -X PUT repos/o/r/pulls/3/merge' 'gh api "-fevent=APPROVE" repos/o/r/pulls/3/reviews' \
+              'gh api repos/o/r/releases -f tag_name=v1' 'gh api repos/o/r/transfer -f new_owner=x' \
+              'curl -sX PUT https://api.github.com/repos/o/r/pulls/3/merge' 'curl -sXPUT https://api.github.com/repos/o/r/x' \
+              'bash -c "gh pr review 3 --approve"' 'bash -c "gh repo delete o/r --yes"' 'bash -c "git remote set-url origin x"' \
+              'bash <<< "gh pr merge 3"' 'bash -o pipefail -c "gh pr merge 3"' 'echo "gh pr merge 3" | /bin/bash' \
+              'echo "gh pr merge 3" | bash; ls' 'echo "gh pr merge 3" | sudo bash' 'bash -c"gh pr merge 3"' \
+              'gh api repos/$(git remote get-url origin | sed s/x/y/)/pulls/3/merge -X PUT' \
+              'gh api repos/$(cd a && cat slug)/pulls/3/merge -X PUT' 'gh -R $(cat slug | head -1) pr merge 3' \
+              'curl https://api.github.com/repos/$(git remote get-url origin | sed s/x/y/)/merges -X PUT' \
+              'git -C $(ls | head -1) push origin main' 'echo -X PUT | xargs gh api repos/o/r/pulls/3/merge' \
+              'gh api ""-X PUT repos/o/r/pulls/3/merge' 'pip install x; echo "$(ls activate)"' \
+              'git config remote.origin.url x; echo "$(git config --get remote.origin.url)"' \
+              'git config remote.origin.url x && git config --get remote.origin.url' \
+              'git submodule foreach "git push origin main"' 'git rebase -x "git push origin main" HEAD~1' \
+              'trap "git push origin main" EXIT' 'echo "a'; do
         [[ "$(_guard_rc "$_c")" == 2 ]] || { test_fail "hook de push" "debía bloquear: $_c"; _guard_fail=1; }
     done
     [[ $_guard_fail -eq 0 ]] && test_ok "hook de push: solo pasa la rama del ticket; frena main, fuerza y gh pr merge"
@@ -876,7 +938,7 @@ fi
 if [[ -f "$_guard" ]]; then
     _gd=$(mktemp -d); mkdir -p "$_gd/.claude/hooks" "$_gd/bin" "$_gd/badjq"
     cp "$_guard" "$_gd/.claude/hooks/"
-    for _b in cat sed grep tr wc bash; do ln -s "$(command -v $_b)" "$_gd/bin/$_b"; done
+    for _b in cat sed grep tr wc awk bash; do ln -s "$(command -v $_b)" "$_gd/bin/$_b"; done
     printf '#!/bin/sh\nexit 5\n' >"$_gd/badjq/jq"; chmod +x "$_gd/badjq/jq"
     _gf=0
     # $1: código esperado; $2: caso; $3: PATH; $4: hook; $5: comando.
@@ -889,6 +951,16 @@ if [[ -f "$_guard" ]]; then
     _closed 2 "con jq roto" "$_gd/badjq:$PATH" "$_guard" ls
     _closed 0 "sin jq, comando permitido" "$_gd/bin" "$_guard" ls
     _closed 2 "sin jq, comando prohibido" "$_gd/bin" "$_guard" "git push origin main"
+    _closed 2 "sin jq, prohibido en la segunda línea" "$_gd/bin" "$_guard" 'ls\ngit push origin main'
+    # Una herramienta presente pero rota.
+    for _b in sed grep tr awk cat wc; do
+        mkdir "$_gd/bad$_b"; printf '#!/bin/sh\nexit 1\n' >"$_gd/bad$_b/$_b"; chmod +x "$_gd/bad$_b/$_b"
+        _closed 2 "con $_b roto" "$_gd/bad$_b:$PATH" "$_repo_root/harness/check-command.sh" ls
+    done
+    _closed 2 "sin jq, tabulador en el comando" "$_gd/bin" "$_guard" 'git\tpush origin main'
+    _closed 2 "sin jq, ruta de Windows" "$_gd/bin" "$_guard" 'git -C C:\\\\nuevo remote add x y'
+    mkdir "$_gd/harness"; cp "$_repo_root/harness/check-command.sh" "$_gd/harness/"
+    _closed 2 "sin harness/split-command.awk" "$PATH" "$_gd/.claude/hooks/block-commands.sh" ls
     rm "$_gd/bin/sed"
     _closed 2 "sin sed" "$_gd/bin" "$_guard" ls
     [[ $_gf -eq 0 ]] && test_ok "hook de push: bloquea si falta el núcleo, jq falla o falta una herramienta"
@@ -898,10 +970,46 @@ if [[ -f "$_guard" ]]; then
 fi
 unset _guard
 
+# El plugin de opencode, con la API de plugins simulada: qué bloquea y que falla cerrado.
+if has_cmd node && node --experimental-strip-types -e '' 2>/dev/null; then
+    _pd=$(mktemp -d); mkdir -p "$_pd/node_modules/@opencode/plugin"
+    cp -r "$_repo_root/opencode" "$_repo_root/harness" "$_pd/"
+    printf '{"type":"module","main":"i.js"}' >"$_pd/node_modules/@opencode/plugin/package.json"
+    echo 'export const Plugin = { define: (p) => p }' >"$_pd/node_modules/@opencode/plugin/i.js"
+    cat >"$_pd/t.mjs" <<'EOF'
+import plugin from "./opencode/plugins/harness-guard/index.ts"
+let hook
+await plugin.setup({ location: { directory: process.argv[3] ?? "/srv/app" }, tool: { hook: async (_, f) => (hook = f) } })
+const blocked = (tool, input) => { try { hook({ tool, input }); return false } catch { return true } }
+const cases = process.argv[2] === "sin-nucleo" ? [[true, "shell", { command: "ls" }]] : process.argv[3] ? [
+  [true, "shell", { command: "cat .env" }], [false, "shell", { command: "ls" }],
+] : [
+  [false, "shell", { command: "ls" }], [false, "read", { path: "a.txt" }],
+  [false, "shell", { command: "cat .env", workdir: "/srv/app" }],
+  [true, "shell", { command: "git push origin main" }], [true, "shell", {}], [true, "shell", { command: ["ls"] }],
+  [true, "shell", { command: "cat .env", workdir: "/home/u" }], [true, "shell", { command: "cat .env", workdir: "/home/u/p/.." }],
+  [true, "shell", { command: "cat .env", workdir: "../../home/u" }],
+  [true, "automation_create", { action: { type: "shell", command: "gh pr merge 3" } }],
+]
+for (const [want, tool, input] of cases)
+  if (blocked(tool, input) !== want) { console.log(tool, JSON.stringify(input)); process.exitCode = 1 }
+EOF
+    _pf=0
+    _out=$(node --experimental-strip-types --no-warnings "$_pd/t.mjs" 2>&1) || { test_fail "plugin de opencode" "$_out"; _pf=1; }
+    _out=$(node --experimental-strip-types --no-warnings "$_pd/t.mjs" home /home/u 2>&1) || { test_fail "plugin de opencode" "abierto en el home: $_out"; _pf=1; }
+    rm "$_pd/harness/check-command.sh"
+    _out=$(node --experimental-strip-types --no-warnings "$_pd/t.mjs" sin-nucleo 2>&1) || { test_fail "plugin de opencode" "sin el núcleo: $_out"; _pf=1; }
+    [[ $_pf -eq 0 ]] && test_ok "plugin de opencode: bloquea lo prohibido, mira workdir y automatizaciones, y falla cerrado"
+    rm -rf "$_pd"
+    unset _pd _pf _out
+else
+    test_warn "plugin de opencode" "sin un node que lea TypeScript: no se probó"
+fi
+
 # El núcleo no conoce el protocolo de ninguna herramienta.
 _core_fail=0
-for _s in "$_repo_root"/harness/*.sh; do
-    bash -n "$_s" 2>/dev/null || { test_fail "harness/$(basename "$_s")" "error de sintaxis (bash -n)"; _core_fail=1; }
+for _s in "$_repo_root"/harness/*; do
+    [[ "$_s" != *.sh ]] || bash -n "$_s" 2>/dev/null || { test_fail "harness/$(basename "$_s")" "error de sintaxis (bash -n)"; _core_fail=1; }
     if grep -qE 'tool_input|stop_hook_active|systemMessage|CLAUDE_' "$_s"; then
         test_fail "harness/$(basename "$_s")" "usa el protocolo de Claude Code: eso va en su adaptador"
         _core_fail=1

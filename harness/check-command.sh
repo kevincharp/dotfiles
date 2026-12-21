@@ -8,35 +8,81 @@
 # scripts propios; el respaldo real es la protección de rama en GitHub.
 set -f
 # Sin estas herramientas ninguna regla coincide y pasaría todo.
-for tool in cat sed grep tr wc; do
+for tool in cat sed grep tr wc awk; do
     command -v "$tool" >/dev/null 2>&1 || { echo "Bloqueado: falta $tool para revisar el comando." >&2; exit 2; }
 done
-raw_command=$(cat)
-quoted='QQQ__QQQ'
+# Presentes pero rotas también dejarían pasar todo.
+[ "$(printf 'a"b' | tr '"' ' ' | sed -E 's/(b)/c/' | grep -Eo 'c$')$(printf 'a\n' | wc -l | tr -d ' ')" = c1 ] ||
+    { echo "Bloqueado: tr, sed, grep o wc no funcionan y no se pudo revisar el comando." >&2; exit 2; }
+raw_command=$(cat) || { echo "Bloqueado: no se pudo leer el comando." >&2; exit 2; }
+quoted='QQQ%QQQ'
+start='(^|[^[:alnum:]_.-])'
+sp='[[:space:]]'
+# Envoltorios que ejecutan un texto citado o lo que reciben: no se ve qué corren.
+wrapper="(^|[^[:alnum:]_])(((ba|z|da|k)?sh(${sp}+[^[:space:];|&]+)*${sp}+-[a-z]*c[a-z]*)|(ba|z|da|k)?sh${sp}*<<<|eval|xargs|[|]${sp}*((sudo|env|command|exec)${sp}+)*([^[:space:];|&]*/)?(ba|z|da)?sh)([][:space:];|&()\"'\`]|\$)"
+runs_text="${start}(trap|watch|foreach|bisect${sp}+run|rebase${sp}[^;|&]*(-x|--exec))([[:space:]=]|\$)"
+# Las redirecciones no son argumentos; paréntesis, llaves y backticks no esconden un comando.
+normalize() {
+    sed -E 's/&>>?|[0-9]*(>>|>[|]|>&|>|<>|<&)/>/g; s/>[[:space:]]*[^][:space:];|&<>()`]*/ /g
+        s/(^|[^<])<[[:space:]]*[^][:space:];|&<>()`]+/\1 /g; s/(git|gh)[.]exe/\1/Ig' | tr '\t(){}`' '     ;'
+}
 if [ "${1:-}" = --raw ]; then
-    # El adaptador no pudo extraer el comando y pasa el evento crudo: puede bloquear de más, nunca de menos.
-    command_line=$raw_command
+    # El adaptador no pudo extraer el comando y pasa el evento crudo, con los saltos y comillas escapados.
+    raw_command=$(printf '%s' "$raw_command" |
+        sed -E 's/\\\\\\n/ /g; s/\\\\//g; s/\\[nr]|\\u[0-9a-fA-F]{4}/ ; /g; s/\\t|\\"/ /g')
+    simple=$raw_command
+    split=
+    unquoted=$raw_command
 else
     # El texto entre comillas se reemplaza por un marcador: un mensaje de commit que nombra un comando
-    # no lo ejecuta, pero la posición del argumento sigue contando. Después, cada línea es un comando.
-    command_line=$(printf '%s' "$raw_command" | sed -zE "s/\"[^\"]*\"/$quoted/g; s/'[^']*'/$quoted/g" |
+    # no lo ejecuta, pero la posición del argumento sigue contando. Se hacen dos lecturas, una simple y
+    # una que sigue las reglas del shell, y las dos tienen que pasar: lo que una no ve lo ve la otra.
+    simple=$(printf '%s' "$raw_command" | sed -zE "s/\"[^\"]*\"/$quoted/g; s/'[^']*'/$quoted/g" |
         sed -E 's/(^|[[:space:]])#.*$//' | tr '\n' ';')
+    split=$(printf '%s' "$raw_command" | LC_ALL=C awk -f "${BASH_SOURCE[0]%/*}/split-command.awk") ||
+        { echo "Bloqueado: no se pudo separar el comando para revisarlo (comillas o paréntesis ambiguos): escribilo más simple o en un archivo tmp-." >&2; exit 2; }
+    split=$(printf '%s' "$split" | tr '\n' ';')
+    unquoted=$(printf '%s' "$raw_command" | sed -zE 's/\\\n//g' | tr '\n' ';')
     raw_command=$(printf '%s' "$raw_command" | tr '\n' ' ')
 fi
-# Tabs, paréntesis y llaves no esconden un comando; las redirecciones no son argumentos.
-command_line=$(printf '%s' "$command_line" | tr '\t(){}' '     ' |
-    sed -E 's/[0-9]*>>?[[:space:]]*(&[0-9]*|[^[:space:];|&]*)//g')
+# Sin comillas ni barras invertidas: `~/'.env'` y `-X "PUT"` se leen igual que sin ellas.
+unquoted=$(printf '%s' "$unquoted" | tr -d "\"'\\\\")
+command_line="$simple ; $split"
+# Con un envoltorio, lo citado se ejecuta: también se revisa como comando.
+wrapped=
+if printf '%s' "$raw_command" | grep -Eq "$wrapper|$runs_text"; then
+    wrapped=1
+    command_line="$command_line ; $unquoted"
+fi
+command_line=$(printf '%s' "$command_line" | normalize)
 
 matches() { printf '%s' "$command_line" | grep -Eq "$1"; }
 matches_i() { printf '%s' "$command_line" | grep -Eiq "$1"; }
+unquoted_matches() { printf '%s' "$unquoted" | grep -Eq "$1"; }
+unquoted_matches_i() { printf '%s' "$unquoted" | grep -Eiq "$1"; }
 raw_matches() { printf '%s' "$raw_command" | grep -Eq "$1"; }
 block() { echo "Bloqueado: $1" >&2; exit 2; }
-start='(^|[^[:alnum:]_.-])'
-sp='[[:space:]]'
+# $1: programa y subcomando; $2: opciones que mandan datos. Mira solo los argumentos de ese programa:
+# el `-d` de un `cut` que viene después no cuenta. Con GET o HEAD explícito es lectura.
+writes() {
+    local args
+    args=$(printf '%s' "$command_line" | grep -Eo "$start$1($sp[^|;&]*|\$)") || return 1
+    # `"" -X` pegados son una opción; con xargs o sh -c los argumentos pueden venir de otro lado.
+    args=$(printf '%s' "$args" | sed "s/$quoted-/ -/g")
+    [ -z "$wrapped" ] || args="$args $(printf '%s' "$unquoted" | tr '\n' ' ')"
+    local read_only="$sp(-[[:alpha:]]*X|--method|--request)[[:space:]=]*(GET|HEAD)($sp|\$)"
+    printf '%s' "$args" | sed -E "s/$read_only/ /g" |
+        grep -Eq "$sp(-[[:alpha:]]*X|--method|--request|-[[:alpha:]-]*$quoted)" && return 0
+    printf '%s' "$args" | grep -Ev "$read_only" | grep -Eq "$sp($2)" && return 0
+    # Una opción entre comillas llega como marcador.
+    raw_matches "$sp[\"']-(-[a-z]|[[:alpha:]]*[XfFdT])"
+}
 branch_re='^(feat|fix|docs|chore|refactor|test|perf|build|ci|style|revert)/[A-Za-z0-9._/-]+$'
 
+# Opciones de git antes del subcomando, incluidas las que llevan el valor separado.
+git_opts="(${sp}+(-[cC]|--git-dir|--work-tree|--namespace|--config-env)${sp}+[^[:space:];|&]+|${sp}+-[^[:space:];|&]+)*"
 # Un verbo de git o gh entre comillas, o una palabra armada con comillas, esconde lo que se ejecuta.
-matches "${start}(git|gh)${sp}+$quoted|${start}git${sp}+-c${sp}*$quoted|${start}gh${sp}+(pr|repo|release|secret|ruleset|alias|extension)${sp}+$quoted|${start}(git|gh)${sp}[^|;&]*([[:alnum:]]$quoted|${quoted}[[:alnum:]])|${quoted}${sp}+(push|pr${sp}+merge)" &&
+matches "${start}(git|gh)${sp}+$quoted|${start}git$git_opts${sp}+(-c${sp}*|--config-env[=[:space:]]+)$quoted|${start}gh${sp}+(pr|repo|release|secret|ruleset|alias|extension)${sp}+$quoted|${start}(git|gh)${sp}[^|;&]*([[:alnum:]]$quoted|${quoted}[[:alnum:]])|${quoted}${sp}+(push|pr${sp}+merge)" &&
     block "no escribas el comando de git o gh entre comillas ni partido con comillas: escribilo directo."
 
 # Cada `git push` debe ser: [-u|--set-upstream] <remoto> <tipo/descripcion>. Nada de main, HEAD, tags,
@@ -65,12 +111,13 @@ done < <(printf '%s' "$command_line" |
 # Lo que cambia el destino, la configuración o los alias del push.
 matches "${start}git${sp}([^|;&]*${sp})?remote${sp}+(add|set-url|rename|remove|rm|set-head|set-branches|prune)" &&
     block "cambiar remotos lo hace el usuario."
-if matches_i "${start}git${sp}([^|;&]*${sp})?config${sp}[^|;&]*(alias|remote[.]|url[.]|core[.]sshcommand|push[.])" &&
-    ! matches "${start}git${sp}([^|;&]*${sp})?config${sp}+([^|;&]*${sp})?(--get|--get-all|--get-regexp|--list|-l|--show-origin)"; then
+# Cada `git config` por separado: leer después de escribir no habilita la escritura.
+printf '%s' "$command_line" |
+    grep -Eio "${start}git${sp}([^|;&]*${sp})?config${sp}[^|;&]*(alias|remote[.]|url[.]|core[.]sshcommand|push[.]|include)[^|;&]*" |
+    grep -Eqv "${sp}(--get|--get-all|--get-regexp|--list|-l|--show-origin)" &&
     block "no cambies la configuración de remotos, alias o push de git."
-fi
 matches "${start}git${sp}([^|;&]*${sp})?send-pack" && block "send-pack lo hace el usuario."
-matches_i "${start}git${sp}+(-c${sp}*|--config-env=)(alias|remote|url|core[.]sshcommand|push)|GIT_CONFIG_(COUNT|KEY|PARAMETERS)" &&
+matches_i "${start}git$git_opts${sp}+(-c${sp}*|--config-env[=[:space:]]+)(alias|remote|url|core[.]sshcommand|push|include)|GIT_CONFIG_(COUNT|KEY|PARAMETERS)" &&
     block "no pases configuración de alias, remotos o push por -c ni por variables de git."
 
 # gh: el agente abre PRs, pero no los mergea ni los aprueba ni toca el repo.
@@ -80,21 +127,20 @@ matches "${start}gh${sp}([^|;&]*${sp})?(repo${sp}+(edit|delete|rename|archive)|r
     block "ese cambio en GitHub lo hace el usuario."
 if matches "${start}gh${sp}([^|;&]*${sp})?api${sp}"; then
     # Leer esas rutas (GET) está bien; escribirlas (-X, o campos -f/-F que vuelven POST) no.
-    if raw_matches '(-X|--method)[[:space:]=]*(PUT|PATCH|DELETE|POST)|[[:space:]](-f|-F|--field|--raw-field|--input)[[:space:]=]' &&
-        raw_matches '/["'"'"']?(merge|reviews|contents|collaborators|keys|dispatches|rulesets|protection|hooks)|git/(refs|commits)|/branches/|/actions/secrets'; then
+    if writes "gh${sp}([^|;&]*${sp})?api" '-[[:alpha:]]*[fF]|--field|--raw-field|--input' &&
+        unquoted_matches '/(merge|reviews|contents|collaborators|keys|dispatches|rulesets|protection|hooks|releases|transfer)|git/(refs|commits)|/branches/|/actions/secrets'; then
         block "gh api que escribe sobre merges, refs, ramas, rulesets, secretos, revisiones o contenido lo hace el usuario."
     fi
     raw_matches "mutation[^|;&]*(mergePullRequest|enablePullRequestAutoMerge|addPullRequestReview|deleteRef|updateRef|createRef|updateBranchProtectionRule|deleteBranchProtectionRule|deleteRepository|updateRepository|closePullRequest|createCommitOnBranch)" &&
         block "esa mutación de GitHub la hace el usuario."
-    raw_matches "(-X|--method)[[:space:]=]*(PATCH|DELETE)" && raw_matches 'repos/[^/ ]+/[^/ ]+([[:space:]]|$)' &&
+    unquoted_matches_i "(-[[:alpha:]]*X|--method)[[:space:]=]*(PATCH|DELETE)" && unquoted_matches 'repos/[^/ ]+/[^/ ;]+([[:space:];]|$)' &&
         block "modificar o borrar el repo con gh api lo hace el usuario."
 fi
-raw_matches 'api[.]github[.]com' && raw_matches "(curl|wget)" &&
-    raw_matches "(-X|--request|--method)[[:space:]=]*(PUT|PATCH|DELETE|POST)" &&
+unquoted_matches_i 'api[.]github[.]com' &&
+    writes '(curl|wget)' '-[[:alpha:]]*[dFT]|--(data|json|form|upload-file|post-|body-)' &&
     block "no llames a la API de GitHub con curl para escribir."
 
 # Envolver el comando en sh -c, eval o xargs esconde el texto: se pide escribirlo directo.
-wrapper="(^|[^[:alnum:]_])(((ba|z|da|k)?sh(${sp}+-[[:alnum:]-]+)*${sp}+-[a-z]*c[a-z]*)|eval|xargs|[|]${sp}*(ba|z|da)?sh)([[:space:]]|\$)"
 if raw_matches "$wrapper" &&
     raw_matches "(^|[^[:alnum:]_])(git${sp}([^|;&]*${sp})?push|gh${sp}([^|;&]*${sp})?pr${sp}+merge)"; then
     block "no envuelvas un push ni un merge en sh -c, eval o xargs: escribilo directo."
@@ -103,15 +149,23 @@ fi
 # directo: entre comillas, en sh -c, eval, xargs o el cuerpo de una función, no.
 # Cada mención tiene que estar en posición de comando: una directa no habilita otra envuelta.
 token_cmds=$(printf '%s' "$raw_command" | grep -Eo "(^|[^[:alnum:]_-])(conenv|dotenv-get)([^[:alnum:]_-]|\$)" | wc -l)
-direct_cmds=$(printf '%s' "$command_line" | grep -Eo "(^|[;&|\`]|\\$)${sp}*(conenv|dotenv-get)([[:space:]]|\$)" | wc -l)
+direct_cmds=$(printf '%s' "$simple" | tr '\t(){}' '     ' | grep -Eo "(^|[;&|\`]|\\$)${sp}*(conenv|dotenv-get)([[:space:]]|\$)" | wc -l)
 # Un heredoc o un pipe a un shell pone el cuerpo en posición de comando sin que el `ask` lo vea.
 { [ "$token_cmds" -gt "$direct_cmds" ] || { [ "$token_cmds" -gt 0 ] && raw_matches "<<|$wrapper"; }; } &&
     block "escribí conenv o dotenv-get como comando directo (sin comillas ni envoltorios) para que pida confirmación."
-# ~/.env se lee con conenv/dotenv-get; Read(~/.env) no cubre grep, awk, cp ni source. Se mira sin
-# comillas para que `~/'.env'` no se escape; el entorno de un proceso (/proc/*/environ), igual.
-unquoted=$(printf '%s' "$raw_command" | tr -d "\"'\\\\")
-env_re='(~|\$HOME|\$\{HOME\}|/home/[^/[:space:]]+)/\.env(\.vault\.tmp)?([^[:alnum:]._-]|$)|/proc/[^[:space:]]*environ'
-printf '%s' "$unquoted" | grep -Eq "$env_re" &&
+# ~/.env se lee con conenv/dotenv-get; Read(~/.env) no cubre grep, awk, cp ni source; el entorno de
+# un proceso (/proc/*/environ), igual. La ruta se compara escrita y resuelta (`//`, `/./`, `x/../`). No ve
+# una búsqueda recursiva desde el home, `env -C` ni `../.env` desde una carpeta del home.
+paths="$unquoted ; $(printf '%s' "$unquoted" | sed -E ':a
+s#/(\./)*/#/#g; s#/\./#/#g; s#/[^][:space:]/;|&<>()]+/\.\./#/#; ta')"
+paths_match() { printf '%s' "$paths" | grep -Eq "$1"; }
+# Un comodín que puede dar `.env`; `.[0]` de jq no lo es.
+env_glob='[.](e(nv?)?[][*?{]|[*?]|\[[^][:space:]]*e|\{[^[:space:]}]*env)'
+home='(~[[:alnum:]_-]*|\$HOME|\$\{HOME\}|/home/[^/[:space:];&|]+)(/\.\./[^/[:space:];&|]+)?'
+{ paths_match "$home/\\.env(\\.vault\\.tmp)?([^[:alnum:]._-]|\$)|/proc/[^[:space:]]*environ" ||
+    paths_match "$home/([.](e(nv?)?)?[][*?{]|\\{[^[:space:]]*[.]e)" ||
+    { paths_match "(^|[^[:alnum:]_-])(cd|pushd)($sp*([;&|]|\$)|($sp+-[^[:space:]]*)*$sp+$home/?[.]?/?([;&|)[:space:]]|\$))" &&
+        paths_match "(^|[^[:alnum:]_./-])([.]/)*([.]env([^[:alnum:]._-]|\$)|$env_glob)"; }; } &&
     block "no leas ni copies ~/.env ni el entorno de un proceso: usá conenv o dotenv-get, que piden confirmación."
 
 # Un PR o un issue en un repo público no lleva claves.
@@ -129,7 +183,7 @@ matches "${start}yarn( [^|;&]*)? global add" &&
 
 # Un pip ya activado en otro comando no se ve: hace falta la ruta del entorno en el mismo comando.
 if matches "${start}(pip3?|python3? -m pip3?) install( |\$)" && [ -z "${VIRTUAL_ENV:-}" ] &&
-    ! matches "venv[/\\\\](bin|Scripts)|activate|${start}uv( |\$)"; then
+    ! printf '%s' "$simple" | grep -Eq "venv[/\\\\](bin|Scripts)|activate|${start}uv( |\$)"; then
     block "pip fuera de un entorno virtual; usá python3 -m venv .venv y .venv/bin/pip install."
 fi
 

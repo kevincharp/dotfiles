@@ -2146,6 +2146,28 @@ function gbrowser {
 # ==============================================================================
 
 <#
+.SYNOPSIS lanzar opencode con la cuenta Bedrock del trabajo
+.EXAMPLE opencode-smg
+#>
+function opencode-smg {
+    # Modelos, perfil y region salen de la config local del trabajo, que en ~/repositorios/work rige sola.
+    $cfg = Join-Path $HOME 'repositorios\work\opencode.json'
+    if (-not (Test-Path $cfg)) { Write-Error "Falta $cfg (docs/harness-portable.md)."; return }
+    $awsProfile = (Get-Content $cfg -Raw | ConvertFrom-Json).providers.'amazon-bedrock'.settings.profile
+    if ($awsProfile) {
+        aws sts get-caller-identity --profile $awsProfile *> $null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "Sesion SSO caducada o ausente, ejecutando: aws sso login --profile $awsProfile" -ForegroundColor Yellow
+            aws sso login --profile $awsProfile
+            if ($LASTEXITCODE -ne 0) { Write-Error 'Fallo el login SSO, abortando.'; return }
+        }
+    }
+    $prevConfig = $env:OPENCODE_CONFIG
+    $env:OPENCODE_CONFIG = $cfg
+    try { opencode @args } finally { $env:OPENCODE_CONFIG = $prevConfig }
+}
+
+<#
 .SYNOPSIS lanzar Claude Code con perfil Bedrock de SMG
 .EXAMPLE claude-smg
 #>
@@ -2256,7 +2278,7 @@ $global:__DotHelpCatMap = @{
     # ssh
     'ssh-newkey'='ssh'
     # herramientas
-    'claude-smg'='tools'
+    'claude-smg'='tools'; 'opencode-smg'='tools'
     # dotfiles / config
     'clear-history'='dotfiles'; 'edit-history'='dotfiles'; 'vault-sync'='dotfiles'; reload='dotfiles'
 }

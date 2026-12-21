@@ -114,6 +114,30 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
   que opencode hereda en cada repo de esa carpeta. Es local de cada PC (datos de la
   empresa): `model`, y `profile` y `region` en `providers.amazon-bedrock.settings`.
 
+## opencode: cuenta personal y del trabajo
+
+Como `claude` y `claude-smg`, la cuenta se elige al abrir:
+
+| Comando | Cuenta | Proveedores |
+|---|---|---|
+| `opencode` | Personal | Los que conectes con `/connect` o un modelo local |
+| `opencode-smg` | Trabajo | Solo Bedrock de la empresa, con `~/repositorios/work/opencode.json` |
+
+- Dentro de `~/repositorios/work` esa config rige sola: aunque se abra `opencode`, el
+  código de la empresa solo va a Bedrock. La config lleva estas `policies`:
+
+  ```json
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "amazon-bedrock", "effect": "allow" }
+  ]
+  ```
+- `opencode-smg` la carga desde cualquier carpeta con `OPENCODE_CONFIG` y renueva el
+  login de AWS si venció. Las reglas, los agentes y las prohibiciones son los mismos
+  en las dos cuentas.
+- Un modelo por defecto o por agente para la cuenta personal iría en otro archivo
+  local, nunca en la config global del repo.
+
 ## opencode: agentes y modelos
 
 - Un agente se edita en `.claude/agents/` y después se corre

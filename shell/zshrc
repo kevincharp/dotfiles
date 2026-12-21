@@ -1193,6 +1193,19 @@ conenv() {
 # AWS / CLAUDE CODE SMG
 # ==============================================================================
 
+# --- [tools] opencode-smg: lanza opencode con la cuenta Bedrock del trabajo | uso: opencode-smg [args] ---
+opencode-smg() {
+    # Modelos, perfil y región salen de la config local del trabajo, que en ~/repositorios/work rige sola.
+    local cfg="$HOME/repositorios/work/opencode.json" profile
+    [[ -f "$cfg" ]] || { echo "Falta $cfg (docs/harness-portable.md)." >&2; return 1; }
+    profile=$(jq -r '.providers["amazon-bedrock"].settings.profile // empty' "$cfg")
+    if [[ -n "$profile" ]] && ! aws sts get-caller-identity --profile "$profile" >/dev/null 2>&1; then
+        echo "Sesion SSO caducada o ausente, ejecutando: aws sso login --profile $profile"
+        aws sso login --profile "$profile" || { echo "Fallo el login SSO, abortando." >&2; return 1; }
+    fi
+    OPENCODE_CONFIG="$cfg" opencode "$@"
+}
+
 # --- [tools] claude-smg: lanza Claude Code con el perfil Bedrock de SMG | uso: claude-smg ---
 claude-smg() {
     # En un subshell: las variables exportadas no pisan las del entorno.

@@ -125,4 +125,5 @@ Requieren configurar el remote una vez con `rclone config` (pide Apple ID + 2FA)
 
 | Comando | Qué hace |
 |---|---|
+| `opencode-smg` | Lanza opencode con la cuenta Bedrock del trabajo desde cualquier carpeta (renueva el login si expiró); `opencode` solo es la cuenta personal. Ver [harness portable](harness-portable.md#opencode-cuenta-personal-y-del-trabajo) |
 | `claude-smg` | Lanza Claude Code contra AWS Bedrock con perfil SSO (renueva el login si expiró). Ver [instalación](instalacion.md#aws-sso--bedrock-opcional) |

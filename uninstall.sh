@@ -76,7 +76,9 @@ DOTFILES_TARGETS=(
     "$HOME/.codex/AGENTS.md"
     "$HOME/.config/opencode/AGENTS.md"
     "$HOME/.config/opencode/opencode.jsonc"
+    "$HOME/.config/opencode/cli.json"
     "$HOME/.config/opencode/plugins/harness-guard"
+    "$HOME/.config/opencode/plugins/statusline"
     "$HOME/.config/opencode/agents"
     # Copia del vault con el token de iCloud: no debe quedar huerfana.
     "$HOME/.config/rclone/rclone.conf"

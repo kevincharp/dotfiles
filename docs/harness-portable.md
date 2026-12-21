@@ -48,7 +48,7 @@ Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
 | Formato al editar | `harness/format-file.sh` | `.claude/hooks/format.sh` (`PostToolUse`) | Pendiente |
 | Sesión orquestadora | `orchestrator/AGENTS.md` | `orchestrator/CLAUDE.md` | Pendiente |
 | MCP | Lista de servidores que usamos | `~/.claude.json` (sin versionar) y conectores de claude.ai | Config propia: pendiente |
-| Statusline | — | `.claude/statusline.sh` | Pendiente de investigar |
+| Statusline | `.claude/statusline.sh` (un solo script) | Lo llama `statusLine` | `opencode/plugins/statusline`: arma el mismo JSON, corre el script y pinta su salida bajo el prompt; `opencode/cli.json` apaga el pie nativo (`opencode.prompt.footer`) para no repetir datos. El usuario de cada cuenta va en `~/.config/statusline/accounts` (local, líneas `work=<usuario>` y `personal=<usuario>`). `cli.json` va por symlink y opencode guarda ahí lo que cambies en sus ajustes: queda como cambio en el repo |
 | Mods (paneles) | — | `claude-skills/*/hooks/` | Pendiente de investigar |
 | Avisos de plugins | — | `.claude/hooks/plugin-updates.sh` (`SessionStart`) | No aplica |
 | Mensajes entre sesiones | Pedido listo para pegar (`docs/sesiones.md`) | `SendMessage` | Pegar el pedido a mano |

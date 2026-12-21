@@ -528,7 +528,9 @@ _gated_sh=(
     'link_dir ".claude/agents"|claude'
     'copy_dotfile "orchestrator/AGENTS.md"|claude'
     'copy_dotfile "opencode/opencode.jsonc"|opencode'
+    'copy_dotfile "opencode/cli.json"|opencode'
     'link_dir "opencode/plugins/harness-guard"|opencode'
+    'link_dir "opencode/plugins/statusline"|opencode'
     'link_dir "opencode/agents"|opencode'
     'ulauncher/settings.json|ulauncher'
     'openlogi/config.toml|openlogi'
@@ -557,7 +559,6 @@ else
 fi
 # OJO: los paths de $DOTFILES son de Windows (un backslash). En comillas simples
 # '\\' seria DOS backslashes literales y no matchearia nada.
-for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\plugins\harness-guard|opencode' 'opencode\agents|opencode' 'terminal\settings.json|windows-terminal'; do
     _pat="${_entry%%|*}"; _tool="${_entry##*|}"
     if grep -F "$_pat" "$_bs_ps" | grep -q "Tool='$_tool'"; then
         test_ok "Config de $_tool con Tool='$_tool' (bootstrap.ps1)"
@@ -596,23 +597,32 @@ _sl="$_repo_root/.claude/statusline.sh"
 # PATH reducido a un dir sin jq para forzar el fallback. "$BASH" va con ruta absoluta
 # porque 'PATH=... bash' lo buscaria en ese PATH.
 _sl_nojq="$(mktemp -d)"
-for _b in grep sed head tr cat git; do
+for _b in grep sed head tr cat git wc; do
     _p="$(command -v "$_b" 2>/dev/null)" && ln -sf "$_p" "$_sl_nojq/$_b"
 done
 unset _b _p
 
-_sl_run() {  # $1 = json, $2 = jq|nojq → imprime la linea sin secuencias ANSI
+# La cuenta sale del entorno y de un archivo local: se corre sin las variables de la sesion
+# y con un XDG_CONFIG_HOME vacio, salvo lo que pida el caso.
+_sl_xdg="$(mktemp -d)"
+_sl_acc="$(mktemp -d)"
+mkdir -p "$_sl_acc/statusline"
+printf 'work=usuario-t\npersonal=persona-t\n' > "$_sl_acc/statusline/accounts"
+_sl_run() {  # $1 = json, $2 = jq|nojq, $3 = VAR=valor extras (con espacios) → la linea sin ANSI
     local out
+    local -a base=(env -u CLAUDE_CODE_USE_BEDROCK -u OPENCODE_CONFIG "XDG_CONFIG_HOME=$_sl_xdg") extra=()
+    read -ra extra <<< "${3:-}"
+    base+=("${extra[@]}")
     if [[ "$2" == "nojq" ]]; then
-        out="$(printf '%s' "$1" | PATH="$_sl_nojq" "$BASH" "$_sl" 2>/dev/null)"
+        out="$(printf '%s' "$1" | "${base[@]}" PATH="$_sl_nojq" "$BASH" "$_sl" 2>/dev/null)"
     else
-        out="$(printf '%s' "$1" | "$BASH" "$_sl" 2>/dev/null)"
+        out="$(printf '%s' "$1" | "${base[@]}" "$BASH" "$_sl" 2>/dev/null)"
     fi
     printf '%s' "$out" | sed -E 's/\x1b\[[0-9;]*m//g'
 }
 
-# Casos: <descripcion>|<json>|<subcadena que debe estar>|<subcadena prohibida>
-# El campo prohibido puede quedar vacio. Los paths NO existen a proposito: asi no
+# Casos: <descripcion>|<json>|<subcadena que debe estar>|<subcadena prohibida>|<VAR=valor>
+# El campo prohibido y el entorno pueden quedar vacios. Los paths NO existen a proposito: asi no
 # aparece rama git y la salida es determinista.
 _sl_ctx='"context_window":{"current_usage":{"input_tokens":9},"used_percentage":12.3456},"rate_limits":{"five_hour":{"used_percentage":99.9}}'
 _sl_cases=(
@@ -632,8 +642,18 @@ _sl_cases=(
     "thinking.enabled true (booleano sin comillas)|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"fast_mode\":false,\"thinking\":{\"enabled\":true}}|🧠|🚀"
     "cost.total_cost_usd redondeado a 2 decimales|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"cost\":{\"total_cost_usd\":3.14159}}|\$3.14|\$3.14159"
     # total_*_tokens formateados compacto (k/M), nunca el numero crudo.
-    "tokens de contexto en formato k|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"context_window\":{\"used_percentage\":58,\"total_input_tokens\":577328,\"total_output_tokens\":289}}|58% (577k)|577328"
+    "tokens de contexto en formato k|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"context_window\":{\"used_percentage\":58,\"total_input_tokens\":577328,\"total_output_tokens\":289}}|58% (577.6K)|577328"
     "tokens de contexto en formato M|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"context_window\":{\"used_percentage\":99,\"total_input_tokens\":1234567,\"total_output_tokens\":0}}|99% (1.2M)|1234567"
+    # Cuenta de inicio (la elige el comando) y proveedor del modelo, por separado.
+    "cuenta personal sin archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏠Personal 📁 no-existe-proy|🏢|"
+    "cuenta de trabajo con claude-smg|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢SMG 📁|🏠|CLAUDE_CODE_USE_BEDROCK=1"
+    "cuenta de trabajo con opencode-smg|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"provider\":{\"id\":\"amazon-bedrock\",\"name\":\"Amazon Bedrock\"}}|☁️ Bedrock|🏠|OPENCODE_CONFIG=/x/opencode-smg/opencode.json"
+    "proveedor de opencode que no es Bedrock|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"provider\":{\"id\":\"opencode\",\"name\":\"OpenCode\"}}|✨OpenCode|Bedrock|"
+    "usuario de trabajo del archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢SMG/usuario-t 📁|🏠|XDG_CONFIG_HOME=$_sl_acc CLAUDE_CODE_USE_BEDROCK=1"
+    "caché y subagentes, sin repetir el costo|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"cost\":{\"total_cost_usd\":5.86,\"subagents_usd\":0.63},\"context_window\":{\"used_percentage\":26,\"total_input_tokens\":102812,\"cache_hit_percentage\":99.12}}|26% (102.8K) · 💰 \$5.86 · 99.1% cache · \$0.63 sub|\$6.49|COLUMNS=200"
+    "sin lugar, se sacan caché y subagentes antes de partir la línea|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"cost\":{\"total_cost_usd\":5.86,\"subagents_usd\":0.63},\"context_window\":{\"used_percentage\":26,\"total_input_tokens\":102812,\"cache_hit_percentage\":99.12}}|💰 \$5.86|cache|COLUMNS=75"
+    "cuenta de trabajo con opencode-smg en Windows|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢SMG|🏠|OPENCODE_CONFIG=C:\\Users\\x\\.config\\opencode-smg\\opencode.json"
+    "usuario personal del archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏠Personal/persona-t 📁|🏢|XDG_CONFIG_HOME=$_sl_acc"
 )
 
 if [[ ! -f "$_sl" ]]; then
@@ -647,8 +667,8 @@ else
     has_cmd jq || test_warn "statusline.sh" "sin jq instalado: el modo 'con jq' repite el fallback"
     for _mode in jq nojq; do
         for _case in "${_sl_cases[@]}"; do
-            IFS='|' read -r _desc _json _want _deny <<< "$_case"
-            _out="$(_sl_run "$_json" "$_mode")"
+            IFS='|' read -r _desc _json _want _deny _env <<< "$_case"
+            _out="$(_sl_run "$_json" "$_mode" "$_env")"
             if [[ "$_out" != *"$_want"* ]]; then
                 test_fail "statusline ($_mode): $_desc" "esperaba '$_want' en: $_out"
             elif [[ -n "$_deny" && "$_out" == *"$_deny"* ]]; then
@@ -658,11 +678,11 @@ else
             fi
         done
     done
-    unset _mode _case _desc _json _want _deny _out
+    unset _mode _case _desc _json _want _deny _env _out
 fi
 
-rm -rf "$_sl_nojq"
-unset _sl _sl_nojq _sl_cases _sl_ctx
+rm -rf "$_sl_nojq" "$_sl_xdg" "$_sl_acc"
+unset _sl _sl_nojq _sl_xdg _sl_acc _sl_cases _sl_ctx
 unset -f _sl_run
 
 # ==============================================================================

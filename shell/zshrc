@@ -1195,8 +1195,8 @@ conenv() {
 
 # --- [tools] opencode-smg: lanza opencode con la cuenta Bedrock del trabajo | uso: opencode-smg [args] ---
 opencode-smg() {
-    # Modelos, perfil y región salen de la config local del trabajo, que en ~/repositorios/work rige sola.
-    local cfg="$HOME/repositorios/work/opencode.json" profile
+    # Modelos, perfil y región salen de la config local del trabajo (fuera del repo: datos de la empresa).
+    local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/opencode-smg/opencode.json" profile
     [[ -f "$cfg" ]] || { echo "Falta $cfg (docs/harness-portable.md)." >&2; return 1; }
     profile=$(jq -r '.providers["amazon-bedrock"].settings.profile // empty' "$cfg")
     if [[ -n "$profile" ]] && ! aws sts get-caller-identity --profile "$profile" >/dev/null 2>&1; then

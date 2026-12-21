@@ -2150,8 +2150,8 @@ function gbrowser {
 .EXAMPLE opencode-smg
 #>
 function opencode-smg {
-    # Modelos, perfil y region salen de la config local del trabajo, que en ~/repositorios/work rige sola.
-    $cfg = Join-Path $HOME 'repositorios\work\opencode.json'
+    # Modelos, perfil y region salen de la config local del trabajo (fuera del repo: datos de la empresa).
+    $cfg = Join-Path $HOME '.config\opencode-smg\opencode.json'
     if (-not (Test-Path $cfg)) { Write-Error "Falta $cfg (docs/harness-portable.md)."; return }
     $awsProfile = (Get-Content $cfg -Raw | ConvertFrom-Json).providers.'amazon-bedrock'.settings.profile
     if ($awsProfile) {

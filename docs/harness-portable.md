@@ -110,31 +110,21 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
   usuario. En `main`, la barrera firme es la protección de rama.
 - No abrir opencode en el home: ahí las rutas son relativas y `external_directory`
   no aplica.
-- El modelo y el perfil de AWS del trabajo van en `~/repositorios/work/opencode.json`,
-  que opencode hereda en cada repo de esa carpeta. Es local de cada PC (datos de la
-  empresa): `model`, y `profile` y `region` en `providers.amazon-bedrock.settings`.
 
 ## opencode: cuenta personal y del trabajo
 
-Como `claude` y `claude-smg`, la cuenta se elige al abrir:
+Como `claude` y `claude-smg`, la cuenta se elige al abrir, sin importar la carpeta:
 
 | Comando | Cuenta | Proveedores |
 |---|---|---|
 | `opencode` | Personal | Los que conectes con `/connect` o un modelo local |
-| `opencode-smg` | Trabajo | Solo Bedrock de la empresa, con `~/repositorios/work/opencode.json` |
+| `opencode-smg` | Trabajo | Bedrock de la empresa |
 
-- Dentro de `~/repositorios/work` esa config rige sola: aunque se abra `opencode`, el
-  código de la empresa solo va a Bedrock. La config lleva estas `policies`:
-
-  ```json
-  "policies": [
-    { "action": "provider.use", "resource": "*", "effect": "deny" },
-    { "action": "provider.use", "resource": "amazon-bedrock", "effect": "allow" }
-  ]
-  ```
-- `opencode-smg` la carga desde cualquier carpeta con `OPENCODE_CONFIG` y renueva el
-  login de AWS si venció. Las reglas, los agentes y las prohibiciones son los mismos
-  en las dos cuentas.
+- `opencode-smg` carga `~/.config/opencode-smg/opencode.json` con `OPENCODE_CONFIG` y
+  renueva el login de AWS si venció. Ese archivo es local de cada PC (datos de la
+  empresa): `model`, los modelos de los agentes, y `profile` y `region` en
+  `providers.amazon-bedrock.settings`.
+- Las reglas, los agentes y las prohibiciones son los mismos en las dos cuentas.
 - Un modelo por defecto o por agente para la cuenta personal iría en otro archivo
   local, nunca en la config global del repo.
 
@@ -144,8 +134,8 @@ Como `claude` y `claude-smg`, la cuenta se elige al abrir:
   `opencode/build-agents.sh`, que copia el texto y traduce `tools` a permisos.
   `test-bootstrap.sh` falla si quedaron distintos.
 - Los agentes globales no llevan modelo: usan el de la sesión. El de cada uno va
-  en la config de la carpeta (`~/repositorios/work/opencode.json`, local de cada
-  PC), que se suma al agente global:
+  en la config de la cuenta (`~/.config/opencode-smg/opencode.json` en el trabajo),
+  que se suma al agente global:
 
   ```json
   "agents": {

@@ -32,7 +32,7 @@ no lo lleva.
 - Al empezar la sesión se lee. Al cerrar un tema se actualiza en ese mismo
   turno, sin esperar al final de la sesión: las sesiones se compactan y casi
   nunca se cierran.
-- El hook `read-status.sh` avisa al abrir o compactar si se pasa de esos topes
+- `harness/status-context.sh` avisa al abrir o compactar si se pasa de esos topes
   o si "Ahora" tiene más de 3 ítems.
 
 ## Con tablero (proyectos publicados en GitHub o GitLab)

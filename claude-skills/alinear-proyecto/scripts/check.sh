@@ -153,7 +153,7 @@ STATUS_SECTIONS=("## Ahora" "## Te toca a vos" "## Decisiones vigentes")
 check_status() {
     [[ -f STATUS.local.md ]] || { echo "no hay STATUS.local.md"; return 1; }
     local s missing=()
-    # Por prefijo, como read-status.sh: "## Próximo (en orden…)" vale.
+    # Por prefijo, como harness/status-context.sh: "## Próximo (en orden…)" vale.
     for s in "${STATUS_SECTIONS[@]}"; do
         grep -q "^$s" STATUS.local.md || missing+=("${s#\#\# }")
     done

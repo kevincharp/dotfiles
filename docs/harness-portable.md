@@ -39,13 +39,13 @@ Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
 | Skills de terceros | — | Plugins (`mattpocock-skills`, marketplace) | Sin camino todavía |
 | Plantillas de proyecto | `git/` y `/alinear-proyecto` (`scripts/check.sh`) | Skill | Igual que las skills propias |
 | Política de seguridad | Rutas y comandos negados (hoy en `permissions.deny`) | `permissions.deny` | Config de permisos: pendiente |
-| Bloqueo de comandos | `.claude/hooks/block-commands.sh` | Hook `PreToolUse` | Plugin antes de cada herramienta: pendiente |
+| Bloqueo de comandos | `harness/check-command.sh` | `.claude/hooks/block-commands.sh` (`PreToolUse`) | Plugin antes de cada herramienta: pendiente |
 | Sensor de secretos | `git/hooks/pre-commit` | Igual (es de git) | Igual (es de git) |
 | Agente `security` | Su rol en el molde | `.claude/agents/security.md` | Pendiente, como los demás agentes |
 | Guías de seguridad | — | `security-guidance`, `blast-radius` (mod) | Sin equivalente conocido |
-| Estado al arrancar | `STATUS.local.md` | `.claude/hooks/read-status.sh` (`SessionStart`) | `instructions` de la config: pendiente |
-| Verificación al cerrar | `.claude/verify.sh` de cada repo | `.claude/hooks/verify-on-stop.sh` (`Stop`, frena el cierre) | Al quedar quieta la sesión: pendiente |
-| Formato al editar | `.claude/hooks/format.sh` | Hook `PostToolUse` | Pendiente |
+| Estado al arrancar | `STATUS.local.md` y `harness/status-context.sh` | `.claude/hooks/read-status.sh` (`SessionStart`) | `instructions` de la config: pendiente |
+| Verificación al cerrar | `.claude/verify.sh` de cada repo y `harness/verify-project.sh` | `.claude/hooks/verify-on-stop.sh` (`Stop`, frena el cierre) | Al quedar quieta la sesión: pendiente |
+| Formato al editar | `harness/format-file.sh` | `.claude/hooks/format.sh` (`PostToolUse`) | Pendiente |
 | Sesión orquestadora | `orchestrator/AGENTS.md` | `orchestrator/CLAUDE.md` | Pendiente |
 | MCP | Lista de servidores que usamos | `~/.claude.json` (sin versionar) y conectores de claude.ai | Config propia: pendiente |
 | Statusline | — | `.claude/statusline.sh` | Pendiente de investigar |
@@ -54,14 +54,20 @@ Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
 | Mensajes entre sesiones | Pedido listo para pegar (`docs/sesiones.md`) | `SendMessage` | Pegar el pedido a mano |
 | Auto mode | — | Nativo | Sin equivalente conocido |
 
+## Contrato de los scripts de `harness/`
+
+Reciben texto plano y contestan con el código de salida; el adaptador traduce
+el evento de su herramienta. La cabecera de cada script detalla su uso.
+
+| Script | Entrada | Salida |
+|---|---|---|
+| `check-command.sh` | El comando por stdin (`--raw`: el evento sin interpretar, si no se pudo extraer) | `0` pasa; `2` prohibido, motivo en stderr. El adaptador bloquea ante **cualquier** código distinto de 0 |
+| `verify-project.sh` | La carpeta | `0` pasa; `1` falla, resumen en stdout; `3` ya fallaba y nada cambió |
+| `status-context.sh` | La carpeta | El texto para el contexto |
+| `format-file.sh` | El archivo | Siempre `0` |
+
 ## Deuda conocida
 
-- Todos los scripts de `.claude/hooks/` hablan hoy el protocolo de hooks de
-  Claude Code: leen `.tool_input` del JSON de stdin, bloquean con `exit 2`, y
-  `verify-on-stop.sh` y `read-status.sh` usan variables propias
-  (`stop_hook_active`, `CLAUDE_PROJECT_DIR`). Falta separar la lógica (qué se
-  bloquea, qué se verifica, los topes del STATUS) del gancho para que otro
-  adaptador la llame.
 - El núcleo todavía nombra herramientas de Claude Code: `SendMessage` en
   `global/AGENTS.md`, y `SendMessage` y `ListAgents` en `docs/sesiones.md` y
   `orchestrator/AGENTS.md`.

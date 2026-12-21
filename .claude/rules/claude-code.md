@@ -6,6 +6,7 @@ paths:
   - "docs/agent-skills-catalogo.md"
   - "AGENTS.md"
   - "global/**"
+  - "harness/**"
   - "orchestrator/**"
   - "docs/harness-portable.md"
 ---
@@ -13,8 +14,9 @@ paths:
 # Claude Code (`.claude/`)
 
 Qué hace cada hook lo dice la cabecera de su script en `.claude/hooks/`, y
-dónde se registra, `settings.json` (es el global: un symlink). Acá van solo
-las trampas.
+dónde se registra, `settings.json` (es el global: un symlink). Esos scripts
+solo traducen el protocolo de Claude Code: la lógica va en `harness/`, que
+también llaman los otros adaptadores. Acá van solo las trampas.
 
 ## Reglas para agentes
 
@@ -37,12 +39,13 @@ las trampas.
 
 ## Hooks y permisos
 
-- `block-commands.sh` ignora el texto entre comillas (con `jq`), pero no el
+- `harness/check-command.sh` ignora el texto entre comillas (con `jq`), pero no el
   cuerpo de un heredoc: uno que nombre un push o un merge se frena, y esos
   archivos se escriben con la herramienta de edición. `conenv` y la ruta de
   `~/.env` se frenan aunque vayan entre comillas: buscarlos en los docs va con
   la herramienta Grep. Lleva `"onFailure": "block"`: si el hook,
-  `jq` o Git Bash se rompen, se frena todo Bash. Es una red, no un muro: el
+  `jq` o Git Bash se rompen, se frena todo Bash (también al editarlo o
+  moverlo: primero el núcleo, después el hook). Es una red, no un muro: el
   respaldo es la protección de rama en GitHub.
 - `permissions.deny` es la única garantía (se evalúa antes que allow y que el
   clasificador de auto mode), pero cubre la herramienta Read y comandos

@@ -872,7 +872,43 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
 else
     test_warn "hook de push" "sin jq: no se probó el comportamiento"
 fi
+# Si la revisión no puede correr, el adaptador bloquea todo en vez de dejar pasar.
+if [[ -f "$_guard" ]]; then
+    _gd=$(mktemp -d); mkdir -p "$_gd/.claude/hooks" "$_gd/bin" "$_gd/badjq"
+    cp "$_guard" "$_gd/.claude/hooks/"
+    for _b in cat sed grep tr wc bash; do ln -s "$(command -v $_b)" "$_gd/bin/$_b"; done
+    printf '#!/bin/sh\nexit 5\n' >"$_gd/badjq/jq"; chmod +x "$_gd/badjq/jq"
+    _gf=0
+    # $1: código esperado; $2: caso; $3: PATH; $4: hook; $5: comando.
+    _closed() {
+        local rc=0
+        printf '{"tool_input":{"command":"%s"}}' "$5" | PATH="$3" "$BASH" "$4" >/dev/null 2>&1 || rc=$?
+        [[ $rc -eq $1 ]] || { test_fail "hook de push" "$2: esperaba $1, dio $rc"; _gf=1; }
+    }
+    _closed 2 "sin harness/check-command.sh" "$PATH" "$_gd/.claude/hooks/block-commands.sh" ls
+    _closed 2 "con jq roto" "$_gd/badjq:$PATH" "$_guard" ls
+    _closed 0 "sin jq, comando permitido" "$_gd/bin" "$_guard" ls
+    _closed 2 "sin jq, comando prohibido" "$_gd/bin" "$_guard" "git push origin main"
+    rm "$_gd/bin/sed"
+    _closed 2 "sin sed" "$_gd/bin" "$_guard" ls
+    [[ $_gf -eq 0 ]] && test_ok "hook de push: bloquea si falta el núcleo, jq falla o falta una herramienta"
+    rm -rf "$_gd"
+    unset -f _closed
+    unset _gd _gf _b
+fi
 unset _guard
+
+# El núcleo no conoce el protocolo de ninguna herramienta.
+_core_fail=0
+for _s in "$_repo_root"/harness/*.sh; do
+    bash -n "$_s" 2>/dev/null || { test_fail "harness/$(basename "$_s")" "error de sintaxis (bash -n)"; _core_fail=1; }
+    if grep -qE 'tool_input|stop_hook_active|systemMessage|CLAUDE_' "$_s"; then
+        test_fail "harness/$(basename "$_s")" "usa el protocolo de Claude Code: eso va en su adaptador"
+        _core_fail=1
+    fi
+done
+[[ $_core_fail -eq 0 ]] && test_ok "harness/: sintaxis válida y sin protocolo de una herramienta"
+unset _s _core_fail
 
 # Comportamiento del hook Stop: corre .claude/verify.sh, devuelve 2 si falla,
 # no repite si nada cambió y no entra en bucle en el reintento.
@@ -885,7 +921,7 @@ if has_cmd jq && [[ -f "$_stop" ]]; then
     # $1: stop_hook_active; $2: carpetas permitidas. Imprime el código y, si hay, la salida.
     _stop_run() {
         printf '{"cwd":"%s","stop_hook_active":%s}' "$_sd" "$1" |
-            VERIFY_STATE="$_st" CLAUDE_VERIFY_ROOTS="${2:-$_sd}" bash "$_stop" 2>/dev/null
+            VERIFY_STATE="$_st" HARNESS_VERIFY_ROOTS="${2:-$_sd}" bash "$_stop" 2>/dev/null
         echo "rc=$?"
     }
     _stop_fail=0
@@ -893,7 +929,7 @@ if has_cmd jq && [[ -f "$_stop" ]]; then
     echo 1 >"$_st"
     _expect "$(_stop_run false "${_sd%?}")" rc=0 "con un prefijo parecido no debía correr"
     _expect "$(_stop_run false)" rc=2 "verify.sh que falla debía devolver 2"
-    _expect "$(_stop_run true)" systemMessage "en el reintento sin cambios debía avisar al usuario"
+    _expect "$(_stop_run true)" "no hubo cambios" "en el reintento sin cambios debía avisar al usuario"
     _expect "$(_stop_run true)" rc=0 "en el reintento debía dejar terminar"
     _expect "$(_stop_run false)" rc=0 "un repo roto sin cambios no debía bloquear cada turno"
     echo 0 >"$_st"; echo a >"$_sd/nuevo"

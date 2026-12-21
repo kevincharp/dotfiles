@@ -857,7 +857,8 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'gh api -X GET repos/o/r/contents/x -f ref=main' 'echo $((1<<2)); echo "$(( (1+2)*3 ))"' \
               'x="$(case $y in a) echo 1;; (b) echo 2;; esac)"' 'echo "${x:-"a b"} ${#x}"' 'echo ${x#a} ${x%%b*}' \
               'git -C "$dir" status' 'diff <(ls a) <(ls b) >/dev/null 2>&1' 'git push origin feat/x >/tmp/l 2>&1' \
-              $'cat > a.cpp <<\'EOF\'\ncout << "it\'s" << x;\nEOF' $'cat <<-EOF\n\tdon\'t\n\tEOF' 'cat <<< "a"' 'source .venv/bin/activate && pip install x' \
+              $'cat > a.cpp <<\'EOF\'\ncout << "it\'s" << x;\nEOF' $'cat <<-EOF\n\tdon\'t\n\tEOF' 'cat <<< "a"' 'git config --get "remote.origin.url"' "git config --global --get-regexp 'url.*'" 'git config user.name "a b"' \
+              'gh api repos/o/r/contents/x -X GET -f ref=main' 'curl -s -4 https://api.github.com/repos/o/r' 'cd /home && ls u' 'source .venv/bin/activate && pip install x' \
               'x=$(git config --get remote.origin.url | sed s/a/b/); git log v$(cat VERSION)..HEAD' \
               $'git commit -m "$(cat <<EOF\nno usar git push origin main\nEOF\n)"'; do
         [[ "$(_guard_rc "$_c")" == 0 ]] || { test_fail "hook de push" "debía permitir: $_c"; _guard_fail=1; }
@@ -924,6 +925,12 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'gh api ""-X PUT repos/o/r/pulls/3/merge' 'pip install x; echo "$(ls activate)"' \
               'git config remote.origin.url x; echo "$(git config --get remote.origin.url)"' \
               'git config remote.origin.url x && git config --get remote.origin.url' \
+              'gh api repos/o/r/pulls/3/reviews -f event=APPROVE -H -X GET' \
+              'curl -X GET https://api.github.com/x --next -d a https://api.github.com/repos/o/r/merges' \
+              'bash <(echo "gh pr merge 3")' 'source <(echo "gh pr merge 3")' '. <(echo "gh pr merge 3")' 'echo "gh pr merge 3" |& bash' \
+              'git config "remote.origin.url" x' 'git config --get "a.b"; git config "remote.origin.url" x' 'git config --global "alias.p" push' 'git config set "alias.p" push' \
+              'curl -4XPUT https://api.github.com/repos/o/r/x' 'curl -4d x https://api.github.com/repos/o/r/merges' \
+              'cat ${HOME%/}/.env' 'cat ${HOME:-x}/.env' 'cd /home && cat u/.env' \
               'git submodule foreach "git push origin main"' 'git rebase -x "git push origin main" HEAD~1' \
               'trap "git push origin main" EXIT' 'echo "a'; do
         [[ "$(_guard_rc "$_c")" == 2 ]] || { test_fail "hook de push" "debía bloquear: $_c"; _guard_fail=1; }

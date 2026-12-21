@@ -19,7 +19,7 @@ quoted='QQQ%QQQ'
 start='(^|[^[:alnum:]_.-])'
 sp='[[:space:]]'
 # Envoltorios que ejecutan un texto citado o lo que reciben: no se ve qué corren.
-wrapper="(^|[^[:alnum:]_])(((ba|z|da|k)?sh(${sp}+[^[:space:];|&]+)*${sp}+-[a-z]*c[a-z]*)|(ba|z|da|k)?sh${sp}*<<<|eval|xargs|[|]${sp}*((sudo|env|command|exec)${sp}+)*([^[:space:];|&]*/)?(ba|z|da)?sh)([][:space:];|&()\"'\`]|\$)"
+wrapper="(^|[^[:alnum:]_])(((ba|z|da|k)?sh(${sp}+[^[:space:];|&]+)*${sp}+-[a-z]*c[a-z]*)|(ba|z|da|k)?sh${sp}*<<<|eval|xargs|[|]&?${sp}*((sudo|env|command|exec)${sp}+)*([^[:space:];|&]*/)?(ba|z|da)?sh)([][:space:];|&()\"'\`]|\$)|(^|[^[:alnum:]_])(source|[.]|(ba|z|da|k)?sh)${sp}[^;|&]*[<=][(]"
 runs_text="${start}(trap|watch|foreach|bisect${sp}+run|rebase${sp}[^;|&]*(-x|--exec))([[:space:]=]|\$)"
 # Las redirecciones no son argumentos; paréntesis, llaves y backticks no esconden un comando.
 normalize() {
@@ -72,8 +72,10 @@ writes() {
     [ -z "$wrapped" ] || args="$args $(printf '%s' "$unquoted" | tr '\n' ' ')"
     local read_only="$sp(-[[:alpha:]]*X|--method|--request)[[:space:]=]*(GET|HEAD)($sp|\$)"
     printf '%s' "$args" | sed -E "s/$read_only/ /g" |
-        grep -Eq "$sp(-[[:alpha:]]*X|--method|--request|-[[:alpha:]-]*$quoted)" && return 0
-    printf '%s' "$args" | grep -Ev "$read_only" | grep -Eq "$sp($2)" && return 0
+        grep -Eq "$sp(-[^-[:space:]]*X|--method|--request|-[[:alpha:]-]*$quoted)" && return 0
+    # Un GET que sigue a otra opción puede ser su valor (`-H -X GET`), y --next empieza otro pedido.
+    printf '%s' "$args" | grep -Ev "(^|$sp)[^-[:space:]][^[:space:]]*$read_only" | grep -Eq "$sp($2)" && return 0
+    printf '%s' "$args" | grep -Eq "$sp(--next|-:)" && return 0
     # Una opción entre comillas llega como marcador.
     raw_matches "$sp[\"']-(-[a-z]|[[:alpha:]]*[XfFdT])"
 }
@@ -111,11 +113,12 @@ done < <(printf '%s' "$command_line" |
 # Lo que cambia el destino, la configuración o los alias del push.
 matches "${start}git${sp}([^|;&]*${sp})?remote${sp}+(add|set-url|rename|remove|rm|set-head|set-branches|prune)" &&
     block "cambiar remotos lo hace el usuario."
-# Cada `git config` por separado: leer después de escribir no habilita la escritura.
+# Cada `git config` por separado: leer después de escribir no habilita la escritura. Una clave entre
+# comillas no se ve, así que cuenta como prohibida.
 printf '%s' "$command_line" |
-    grep -Eio "${start}git${sp}([^|;&]*${sp})?config${sp}[^|;&]*(alias|remote[.]|url[.]|core[.]sshcommand|push[.]|include)[^|;&]*" |
+    grep -Eio "${start}git${sp}([^|;&]*${sp})?config(${sp}[^|;&]*(alias|remote[.]|url[.]|core[.]sshcommand|push[.]|include)|(${sp}+(set|unset|-[^[:space:];|&]+))*${sp}+$quoted)[^|;&]*" |
     grep -Eqv "${sp}(--get|--get-all|--get-regexp|--list|-l|--show-origin)" &&
-    block "no cambies la configuración de remotos, alias o push de git."
+    block "no cambies la configuración de remotos, alias o push de git, ni escribas la clave entre comillas."
 matches "${start}git${sp}([^|;&]*${sp})?send-pack" && block "send-pack lo hace el usuario."
 matches_i "${start}git$git_opts${sp}+(-c${sp}*|--config-env[=[:space:]]+)(alias|remote|url|core[.]sshcommand|push|include)|GIT_CONFIG_(COUNT|KEY|PARAMETERS)" &&
     block "no pases configuración de alias, remotos o push por -c ni por variables de git."
@@ -127,7 +130,7 @@ matches "${start}gh${sp}([^|;&]*${sp})?(repo${sp}+(edit|delete|rename|archive)|r
     block "ese cambio en GitHub lo hace el usuario."
 if matches "${start}gh${sp}([^|;&]*${sp})?api${sp}"; then
     # Leer esas rutas (GET) está bien; escribirlas (-X, o campos -f/-F que vuelven POST) no.
-    if writes "gh${sp}([^|;&]*${sp})?api" '-[[:alpha:]]*[fF]|--field|--raw-field|--input' &&
+    if writes "gh${sp}([^|;&]*${sp})?api" '-[^-[:space:]]*[fF]|--field|--raw-field|--input' &&
         unquoted_matches '/(merge|reviews|contents|collaborators|keys|dispatches|rulesets|protection|hooks|releases|transfer)|git/(refs|commits)|/branches/|/actions/secrets'; then
         block "gh api que escribe sobre merges, refs, ramas, rulesets, secretos, revisiones o contenido lo hace el usuario."
     fi
@@ -137,7 +140,7 @@ if matches "${start}gh${sp}([^|;&]*${sp})?api${sp}"; then
         block "modificar o borrar el repo con gh api lo hace el usuario."
 fi
 unquoted_matches_i 'api[.]github[.]com' &&
-    writes '(curl|wget)' '-[[:alpha:]]*[dFT]|--(data|json|form|upload-file|post-|body-)' &&
+    writes '(curl|wget)' '-[^-[:space:]]*[dFT]|--(data|json|form|upload-file|post-|body-)' &&
     block "no llames a la API de GitHub con curl para escribir."
 
 # Envolver el comando en sh -c, eval o xargs esconde el texto: se pide escribirlo directo.
@@ -161,11 +164,13 @@ s#/(\./)*/#/#g; s#/\./#/#g; s#/[^][:space:]/;|&<>()]+/\.\./#/#; ta')"
 paths_match() { printf '%s' "$paths" | grep -Eq "$1"; }
 # Un comodín que puede dar `.env`; `.[0]` de jq no lo es.
 env_glob='[.](e(nv?)?[][*?{]|[*?]|\[[^][:space:]]*e|\{[^[:space:]}]*env)'
-home='(~[[:alnum:]_-]*|\$HOME|\$\{HOME\}|/home/[^/[:space:];&|]+)(/\.\./[^/[:space:];&|]+)?'
+home='(~[[:alnum:]_-]*|\$HOME|\$\{HOME[^}]*\}|/home/[^/[:space:];&|]+)(/\.\./[^/[:space:];&|]+)?'
 { paths_match "$home/\\.env(\\.vault\\.tmp)?([^[:alnum:]._-]|\$)|/proc/[^[:space:]]*environ" ||
     paths_match "$home/([.](e(nv?)?)?[][*?{]|\\{[^[:space:]]*[.]e)" ||
     { paths_match "(^|[^[:alnum:]_-])(cd|pushd)($sp*([;&|]|\$)|($sp+-[^[:space:]]*)*$sp+$home/?[.]?/?([;&|)[:space:]]|\$))" &&
-        paths_match "(^|[^[:alnum:]_./-])([.]/)*([.]env([^[:alnum:]._-]|\$)|$env_glob)"; }; } &&
+        paths_match "(^|[^[:alnum:]_./-])([.]/)*([.]env([^[:alnum:]._-]|\$)|$env_glob)"; } ||
+    { paths_match "(^|[^[:alnum:]_-])(cd|pushd)$sp+/home/?([;&|)[:space:]]|\$)" &&
+        paths_match "(^|[^[:alnum:]_./-])([.]/)*[^/[:space:];&|]+/([.]env([^[:alnum:]._-]|\$)|$env_glob)"; }; } &&
     block "no leas ni copies ~/.env ni el entorno de un proceso: usá conenv o dotenv-get, que piden confirmación."
 
 # Un PR o un issue en un repo público no lleva claves.

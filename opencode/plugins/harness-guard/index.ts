@@ -2,6 +2,7 @@
 // revisión no pudo correr.
 import { spawnSync } from "node:child_process"
 import { realpathSync } from "node:fs"
+import { homedir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { Plugin } from "@opencode/plugin"
@@ -33,6 +34,13 @@ export default Plugin.define({
       const calls = shellCalls(event.input)
       if (event.tool === "shell" && calls.length === 0) throw new Error("Bloqueado: no se encontró el comando a revisar.")
       calls.forEach((call) => check(call, ctx.location.directory))
+      // read, grep y compañía: abrir un archivo con la herramienta es lo mismo que mostrarlo con cat.
+      const file = (event.input as { path?: unknown } | undefined)?.path
+      const target = path.resolve(ctx.location.directory, typeof file === "string" ? file.replace(/^~(?=\/|$)/, homedir()) : ".")
+      if (typeof file === "string") check({ command: `cat '${target.replaceAll("'", "")}'` }, ctx.location.directory)
+      // grep entra en las carpetas ocultas: desde el home (o más arriba) mostraría las claves.
+      if (event.tool === "grep" && !path.relative(target, homedir()).startsWith(".."))
+        throw new Error("Bloqueado: grep sobre todo el home lee secretos. Buscá en una carpeta más acotada.")
     })
   },
 })

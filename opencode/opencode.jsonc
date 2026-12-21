@@ -1,0 +1,65 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // El estado del proyecto, si lo tiene.
+  "instructions": ["STATUS.local.md"],
+  // Espejo de permissions.deny de .claude/settings.json. Un proyecto no las puede levantar.
+  // El " *" final también coincide sin nada detrás. Los patrones no expanden ~; los que no empiezan con */ son para una sesión abierta en el home.
+  // external_directory cubre además grep, glob y entrar a la carpeta con cd.
+  "policies": [
+    // Piden confirmación siempre. En "permissions" un proyecto los podría levantar.
+    { "action": "experimental.tool.auto", "resource": "shell:conenv *", "effect": "deny" },
+    { "action": "experimental.tool.auto", "resource": "shell:dotenv-get *", "effect": "deny" },
+
+    { "action": "tool.use", "resource": "shell:git push --force*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push -f*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * main *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git push * master *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:gh pr merge*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:gh repo delete*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:gh repo edit*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:git remote set-url*", "effect": "deny" },
+    // Un comando que nombra un archivo de estas carpetas (cat, cp…) o busca en ellas; ls o git -C sobre la carpeta se permiten.
+    { "action": "tool.use", "resource": "shell:*/.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:* .ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*grep */.ssh *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:rg */.ssh *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*/.aws/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:* .aws/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*grep */.aws *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:rg */.aws *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*/.dotfiles-vault/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:* .dotfiles-vault/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*grep */.dotfiles-vault *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:rg */.dotfiles-vault *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*grep * ~ *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:rg * ~ *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*~/.env *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*$HOME/.env *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*$HOME/.env\" *", "effect": "deny" },
+
+    { "action": "tool.use", "resource": "external_directory:*/.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "external_directory:*/.aws/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "external_directory:*/.dotfiles-vault/*", "effect": "deny" },
+
+    { "action": "tool.use", "resource": "read:*/.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.aws/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:*/.dotfiles-vault/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:.aws/c*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:.aws/sso/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:.dotfiles-vault/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:/home/*/.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:?:/Users/*/.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "read:/proc/*/environ", "effect": "deny" },
+
+    { "action": "tool.use", "resource": "edit:*/.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.aws/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:*/.dotfiles-vault/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:.ssh/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:.aws/c*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:.aws/sso/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:.dotfiles-vault/*", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:/home/*/.env", "effect": "deny" },
+    { "action": "tool.use", "resource": "edit:?:/Users/*/.env", "effect": "deny" }
+  ]
+}

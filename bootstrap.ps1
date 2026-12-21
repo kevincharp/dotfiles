@@ -115,6 +115,9 @@ $DOTFILES = @(
     # Sesion orquestadora (docs/sesiones.md); su settings.local.json se genera abajo.
     @{ Src='orchestrator\AGENTS.md';        Dst="$HOME\orchestrator\AGENTS.md"        ; Mode='link'; Tool='claude' }
     @{ Src='orchestrator\CLAUDE.md';        Dst="$HOME\orchestrator\CLAUDE.md"        ; Mode='link'; Tool='claude' }
+    # opencode: config global y plugin de seguridad (el AGENTS.md se enlaza abajo).
+    @{ Src='opencode\opencode.jsonc';       Dst="$HOME\.config\opencode\opencode.jsonc"; Mode='link'; Tool='opencode' }
+    @{ Src='opencode\plugins\harness-guard'; Dst="$HOME\.config\opencode\plugins\harness-guard"; Mode='link'; Tool='opencode' }
     # Flow Launcher (launcher de Windows): config general por symlink. Los
     # Settings.json de cada plugin se agregan abajo desde $flowPlugins.
     @{ Src='flowlauncher\Settings.json';    Dst="$env:APPDATA\FlowLauncher\Settings\Settings.json"; Mode='link'; Tool='flowlauncher' }

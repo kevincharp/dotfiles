@@ -156,6 +156,7 @@ reglas por área (`.claude/rules/`) — acá el mapa:
 │                                 #   (symlink como ~/.claude/CLAUDE.md, ~/.codex/AGENTS.md
 │                                 #    y ~/.config/opencode/AGENTS.md)
 ├── harness/                      # Lógica común a toda herramienta de agentes (la llaman los hooks)
+├── opencode/                     # Config global y plugin de seguridad de opencode
 ├── orchestrator/                 # AGENTS.md + CLAUDE.md de la sesión orquestadora (~/orchestrator)
 └── docs/                         # Esta documentación
 ```

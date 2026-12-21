@@ -40,6 +40,8 @@ $DOTFILES_TARGETS = @(
     "$HOME\orchestrator\CLAUDE.md"
     "$HOME\.codex\AGENTS.md"
     "$HOME\.config\opencode\AGENTS.md"
+    "$HOME\.config\opencode\opencode.jsonc"
+    "$HOME\.config\opencode\plugins\harness-guard"
     "$env:APPDATA\yazi\config\yazi.toml"
     "$env:APPDATA\FlowLauncher\Settings\Settings.json"
     # Mismo condicional que bootstrap.ps1: con XDG_CONFIG_HOME el symlink quedo ahi.

@@ -75,6 +75,8 @@ DOTFILES_TARGETS=(
     "$HOME/.config/nvim"
     "$HOME/.codex/AGENTS.md"
     "$HOME/.config/opencode/AGENTS.md"
+    "$HOME/.config/opencode/opencode.jsonc"
+    "$HOME/.config/opencode/plugins/harness-guard"
     # Copia del vault con el token de iCloud: no debe quedar huerfana.
     "$HOME/.config/rclone/rclone.conf"
 )

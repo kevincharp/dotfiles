@@ -527,6 +527,8 @@ _gated_sh=(
     'copy_dotfile ".claude/settings.json"|claude'
     'link_dir ".claude/agents"|claude'
     'copy_dotfile "orchestrator/AGENTS.md"|claude'
+    'copy_dotfile "opencode/opencode.jsonc"|opencode'
+    'link_dir "opencode/plugins/harness-guard"|opencode'
     'ulauncher/settings.json|ulauncher'
     'openlogi/config.toml|openlogi'
     'shell/zshrc|zsh'
@@ -554,7 +556,7 @@ else
 fi
 # OJO: los paths de $DOTFILES son de Windows (un backslash). En comillas simples
 # '\\' seria DOS backslashes literales y no matchearia nada.
-for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'terminal\settings.json|windows-terminal'; do
+for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\plugins\harness-guard|opencode' 'terminal\settings.json|windows-terminal'; do
     _pat="${_entry%%|*}"; _tool="${_entry##*|}"
     if grep -F "$_pat" "$_bs_ps" | grep -q "Tool='$_tool'"; then
         test_ok "Config de $_tool con Tool='$_tool' (bootstrap.ps1)"
@@ -990,12 +992,16 @@ await plugin.setup({ location: { directory: process.argv[3] ?? "/srv/app" }, too
 const blocked = (tool, input) => { try { hook({ tool, input }); return false } catch { return true } }
 const cases = process.argv[2] === "sin-nucleo" ? [[true, "shell", { command: "ls" }]] : process.argv[3] ? [
   [true, "shell", { command: "cat .env" }], [false, "shell", { command: "ls" }],
+  [true, "grep", { pattern: "a", path: ".env" }],
 ] : [
   [false, "shell", { command: "ls" }], [false, "read", { path: "a.txt" }],
   [false, "shell", { command: "cat .env", workdir: "/srv/app" }],
   [true, "shell", { command: "git push origin main" }], [true, "shell", {}], [true, "shell", { command: ["ls"] }],
   [true, "shell", { command: "cat .env", workdir: "/home/u" }], [true, "shell", { command: "cat .env", workdir: "/home/u/p/.." }],
   [true, "shell", { command: "cat .env", workdir: "../../home/u" }],
+  [true, "grep", { pattern: "a", path: "/home/u/.env" }], [true, "read", { path: "~/.env" }], [true, "read", { path: "../../home/u/.env" }],
+  [false, "read", { path: ".env" }], [false, "grep", { pattern: "a" }], [false, "grep", { pattern: "a", path: "~/proyecto" }],
+  [true, "grep", { pattern: "a", path: "~" }], [true, "grep", { pattern: "a", path: "/" }], [false, "glob", { pattern: "a", path: "~" }],
   [true, "automation_create", { action: { type: "shell", command: "gh pr merge 3" } }],
 ]
 for (const [want, tool, input] of cases)
@@ -1011,6 +1017,37 @@ EOF
     unset _pd _pf _out
 else
     test_warn "plugin de opencode" "sin un node que lea TypeScript: no se probó"
+fi
+
+# Las prohibiciones de Claude Code tienen que estar también en las policies de opencode.
+if has_cmd jq; then
+    _pol=$(sed 's#^ *//.*##' "$_repo_root/opencode/opencode.jsonc" | jq -r '.policies[] | select(.action == "tool.use" and .effect == "deny") | .resource' 2>/dev/null || true)
+    _miss=""
+    while IFS= read -r _rule; do
+        case "$_rule" in
+            Artifact) continue ;; # herramienta propia de Claude Code
+            "Bash("*) _want="${_rule#Bash(}"; _want="shell:${_want%)}"
+                [[ "$_want" == *'*' ]] || _want+=" *" ;; # cubre también "main 2>&1"
+            "Read(~/.env)") _want="read:/home/*/.env" ;;
+            "Read(//proc/**/environ)") _want="read:/proc/*/environ" ;;
+            "Read(~/"*"/**)") _want="${_rule#Read(\~/}"; _want="read:*/${_want%/\*\*)}/*" ;;
+            *) _want="(sin traducción) $_rule" ;;
+        esac
+        grep -qxF -- "$_want" <<< "$_pol" || _miss+=" $_want;"
+    done < <(jq -r '.permissions.deny[]' "$_repo_root/.claude/settings.json")
+    if [[ -z "$_miss" ]]; then
+        test_ok "opencode.jsonc niega lo mismo que permissions.deny de Claude Code"
+    else
+        test_fail "opencode.jsonc" "falta en policies:$_miss"
+    fi
+    # opencode escribe acá los MCP globales (con sus tokens) y los modelos: no van a un repo público.
+    _keys=$(sed 's#^ *//.*##' "$_repo_root/opencode/opencode.jsonc" | jq -r 'keys - ["$schema","instructions","policies"] | join(" ")' 2>&1 || true)
+    if [[ -z "$_keys" ]]; then
+        test_ok "opencode.jsonc sin claves de más"
+    else
+        test_fail "opencode.jsonc" "claves que no van en el repo público: $_keys"
+    fi
+    unset _pol _miss _rule _want _keys
 fi
 
 # El núcleo no conoce el protocolo de ninguna herramienta.

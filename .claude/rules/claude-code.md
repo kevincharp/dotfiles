@@ -60,8 +60,8 @@ también llaman los otros adaptadores. Acá van solo las trampas.
 - Los `settings.local.json` no acumulan `allow` amplios (`git *`, `node *`,
   `Read` del home).
 - Hooks y permisos solo rigen en Claude Code; en Codex las mismas reglas son
-  texto, y opencode tiene los suyos en `opencode/` (un `deny` nuevo en
-  `settings.json` va también a sus `policies`: lo compara `test-bootstrap.sh`).
+  texto, y opencode tiene los suyos en `opencode/` (un `deny` o `ask` nuevo
+  en `settings.json` va también a sus `policies`: lo compara `test-bootstrap.sh`).
   En Windows necesitan bash (sin verificar).
 - `skillOverrides` apaga `/auto-mode-setup`: guarda su resultado en
   `~/.claude/settings.json`, que acá es este archivo versionado y público;

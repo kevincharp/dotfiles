@@ -1048,6 +1048,14 @@ if has_cmd jq; then
     else
         test_fail "opencode.jsonc" "falta en policies:$_miss"
     fi
+    # Lo que en Claude Code pide confirmación (ask) también la pide en opencode.
+    _miss=$(comm -23 <(jq -r '.permissions.ask[] | sub("^Bash\\("; "shell:") | sub("\\)$"; "")' "$_repo_root/.claude/settings.json" | sort) \
+        <(sed 's#^ *//.*##' "$_repo_root/opencode/opencode.jsonc" | jq -r '.policies[] | select(.action == "experimental.tool.auto" and .effect == "deny") | .resource' | sort))
+    if [[ -z "$_miss" ]]; then
+        test_ok "opencode.jsonc pide confirmación para lo mismo que permissions.ask de Claude Code"
+    else
+        test_fail "opencode.jsonc" "sin confirmación en policies: $_miss"
+    fi
     # opencode escribe acá los MCP globales (con sus tokens) y los modelos: no van a un repo público.
     _keys=$(sed 's#^ *//.*##' "$_repo_root/opencode/opencode.jsonc" | jq -r 'keys - ["$schema","instructions","policies"] | join(" ")' 2>&1 || true)
     if [[ -z "$_keys" ]]; then

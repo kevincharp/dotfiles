@@ -39,7 +39,19 @@
     ],
     "ask": [
       "Bash(conenv *)",
-      "Bash(dotenv-get *)"
+      "Bash(dotenv-get *)",
+      "Bash(gh auth token*)",
+      "Bash(gh auth status*-t*)",
+      "Bash(glab auth status*-t*)",
+      "Bash(glab config get*token*)",
+      "Bash(rclone config show*)",
+      "Bash(rclone config dump*)",
+      "Bash(gh config get*oauth_token*)",
+      "Bash(rclone config string*)",
+      "Bash(rclone config create*)",
+      "Bash(rclone config update*)",
+      "Bash(rclone config password*)",
+      "Bash(rclone config unset*)"
     ]
   },
   "model": "opus",

@@ -84,7 +84,7 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
 
 | Parte | Qué frena | Un proyecto la puede apagar |
 |---|---|---|
-| `policies` (`~/.config/opencode/opencode.jsonc`) | Rutas de secretos y comandos fijos (merge, push a `main`) | No: gana la config más amplia |
+| `policies` (`~/.config/opencode/opencode.jsonc`) | Rutas de secretos y comandos fijos (merge, push a `main`); confirmación para tokens y despliegues | No: gana la config más amplia |
 | Plugin `harness-guard` | Lo mismo escrito de otras formas, y las reglas de `check-command.sh` | Sí, con `"-harness-guard"` en `plugins` |
 
 - La herramienta `grep` sobre un archivo suelto (`~/.env`, `~/.netrc`, `~/.npmrc`…),
@@ -97,7 +97,13 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
   `ssh -i ~/.ssh/clave` (usar un alias de `~/.ssh/config`), `kubectl --kubeconfig`
   con la ruta de `~/.kube` y un commit que nombre uno de esos archivos.
 - No se frena copiar o recorrer por shell la carpeta entera (`cp -r ~/.kube x`,
-  `grep -r x ~/.config`), ni un comando que imprime su token (`gh auth token`).
+  `grep -r x ~/.config`).
+- Piden confirmación, también con permisos automáticos: los comandos que
+  imprimen un token (`gh auth token`, `rclone config show`…) y los que publican o
+  borran afuera (`vercel`, `wrangler`, `terraform`, publicar un paquete o correr un script
+  `deploy`), salvo algunos subcomandos de lectura o locales. Corren sin preguntar
+  `aws`, `kubectl`, un script de despliegue con otro nombre y el programa llamado por
+  su ruta o detrás de otro (`./node_modules/.bin/wrangler`, `timeout 60 npx …`).
 - Una prohibición de una carpeta o proyecto va en `policies`: los agentes de solo
   lectura tapan las que estén en `permissions`.
 - Es una red contra errores, no una jaula: el shell corre con los permisos del

@@ -7,8 +7,8 @@ lleva solo lo propio del proyecto.
 
 Lo usan sobre todo el Builder y el Reviewer ([`molde-agente.md`](molde-agente.md)):
 sin los comandos de test, el Builder adivina cómo probar el código.
-La sección "Delegación" le recuerda al orquestador que pida los subagentes de
-cada etapa: la delegación automática no está garantizada.
+La sección "Delegación" le recuerda al orquestador cuándo conviene un
+subagente y que las etapas de revisión hay que pedirlas.
 
 **Verificado:** Claude Code lee un `AGENTS.md` de proyecto aunque exista el
 `~/.claude/CLAUDE.md` global, pero **no** si el proyecto tiene un `CLAUDE.md`,

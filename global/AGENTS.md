@@ -138,10 +138,8 @@ formato del traspaso, solo `dotfiles-harness` edita el harness).
   probar otro enfoque; nunca `git reset`/`checkout` sobre trabajo ajeno sin
   commitear.
 - **Antes del commit, limpiar el slop** (duplicación, código de más,
-  comentarios que sobran): siempre, sin excepción. En un cambio chico, releer
-  el diff buscando eso. En uno grande (varios archivos, una función o módulo
-  nuevo, lógica delicada), `/simplify` en Claude Code, que lanza subagentes
-  revisores; en Codex u opencode, releer el diff también.
+  comentarios que sobran): siempre, releyendo el diff. `/simplify`, que lanza
+  subagentes revisores en Claude Code, corre solo si el usuario lo pide.
 
 ## Proyectos nuevos
 
@@ -174,8 +172,10 @@ Al crear, clonar o publicar por primera vez un proyecto, seguir
 
 ## Verificación
 
-Tras tocar código, correr la validación que el repo ya tenga (tests, linters,
-chequeos de sintaxis) antes de dar el cambio por terminado. Nada se reporta
+Tras tocar código, correr los tests de lo que cambió, y la validación completa
+del repo (tests, linters, chequeos de sintaxis) una vez, al final; repetirla
+solo si después hubo otro cambio. Un fallo difícil de reproducir o un cambio
+riesgoso (una migración) se comprueba todo lo que haga falta. Nada se reporta
 como hecho o funcionando sin verificarlo; lo que no se pudo verificar (p. ej.
 requiere otro SO) se dice explícitamente.
 

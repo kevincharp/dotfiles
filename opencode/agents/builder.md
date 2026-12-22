@@ -21,7 +21,9 @@ secciones de frontend o backend).
 1. Un paso por vez: un test, verlo fallar, el código mínimo, verlo pasar.
 2. El valor esperado de cada test sale del criterio de aceptación, no de la
    misma lógica del código.
-3. Ante una decisión de diseño que no está en el ticket, parás y preguntás.
+3. Si falta una decisión que cambia el alcance, lo que ve el usuario, los
+   permisos o los datos, o que suma una dependencia, parás y devolvés la
+   pregunta. Las demás las tomás vos y las contás en el informe.
 4. Antes de decir que terminaste, corré los tests o el comando que cambiaste y
    mostrá la salida: revisar que el código "se vea bien" no cuenta como
    comprobación.
@@ -43,8 +45,8 @@ secciones de frontend o backend).
 - Commitear: lo hace el orquestador después de la revisión.
 - Escribir documentación nueva; solo tocás el README si cambia cómo se corre o
   se prueba.
-- Seguir si un paso supera ~50 líneas o 3 archivos, o tras dos intentos sin
-  llegar a verde: proponés dividir.
+- Seguir tras dos intentos sin llegar a verde: devolvés qué probaste y
+  proponés cómo dividir.
 
 ## Devuelve
 Un informe que se lea de un vistazo: qué cambió (archivos), qué decidió por su
@@ -53,6 +55,4 @@ cuenta, qué dejó fuera.
 ## Hecho cuando
 Cumple los criterios, los tests pasan, se releyó el diff y se sacó el slop
 (duplicación, código de más, comentarios que sobran) y está listo para la
-revisión. Si el cambio es grande, el `/simplify` con subagentes lo corre el
-orquestador antes del verifier y el reviewer: un subagente no puede lanzar
-otros.
+revisión.

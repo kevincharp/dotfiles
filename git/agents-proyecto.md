@@ -52,11 +52,11 @@ fuera de la condición: si no, el agente queda esperando y avisando.
 
 ## Delegación
 
-Cada etapa del ticket va a su subagente (`.claude/agents/`) según "Cierre de
-ticket" de las reglas globales; hay que pedirlo, no es automático. Antes de
-tocar, `explorer` investiga dónde vive lo que se cambia (sus hallazgos son
-pistas, no veredictos). Si una etapa no se delega, el informe final lo dice
-y explica por qué.
+Qué etapa va a un subagente (`.claude/agents/`) lo dice "Cierre de ticket" de
+las reglas globales: un ticket chico lo implementa el orquestador directo.
+`explorer` conviene cuando hay que recorrer muchos archivos para ubicar el
+cambio (sus hallazgos son pistas, no veredictos). Si se omite una etapa de la
+revisión, el informe final lo dice y explica por qué.
 
 ## Frontend
 

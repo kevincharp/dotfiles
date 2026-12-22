@@ -38,7 +38,7 @@ resumen. Es lo que evita que se pierda información entre agentes.
 
 | Agente | Qué lo distingue | Edita |
 |---|---|---|
-| Orchestrator | Conversa conmigo y delega; lee resúmenes, no diffs; commitea lo aprobado | No |
+| Orchestrator | Conversa conmigo y delega; lee resúmenes, no diffs; commitea lo aprobado | Tickets chicos y documentación del hito |
 | Explorer | Contexto aparte; investiga y resume | No |
 | Builder | Implementa un ticket con TDD | Código |
 | Verifier | Corre la app y compara contra el plan (`*.local.md`) o los criterios; nunca arregla | No |
@@ -48,7 +48,7 @@ resumen. Es lo que evita que se pierda información entre agentes.
 | Documenter (opcional) | Solo `docs/` y `.md`; por hito, no por ticket | Solo documentación |
 
 El Documenter entra únicamente si al cerrar hitos nadie documenta. Mientras
-tanto lo hace el Builder como última tarea del hito.
+tanto lo hace el Orchestrator al cerrar el hito.
 
 Frontend y backend **no son agentes**: son secciones del `AGENTS.md` del
 proyecto. Se separan solo si un mismo proyecto tiene ambos con stacks muy
@@ -65,11 +65,9 @@ distintos y el contexto se llena con las dos cosas.
 - **Nunca:** agrega lo que no está en el ticket, cambia un test para que pase,
   hace refactor mezclado con funcionalidad, escribe documentación nueva.
 - **Devuelve:** qué cambió (archivos), qué decidió por su cuenta, qué dejó
-  fuera. Máximo 10 líneas.
+  fuera. Se lee de un vistazo.
 - **Hecho cuando:** cumple los criterios, los tests pasan, releyó el diff y
-  sacó el slop, y el cambio está listo para la revisión (si es grande, en
-  Claude Code el Orchestrator corre `/simplify` antes del verifier y el
-  reviewer).
+  sacó el slop, y el cambio está listo para la revisión.
 
 ## Adaptadores por herramienta
 

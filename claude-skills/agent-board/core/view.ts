@@ -243,7 +243,7 @@ export function view(b: Board, where: Place, act: BoardActions, { now, columns }
     b.tasks.length > 0 &&
       box(
         { flexDirection: 'column', marginBottom: 1 },
-        heading('📋', 'TASKS', b.tasks.length, '#7c8cf8'),
+        heading('📋', 'AGENT TASKS', b.tasks.length, '#7c8cf8'),
         text({ dimColor: true }, String(doneTasks), '/', String(b.tasks.length), ' done'),
         text({ color: 'success' }, thinBar(doneTasks, b.tasks.length, barWidth + 10)),
         ...b.tasks

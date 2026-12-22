@@ -1,6 +1,6 @@
 ---
 name: alinear-proyecto
-description: Compara el proyecto actual contra las convenciones vigentes del harness de dotfiles (plantillas de ginit, hooks, verify.sh, CI, STATUS, tablero, citas que ya no existen), muestra las diferencias por riesgo y aplica solo las que el usuario elija, en `main` local (sin PR; el push es del usuario) y con verificación; lo que no elige queda en BACKLOG.local.md. Se invoca con /alinear-proyecto.
+description: Compara el proyecto actual contra las convenciones vigentes del harness de dotfiles (plantillas de ginit, hooks, verify.sh, CI, STATUS, tablero, citas que ya no existen, config de opencode que pisa la global), muestra las diferencias por riesgo y aplica solo las que el usuario elija, en `main` local (sin PR; el push es del usuario) y con verificación; lo que no elige queda en BACKLOG.local.md. Se invoca con /alinear-proyecto.
 disable-model-invocation: true
 ---
 
@@ -45,6 +45,8 @@ de la plantilla. Por nivel:
   - `hooks`: commits frenados por un falso positivo de gitleaks.
   - `verify-sh`: si los tests fallan hoy o tardan más de un minuto, cada turno
     queda bloqueado.
+  - `opencode`: al sacar la clave, el proyecto vuelve al agente, al modelo o al
+    bloqueo de comandos globales; ver si alguien del equipo la necesita.
   - secciones de `AGENTS.md`/`REVIEW.md`: cambian cómo trabajan los agentes acá.
   - `tablero`: crea un Project y etiquetas visibles en el remoto; en un repo
     público, los tickets del backlog quedan públicos.

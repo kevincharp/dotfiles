@@ -34,7 +34,7 @@ Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
 | Reglas del proyecto | `AGENTS.md` de cada repo | Lo lee | Lo lee |
 | Reglas por área | `.claude/rules/*.md` (contenido) | Carga por `paths:` | A mano: la tabla de `AGENTS.md` dice qué archivo leer antes de tocar un área |
 | Docs de proceso | `docs/` (`playbook-desarrollo`, `estado-trabajo`, `sesiones`, `worktrees`, `proyecto-nuevo`) | Punteros desde el global | Igual |
-| Agentes | El molde: [`docs/molde-agente.md`](molde-agente.md) | `.claude/agents/*.md` (con `model` y herramientas): el texto se edita acá | `opencode/agents/*.md`, generados con `opencode/build-agents.sh`; el modelo, en la config de cada carpeta |
+| Agentes | El molde: [`docs/molde-agente.md`](molde-agente.md) | `.claude/agents/*.md` (con `model` y herramientas): el texto se edita acá | `opencode/agents/*.md`, generados con `opencode/build-agents.sh`; el modelo, en la config de cada cuenta |
 | Skills propias | `claude-skills/*/SKILL.md` | Plugins del marketplace | Apuntar a `claude-skills/`: pendiente |
 | Skills de terceros | — | Plugins (`mattpocock-skills`, marketplace) | Sin camino todavía |
 | Plantillas de proyecto | `git/` y `/alinear-proyecto` (`scripts/check.sh`) | Skill | Igual que las skills propias |
@@ -92,8 +92,12 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
   sobre todo el home, `~/.config` o `~/.claude` la frena solo el plugin. Si no carga (por ejemplo, tras actualizar opencode), opencode sigue sin
   él: después de actualizar, probar que un `grep` sobre `~` se bloquee.
 - La config global es un enlace a este repo público: los MCP y los modelos nunca
-  van ahí (`opencode mcp add` global guarda sus tokens). Van en la config de la
-  carpeta o del proyecto; `test-bootstrap.sh` falla si aparece otra clave.
+  van ahí (`opencode mcp add` global guarda sus tokens). Los MCP van en la config
+  del proyecto y los modelos en la de la cuenta; `test-bootstrap.sh` falla si
+  aparece otra clave.
+- La config de un proyecto gana sobre la global y la de la cuenta, salvo en
+  `policies`: puede apagar `harness-guard`, cambiar un agente o fijar el modelo.
+  `/alinear-proyecto` lo avisa.
 - También se niegan el `.env` de otro proyecto por ruta absoluta,
   `ssh -i ~/.ssh/clave` (usar un alias de `~/.ssh/config`), `kubectl --kubeconfig`
   con la ruta de `~/.kube` y un commit que nombre uno de esos archivos.
@@ -164,7 +168,7 @@ Como `claude` y `claude-smg`, la cuenta se elige al abrir, sin importar la carpe
   ```
 
   Lo que va después de `#` es el nivel de razonamiento (`effort` en Claude Code).
-- El orquestador es la sesión principal, con el `model` de la carpeta.
+- El orquestador es la sesión principal, con el `model` de la cuenta.
 
 ## Al sumar algo al harness
 

@@ -28,6 +28,7 @@ CONVENTIONS=(
     "status|2026-12-09|Bajo|STATUS.local.md con Ahora, Te toca a vos y Decisiones vigentes (Próximo, solo sin tablero)|--apply crea el esqueleto si falta el archivo; si existe, sumar las secciones a mano"
     "tablero|2026-12-18|Medio|Repo publicado con su tablero según la plantilla (docs/estado-trabajo.md, \"Plantilla del tablero de proyecto\")|a mano y con confirmación (crea cosas en GitHub o GitLab): seguir esa sección; después, BACKLOG.local.md pasa a tickets"
     "refs|2026-12-15|Medio|Las rutas que citan AGENTS.md, CLAUDE.md, REVIEW.md y .claude/rules existen|a mano: corregir o borrar la cita"
+    "opencode|2026-12-22|Medio|La configuración de opencode del proyecto, si tiene, no pisa la global (bloqueo de comandos, agentes, modelo)|a mano: borrar esa clave o archivo, o declarar la excepción en AGENTS.md"
 )
 
 field() { local IFS='|'; read -r -a _f <<< "$1"; echo "${_f[$2]}"; }
@@ -262,6 +263,39 @@ check_refs() {
     done < <(cited_paths | sort -u)
     ((${#missing[@]} == 0)) && return 0
     echo "citas que no existen:"
+    printf '        %s\n' "${missing[@]}"
+    return 1
+}
+
+# JSONC a JSON: sin comentarios ni comas finales, respetando lo que va entre comillas.
+jsonc() {
+    perl -0777 -pe 's{("(?:[^"\\]|\\.)*")|//[^\n]*|/\*.*?\*/}{$1 // ""}gse;
+                    s{("(?:[^"\\]|\\.)*")|,(?=\s*[\]\}])}{$1 // ""}gse' "$1"
+}
+# Lo que un proyecto le puede pisar a la config global de opencode. Las "policies"
+# globales y sus "instructions" no: opencode no deja levantarlas o las suma.
+# "plugin", "agent" y "mode" son las claves viejas, que opencode sigue aceptando.
+check_opencode() {
+    local file name found missing=() harness_agents
+    harness_agents="$(cd "$DOTFILES/opencode/agents" && echo *.md)"
+    for file in opencode.json opencode.jsonc .opencode/opencode.json .opencode/opencode.jsonc; do
+        [[ -f "$file" ]] || continue
+        found="$(jsonc "$file" | jq -r --arg agents "$harness_agents" '
+            (if any(.plugins[]?, .plugin[]?; . == "-harness-guard" or . == "-*") then "apaga el bloqueo de comandos (plugins)" else empty end),
+            (if .experimental.todo == false then "apaga las tareas (experimental.todo)" else empty end),
+            (if .model then "fija el modelo (model): la cuenta se elige al abrir" else empty end),
+            ((.agents // {}) + (.agent // {}) + (.mode // {}) | keys[] | select(IN($agents | split(" ")[] | rtrimstr(".md"))) | "cambia el agente \(.)")' 2>/dev/null | tr -d '\r')" \
+            || { missing+=("$file: no se pudo leer (JSON inválido, o falta jq o perl)"); continue; }
+        while IFS= read -r name; do
+            [[ -z "$name" ]] || missing+=("$file: $name")
+        done <<< "$found"
+    done
+    for file in .opencode/{agent,agents,mode,modes}/*.md; do
+        [[ -f "$file" && -f "$DOTFILES/opencode/agents/$(basename "$file")" ]] \
+            && missing+=("$file: reemplaza al agente del harness")
+    done
+    ((${#missing[@]} == 0)) && return 0
+    echo "pisa la configuración global de opencode, o no se pudo comprobar:"
     printf '        %s\n' "${missing[@]}"
     return 1
 }

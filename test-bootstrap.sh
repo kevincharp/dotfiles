@@ -1233,7 +1233,22 @@ _out=$(cd "$_ad" && DOTFILES="$_repo_root" bash "$_al" | awk '$2 ~ /^(Bajo|Medio
     && ! DOTFILES="$_repo_root" bash "$_al" --apply hooks >/dev/null 2>&1 \
     && [[ "$(git config core.hooksPath)" == .githooks ]]) \
     || { test_fail "alinear-proyecto" "--apply hooks pisó un core.hooksPath propio"; _al_fail=1; }
-[[ $_al_fail -eq 0 ]] && test_ok "alinear-proyecto: plantillas cubiertas y --apply alinea lo mecánico"
+# opencode: avisa lo que pisa la config global y calla con lo propio del proyecto.
+if command -v jq >/dev/null 2>&1; then
+    mkdir -p "$_ad/.opencode/agents"
+    printf '%s\n' '{' '  // "model": "x/y"' '  "mcp": { "docs": { "url": "https://x.dev/a,}" } }, /* propio */' '  "agents": { "traductor": {} },' '}' >"$_ad/opencode.jsonc"
+    _out=$(cd "$_ad" && DOTFILES="$_repo_root" bash "$_al" | grep -c 'opencode' || true)
+    [[ "$_out" == 0 ]] || { test_fail "alinear-proyecto" "opencode: avisó por config propia del proyecto"; _al_fail=1; }
+    printf '%s' '{"plugins":["-harness-guard"],"model":"x/y","experimental":{"todo":false},"agents":{"reviewer":{}}}' >"$_ad/.opencode/opencode.json"
+    printf 'Otro builder.\n' >"$_ad/.opencode/agents/builder.md"
+    printf '%s' '{"plugin":["-harness-guard"],"mode":{"security":{}}}' >"$_ad/.opencode/opencode.jsonc"
+    printf '{' >"$_ad/opencode.json"
+    _out=$(cd "$_ad" && DOTFILES="$_repo_root" bash "$_al" || true)
+    for _t in 'bloqueo de comandos' 'fija el modelo' 'experimental.todo' 'agente reviewer' 'opencode.jsonc: apaga el bloqueo' 'agente security' 'agents/builder.md: reemplaza' 'opencode.json: no se pudo leer'; do
+        [[ "$_out" == *"$_t"* ]] || { test_fail "alinear-proyecto" "opencode: no avisó \"$_t\""; _al_fail=1; }
+    done
+fi
+[[ $_al_fail -eq 0 ]] && test_ok "alinear-proyecto: plantillas cubiertas, --apply alinea lo mecánico y opencode no pisa lo global"
 rm -rf "$_ad"
 unset _al _al_fail _t _ad _id _out
 

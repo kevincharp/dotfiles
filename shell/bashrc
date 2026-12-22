@@ -1286,7 +1286,7 @@ claude-smg() {
         export AWS_REGION="${CLAUDE_SMG_AWS_REGION:-us-east-1}"
         # La cuenta solo habilita esos modelos en Bedrock: el picker se restringe con
         # availableModels y el primero es el default. Se pisan con CLAUDE_SMG_MODELS.
-        _smg_models="${CLAUDE_SMG_MODELS:-${CLAUDE_SMG_MODEL:-us.anthropic.claude-sonnet-5-5,us.anthropic.claude-haiku-5-5}}"
+        _smg_models="${CLAUDE_SMG_MODELS:-${CLAUDE_SMG_MODEL:-us.anthropic.claude-sonnet-5-6,us.anthropic.claude-sonnet-5-5,us.anthropic.claude-haiku-5-5}}"
         _smg_models="${_smg_models// /}"
         export ANTHROPIC_MODEL="${_smg_models%%,*}"
         # El picker tiene entradas fijas por familia: cada una se apunta al modelo de la lista.

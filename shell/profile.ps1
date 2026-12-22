@@ -2193,7 +2193,7 @@ function claude-smg {
     # availableModels y el primero es el default. Se pisan con CLAUDE_SMG_MODELS.
     $smgList = if ($smgCfg.CLAUDE_SMG_MODELS) { $smgCfg.CLAUDE_SMG_MODELS }
                elseif ($smgCfg.CLAUDE_SMG_MODEL) { $smgCfg.CLAUDE_SMG_MODEL }
-               else { 'us.anthropic.claude-sonnet-5-5,us.anthropic.claude-haiku-5-5' }
+               else { 'us.anthropic.claude-sonnet-5-6,us.anthropic.claude-sonnet-5-5,us.anthropic.claude-haiku-5-5' }
     $smgModels = @($smgList -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     $env:ANTHROPIC_MODEL = $smgModels[0]
     # El picker tiene entradas fijas por familia: cada una se apunta al modelo de la lista.

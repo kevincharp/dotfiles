@@ -57,6 +57,7 @@
   "model": "opus",
   "skillOverrides": {
     "auto-mode-setup": "off",
+    "anthropic-skills:android-widget-builder": "off",
     "anthropic-skills:built-in-browser": "off",
     "anthropic-skills:chrome-browser": "off",
     "anthropic-skills:computer-use": "off",
@@ -64,6 +65,7 @@
     "anthropic-skills:docx": "off",
     "anthropic-skills:google-workspace": "off",
     "anthropic-skills:import-memory": "off",
+    "anthropic-skills:iphone-widget-builder": "off",
     "anthropic-skills:morning": "off",
     "anthropic-skills:pdf": "off",
     "anthropic-skills:pptx": "off",

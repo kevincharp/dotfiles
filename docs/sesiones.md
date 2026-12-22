@@ -23,6 +23,10 @@ cualquier sesión que coordina subagentes.
 - **Tickets en paralelo:** cada worktree lleva su propia sesión
   (`docs/worktrees.md`), con nombre `<proyecto>-<ticket>`; la del proyecto
   sigue siendo la que recibe los mensajes.
+- **Retomar desde la carpeta del proyecto:** `claude --resume <id>` abre la
+  sesión donde esté parada la terminal, y de ahí salen las reglas, la memoria,
+  los paneles y la validación. Si no coincide, un hook avisa y da el comando
+  correcto.
 
 ## Cambios al harness
 

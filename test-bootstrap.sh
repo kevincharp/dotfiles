@@ -1187,11 +1187,27 @@ if has_cmd jq && [[ -f "$_upd" ]]; then
     rm -f "$_cfg/plugins/installed_plugins.json"
     _uexpect "$(_upd_run)" rc=0 "sin plugins instalados debía salir con 0"
     [[ $_upd_fail -eq 0 ]] && test_ok "hook de updates: avisa de versiones nuevas y calla si está al día"
+
+    # Aviso al retomar: habla solo si el historial de la sesión es de otra carpeta.
+    mkdir -p "$_cfg/projects/-x--dot-files"
+    printf '{"type":"mode"}\n{"cwd":"/x/.dot files"}\n' >"$_cfg/projects/-x--dot-files/s1.jsonl"
+    printf '{"cwd":"/x/ñandú"}\n' >"$_cfg/projects/-x--dot-files/s3.jsonl"
+    # $1 sesión, $2 cwd, $3 carpeta del proyecto, $4 "1" con la cuenta de Bedrock.
+    _res_run() { printf '{"session_id":"%s","cwd":"%s"}' "$1" "$2" | CLAUDE_CONFIG_DIR="$_cfg" CLAUDE_PROJECT_DIR="${3:-}" CLAUDE_CODE_USE_BEDROCK="${4:-}" bash "$_repo_root/.claude/hooks/check-resume-folder.sh" 2>&1 | jq -r .systemMessage; }
+    _res_fail=0
+    _out=$(_res_run s1 /x/otra)
+    [[ "$_out" == *'cd /x/.dot\ files && claude --resume s1' ]] || { test_fail "aviso al retomar" "desde otra carpeta debía dar el comando (salió: $_out)"; _res_fail=1; }
+    _out=$(_res_run s1 /x/otra "" 1)
+    [[ "$_out" == *'&& claude-smg --resume s1' ]] || { test_fail "aviso al retomar" "con la cuenta del trabajo debía sugerir claude-smg (salió: $_out)"; _res_fail=1; }
+    # En su carpeta, con el cwd en una subcarpeta, sin historial, y con un nombre guardado que no coincide.
+    _out="$(_res_run s1 '/x/.dot files')$(_res_run s1 '/x/.dot files/sub' '/x/.dot files')$(_res_run s2 /x/otra)$(_res_run s3 /x/ñandú)"
+    [[ -z "$_out" ]] || { test_fail "aviso al retomar" "en su carpeta o sin historial debía callar (salió: $_out)"; _res_fail=1; }
+    [[ $_res_fail -eq 0 ]] && test_ok "aviso al retomar: habla solo si la sesión es de otra carpeta"
     rm -rf "$_ud"
-    unset -f _upd_installed _upd_run _uexpect
-    unset _ud _cfg _upd_fail _out _i
+    unset -f _upd_installed _upd_run _uexpect _res_run
+    unset _ud _cfg _upd_fail _res_fail _out _i
 else
-    test_warn "hook de updates" "sin jq: no se probó el comportamiento"
+    test_warn "hook de updates y aviso al retomar" "sin jq: no se probó el comportamiento"
 fi
 unset _stop
 

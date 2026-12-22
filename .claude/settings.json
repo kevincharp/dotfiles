@@ -95,6 +95,15 @@
             "command": "bash ~/.dotfiles/.claude/hooks/plugin-updates.sh"
           }
         ]
+      },
+      {
+        "matcher": "resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.dotfiles/.claude/hooks/check-resume-folder.sh"
+          }
+        ]
       }
     ],
     "PostToolUse": [

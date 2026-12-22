@@ -1,11 +1,14 @@
 // Árbol de vista neutro: cada herramienta (Claude Code, opencode) lo dibuja con sus propios elementos.
 // Solo lleva lo que usan los paneles; algo nuevo acá se suma también a los dos adaptadores.
+// status-board y agent-board llevan una copia idéntica (cada plugin se instala solo): lo comprueba test-bootstrap.sh.
 
 export type BoxProps = {
   key?: string
   flexDirection?: 'row' | 'column'
   justifyContent?: 'space-between'
   flexShrink?: number
+  flexGrow?: number
+  marginTop?: number
   marginBottom?: number
   marginLeft?: number
   marginRight?: number
@@ -18,7 +21,7 @@ export type BoxProps = {
   width?: number
 }
 
-export type TextProps = { key?: string; color?: string; bold?: boolean; dimColor?: boolean; wrap?: 'truncate-end' }
+export type TextProps = { key?: string; color?: string; bold?: boolean; dimColor?: boolean; wrap?: 'truncate-end' | 'truncate-start' }
 
 export type ButtonProps = { key: string; label?: string; plain?: boolean; onPress: () => unknown }
 

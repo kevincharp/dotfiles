@@ -91,7 +91,7 @@ regla nueva de área va a su archivo, no acá.
 | dconf: Ptyxis y GNOME | [`.claude/rules/gnome-dconf.md`](.claude/rules/gnome-dconf.md) | `gnome/**`, `terminal/**` |
 | Ulauncher / Flow Launcher | [`.claude/rules/launcher.md`](.claude/rules/launcher.md) | `ulauncher/**`, `flowlauncher/**`, `gnome/media-keys.dconf` |
 | Claude Code, plugins y skills | [`.claude/rules/claude-code.md`](.claude/rules/claude-code.md) | `.claude/**`, `.claude-plugin/**`, `claude-skills/**`, `docs/agent-skills-catalogo.md`, `docs/harness-portable.md`, `AGENTS.md`, `global/**`, `harness/**`, `opencode/**`, `orchestrator/**` |
-| Mods (paneles de Claude Code y opencode) | [`.claude/rules/mods.md`](.claude/rules/mods.md) | `claude-skills/*/hooks/**`, `claude-skills/*/core/**`, `opencode/plugins/status-board/**` |
+| Mods (paneles de Claude Code y opencode) | [`.claude/rules/mods.md`](.claude/rules/mods.md) | `claude-skills/*/hooks/**`, `claude-skills/*/core/**`, `opencode/plugins/status-board/**`, `opencode/plugins/agent-board/**`, `opencode/lib/**` |
 | Emojis a color en Chrome | [`.claude/rules/fontconfig.md`](.claude/rules/fontconfig.md) | `fontconfig/**` |
 | Override del `.desktop` de Chrome | [`.claude/rules/chrome-predeterminado.md`](.claude/rules/chrome-predeterminado.md) | `bootstrap.sh`, `uninstall.sh` |
 | Historial con fzf (flecha ↑) | [`.claude/rules/historial.md`](.claude/rules/historial.md) | `shell/**` |

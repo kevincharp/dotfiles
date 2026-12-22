@@ -532,6 +532,7 @@ _gated_sh=(
     'link_dir "opencode/plugins/harness-guard"|opencode'
     'link_dir "opencode/plugins/statusline"|opencode'
     'link_dir "opencode/plugins/status-board"|opencode'
+    'link_dir "opencode/plugins/agent-board"|opencode'
     'link_dir "opencode/agents"|opencode'
     'ulauncher/settings.json|ulauncher'
     'openlogi/config.toml|openlogi'
@@ -560,7 +561,7 @@ else
 fi
 # OJO: los paths de $DOTFILES son de Windows (un backslash). En comillas simples
 # '\\' seria DOS backslashes literales y no matchearia nada.
-for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\cli.json|opencode' 'opencode\plugins\harness-guard|opencode' 'opencode\plugins\statusline|opencode' 'opencode\plugins\status-board|opencode' 'opencode\agents|opencode' 'terminal\settings.json|windows-terminal'; do
+for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\cli.json|opencode' 'opencode\plugins\harness-guard|opencode' 'opencode\plugins\statusline|opencode' 'opencode\plugins\status-board|opencode' 'opencode\plugins\agent-board|opencode' 'opencode\agents|opencode' 'terminal\settings.json|windows-terminal'; do
     _pat="${_entry%%|*}"; _tool="${_entry##*|}"
     if grep -F "$_pat" "$_bs_ps" | grep -q "Tool='$_tool'"; then
         test_ok "Config de $_tool con Tool='$_tool' (bootstrap.ps1)"
@@ -1079,7 +1080,8 @@ if has_cmd jq; then
         test_fail "opencode.jsonc" "sin confirmación en policies: $_miss"
     fi
     # opencode escribe acá los MCP globales (con sus tokens) y los modelos: no van a un repo público.
-    _keys=$(sed 's#^ *//.*##' "$_repo_root/opencode/opencode.jsonc" | jq -r 'keys - ["$schema","instructions","policies"] | join(" ")' 2>&1 || true)
+    # De experimental solo va todo (la barra de tareas del panel Subagents).
+    _keys=$(sed 's#^ *//.*##' "$_repo_root/opencode/opencode.jsonc" | jq -r '(keys - ["$schema","instructions","policies","experimental"]) + ((.experimental // {}) | keys - ["todo"] | map("experimental." + .)) | join(" ")' 2>&1 || true)
     if [[ -z "$_keys" ]]; then
         test_ok "opencode.jsonc sin claves de más"
     else
@@ -1246,8 +1248,13 @@ fi
 # Atajos que usa Claude Code: un mod que los tome los pisa.
 _keys=$(grep -nE "['\"]alt\+[fbt]['\"]" "$_repo_root"/claude-skills/*/hooks/*.tsx 2>/dev/null || true)
 [[ -z "$_keys" ]] || { test_fail "atajos de mods" "alt+f/b/t son de Claude Code: ${_keys%%$'\n'*}"; _rf=1; }
-[[ $_rf -eq 0 ]] && test_ok "reglas del repo comprobables: ps1 ASCII, set -e, sin backups, tabla de áreas, catálogo, atajos"
-unset _rf _na _inc _row _rule _tabla _front _p _keys
+# El árbol de los paneles va copiado en cada mod (cada plugin se instala solo): las copias no difieren.
+for _t in "$_repo_root"/claude-skills/*/core/tree.ts; do
+    cmp -s "$_t" "$_repo_root/claude-skills/status-board/core/tree.ts" \
+        || { test_fail "árbol de los paneles" "${_t#"$_repo_root"/} difiere de claude-skills/status-board/core/tree.ts"; _rf=1; }
+done
+[[ $_rf -eq 0 ]] && test_ok "reglas del repo comprobables: ps1 ASCII, set -e, sin backups, tabla de áreas, catálogo, atajos, árbol de los paneles"
+unset _rf _na _inc _row _rule _tabla _front _p _keys _t
 
 # ==============================================================================
 # 18. SCRIPTS DE NAUTILUS

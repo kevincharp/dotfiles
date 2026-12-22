@@ -2,6 +2,8 @@
   "$schema": "https://opencode.ai/config.json",
   // El estado del proyecto, si lo tiene.
   "instructions": ["STATUS.local.md"],
+  // La herramienta de tareas (todowrite), apagada por defecto: de ella sale la barra de tareas del panel Subagents.
+  "experimental": { "todo": true },
   // Espejo de permissions.deny de .claude/settings.json. Un proyecto no las puede levantar.
   // El " *" final también coincide sin nada detrás. Los patrones no expanden ~; los que no empiezan con */ son para una sesión abierta en el home.
   // external_directory cubre además grep, glob y entrar a la carpeta con cd.

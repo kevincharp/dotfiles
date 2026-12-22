@@ -649,13 +649,13 @@ _sl_cases=(
     "tokens de contexto en formato M|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"context_window\":{\"used_percentage\":99,\"total_input_tokens\":1234567,\"total_output_tokens\":0}}|99% (1.2M)|1234567"
     # Cuenta de inicio (la elige el comando) y proveedor del modelo, por separado.
     "cuenta personal sin archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏠Personal 📁 no-existe-proy|🏢|"
-    "cuenta de trabajo con claude-smg|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢SMG 📁|🏠|CLAUDE_CODE_USE_BEDROCK=1"
+    "cuenta de trabajo con claude-smg|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢Work 📁|🏠|CLAUDE_CODE_USE_BEDROCK=1"
     "cuenta de trabajo con opencode-smg|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"provider\":{\"id\":\"amazon-bedrock\",\"name\":\"Amazon Bedrock\"}}|☁️ Bedrock|🏠|OPENCODE_CONFIG=/x/opencode-smg/opencode.json"
     "proveedor de opencode que no es Bedrock|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"provider\":{\"id\":\"opencode\",\"name\":\"OpenCode\"}}|✨OpenCode|Bedrock|"
-    "usuario de trabajo del archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢SMG/usuario-t 📁|🏠|XDG_CONFIG_HOME=$_sl_acc CLAUDE_CODE_USE_BEDROCK=1"
+    "usuario de trabajo del archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢Work/usuario-t 📁|🏠|XDG_CONFIG_HOME=$_sl_acc CLAUDE_CODE_USE_BEDROCK=1"
     "caché y subagentes, sin repetir el costo|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"cost\":{\"total_cost_usd\":5.86,\"subagents_usd\":0.63},\"context_window\":{\"used_percentage\":26,\"total_input_tokens\":102812,\"cache_hit_percentage\":99.12}}|26% (102.8K) · 💰 \$5.86 · 99.1% cache · \$0.63 sub|\$6.49|COLUMNS=200"
     "sin lugar, se sacan caché y subagentes antes de partir la línea|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"cost\":{\"total_cost_usd\":5.86,\"subagents_usd\":0.63},\"context_window\":{\"used_percentage\":26,\"total_input_tokens\":102812,\"cache_hit_percentage\":99.12}}|💰 \$5.86|cache|COLUMNS=75"
-    "cuenta de trabajo con opencode-smg en Windows|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢SMG|🏠|OPENCODE_CONFIG=C:\\Users\\x\\.config\\opencode-smg\\opencode.json"
+    "cuenta de trabajo con opencode-smg en Windows|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢Work|🏠|OPENCODE_CONFIG=C:\\Users\\x\\.config\\opencode-smg\\opencode.json"
     "usuario personal del archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏠Personal/persona-t 📁|🏢|XDG_CONFIG_HOME=$_sl_acc"
 )
 

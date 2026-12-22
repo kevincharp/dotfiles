@@ -122,7 +122,7 @@ fi
 # --- Cuenta de inicio: la elige el comando (claude-smg / opencode-smg = trabajo) ---
 # El usuario de cada cuenta vive en un archivo local sin versionar (work=… y personal=…).
 if [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == "1" || "${OPENCODE_CONFIG:-}" == *opencode-smg[/\\]* ]]; then
-    kind=work; I_ACCOUNT="🏢"; ACCOUNT_RGB="228;0;43"; ACCOUNT_NAME="SMG"
+    kind=work; I_ACCOUNT="🏢"; ACCOUNT_RGB="228;0;43"; ACCOUNT_NAME="Work"
 else
     kind=personal; I_ACCOUNT="🏠"; ACCOUNT_RGB="51;255;51"; ACCOUNT_NAME="Personal"
 fi

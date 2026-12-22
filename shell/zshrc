@@ -1203,7 +1203,8 @@ opencode-smg() {
         echo "Sesion SSO caducada o ausente, ejecutando: aws sso login --profile $profile"
         aws sso login --profile "$profile" || { echo "Fallo el login SSO, abortando." >&2; return 1; }
     fi
-    OPENCODE_CONFIG="$cfg" opencode "$@"
+    # Servidor propio: el de fondo es compartido y se queda con la cuenta de quien lo arrancó.
+    OPENCODE_CONFIG="$cfg" opencode --standalone "$@"
 }
 
 # --- [tools] claude-smg: lanza Claude Code con el perfil Bedrock de SMG | uso: claude-smg ---

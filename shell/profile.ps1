@@ -2164,7 +2164,8 @@ function opencode-smg {
     }
     $prevConfig = $env:OPENCODE_CONFIG
     $env:OPENCODE_CONFIG = $cfg
-    try { opencode @args } finally { $env:OPENCODE_CONFIG = $prevConfig }
+    # Servidor propio: el de fondo es compartido y se queda con la cuenta de quien lo arranco.
+    try { opencode --standalone @args } finally { $env:OPENCODE_CONFIG = $prevConfig }
 }
 
 <#

@@ -46,6 +46,7 @@ $DOTFILES_TARGETS = @(
     "$HOME\.config\opencode\plugins\statusline"
     "$HOME\.config\opencode\plugins\status-board"
     "$HOME\.config\opencode\plugins\agent-board"
+    "$HOME\.config\opencode\plugins\file-board"
     "$HOME\.config\opencode\agents"
     "$env:APPDATA\yazi\config\yazi.toml"
     "$env:APPDATA\FlowLauncher\Settings\Settings.json"

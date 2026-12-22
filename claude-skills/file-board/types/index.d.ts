@@ -65,8 +65,11 @@ export type GitView = {
   // Nombre de la rama que se está escribiendo para crear.
   newBranch: string
   isCreatingBranch: boolean
-  // Operación que espera un sí o un no.
+  // Operación que espera un sí o un no, cuándo apareció, y la raíz y la rama para las que se pidió.
   confirm: '' | 'pull' | 'push' | 'delete' | 'force-delete'
+  confirmAt: number
+  confirmRoot: string
+  confirmBranch: string
   // Rama que se pidió borrar y qué copias: la local, la de `origin` o las dos.
   deleteTarget: string
   deleteScope: '' | 'local' | 'remote' | 'both'

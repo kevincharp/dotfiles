@@ -1514,6 +1514,7 @@ if want_tool opencode; then
     link_dir "opencode/plugins/statusline"    "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/statusline"
     link_dir "opencode/plugins/status-board"  "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/status-board"
     link_dir "opencode/plugins/agent-board"   "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/agent-board"
+    link_dir "opencode/plugins/file-board"    "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/file-board"
     link_dir "opencode/agents"                "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/agents"
 fi
 

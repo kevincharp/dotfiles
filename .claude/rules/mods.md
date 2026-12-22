@@ -4,6 +4,7 @@ paths:
   - "claude-skills/*/core/**"
   - "opencode/plugins/status-board/**"
   - "opencode/plugins/agent-board/**"
+  - "opencode/plugins/file-board/**"
   - "opencode/lib/**"
 ---
 

@@ -122,6 +122,7 @@ $DOTFILES = @(
     @{ Src='opencode\plugins\statusline';   Dst="$HOME\.config\opencode\plugins\statusline"; Mode='link'; Tool='opencode' }
     @{ Src='opencode\plugins\status-board'; Dst="$HOME\.config\opencode\plugins\status-board"; Mode='link'; Tool='opencode' }
     @{ Src='opencode\plugins\agent-board';  Dst="$HOME\.config\opencode\plugins\agent-board"; Mode='link'; Tool='opencode' }
+    @{ Src='opencode\plugins\file-board';   Dst="$HOME\.config\opencode\plugins\file-board"; Mode='link'; Tool='opencode' }
     @{ Src='opencode\agents';              Dst="$HOME\.config\opencode\agents"        ; Mode='link'; Tool='opencode' }
     # Flow Launcher (launcher de Windows): config general por symlink. Los
     # Settings.json de cada plugin se agregan abajo desde $flowPlugins.

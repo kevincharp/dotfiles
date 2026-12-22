@@ -4,7 +4,7 @@
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
 import { createMemo, Index, Match, onMount, Show, Switch } from "solid-js"
 
-// Las dos copias de tree.ts son iguales (lo comprueba test-bootstrap.sh): da lo mismo de cuál sale el tipo.
+// Las copias de tree.ts son iguales (lo comprueba test-bootstrap.sh): da lo mismo de cuál sale el tipo.
 import type { ViewNode } from "../../claude-skills/status-board/core/tree"
 
 type Span = { text: string; color?: string; bold?: boolean; dimColor?: boolean }
@@ -34,7 +34,7 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
 
   function Text(props: { node: NodeOf<"text"> }) {
     const spans = createMemo(() => spansOf(props.node.children, props.node.props))
-    // Sin `truncate-start`: OpenTUI solo recorta al final.
+    // Sin `truncate-start` ni `truncate-middle`: OpenTUI solo recorta al final.
     return (
       <text fg={context.theme.text.base} wrapMode={props.node.props.wrap ? "none" : "word"}>
         <Index each={spans()}>
@@ -75,29 +75,34 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
       onMouseDown: focus,
     }
     return (
-      <Show
-        when={(p().rows ?? 1) > 1}
-        fallback={
-          <input
+      <>
+        <Show when={p().label}>
+          <text fg={context.theme.text.base}>{p().label}</text>
+        </Show>
+        <Show
+          when={(p().rows ?? 1) > 1}
+          fallback={
+            <input
+              {...common}
+              placeholder={p().placeholder ?? ""}
+              value={p().value}
+              onInput={(value: string) => void p().onInput(value)}
+              onSubmit={(value: unknown) => void p().onSubmit(typeof value === "string" ? value : p().value)}
+            />
+          }
+        >
+          {/* El textarea no se controla desde afuera: arranca con el texto y avisa cada cambio. */}
+          <textarea
             {...common}
-            placeholder={p().placeholder ?? ""}
-            value={p().value}
-            onInput={(value: string) => void p().onInput(value)}
-            onSubmit={(value: unknown) => void p().onSubmit(typeof value === "string" ? value : p().value)}
+            height={p().rows}
+            initialValue={p().value}
+            placeholder={p().placeholder ?? null}
+            keyBindings={[{ name: "return", action: "submit" }]}
+            onContentChange={() => void p().onInput(field?.plainText ?? "")}
+            onSubmit={() => void p().onSubmit(field?.plainText ?? "")}
           />
-        }
-      >
-        {/* El textarea no se controla desde afuera: arranca con el texto y avisa cada cambio. */}
-        <textarea
-          {...common}
-          height={p().rows}
-          initialValue={p().value}
-          placeholder={p().placeholder ?? null}
-          keyBindings={[{ name: "return", action: "submit" }]}
-          onContentChange={() => void p().onInput(field?.plainText ?? "")}
-          onSubmit={() => void p().onSubmit(field?.plainText ?? "")}
-        />
-      </Show>
+        </Show>
+      </>
     )
   }
 
@@ -110,6 +115,8 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
         justifyContent={p().justifyContent}
         flexShrink={p().flexShrink ?? 1}
         flexGrow={p().flexGrow}
+        flexWrap={p().flexWrap}
+        columnGap={p().columnGap}
         marginTop={p().marginTop}
         marginBottom={p().marginBottom}
         marginLeft={p().marginLeft}

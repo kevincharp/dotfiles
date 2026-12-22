@@ -533,6 +533,7 @@ _gated_sh=(
     'link_dir "opencode/plugins/statusline"|opencode'
     'link_dir "opencode/plugins/status-board"|opencode'
     'link_dir "opencode/plugins/agent-board"|opencode'
+    'link_dir "opencode/plugins/file-board"|opencode'
     'link_dir "opencode/agents"|opencode'
     'ulauncher/settings.json|ulauncher'
     'openlogi/config.toml|openlogi'
@@ -561,7 +562,7 @@ else
 fi
 # OJO: los paths de $DOTFILES son de Windows (un backslash). En comillas simples
 # '\\' seria DOS backslashes literales y no matchearia nada.
-for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\cli.json|opencode' 'opencode\plugins\harness-guard|opencode' 'opencode\plugins\statusline|opencode' 'opencode\plugins\status-board|opencode' 'opencode\plugins\agent-board|opencode' 'opencode\agents|opencode' 'terminal\settings.json|windows-terminal'; do
+for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\cli.json|opencode' 'opencode\plugins\harness-guard|opencode' 'opencode\plugins\statusline|opencode' 'opencode\plugins\status-board|opencode' 'opencode\plugins\agent-board|opencode' 'opencode\plugins\file-board|opencode' 'opencode\agents|opencode' 'terminal\settings.json|windows-terminal'; do
     _pat="${_entry%%|*}"; _tool="${_entry##*|}"
     if grep -F "$_pat" "$_bs_ps" | grep -q "Tool='$_tool'"; then
         test_ok "Config de $_tool con Tool='$_tool' (bootstrap.ps1)"

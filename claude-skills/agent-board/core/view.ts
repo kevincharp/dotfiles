@@ -1,7 +1,7 @@
 // Dibujo de la banda y del panel de subagentes como árbol neutro: un cambio visual se hace acá
 // y se ve en Claude Code y en opencode.
 import type { AgentRow, Board, Place } from '../types'
-import { ACTIVE, isTaskOpen } from './board'
+import { ACTIVE, isRecent, isTaskOpen } from './board'
 import type { BoardActions } from './board'
 import { box, button, input, text } from './tree'
 import type { ViewNode } from './tree'
@@ -82,9 +82,10 @@ function shimmer(label: string, color: string, now: number) {
 
 // La banda sobre el prompt: barra de tareas y resumen de los subagentes.
 export function band(b: Board, act: BoardActions): ViewNode {
-  const active = b.rows.filter(r => ACTIVE.has(r.status))
-  const done = b.rows.length - active.length
-  const cost = b.rows.reduce((n, r) => n + (r.costUsd ?? 0), 0)
+  const rows = b.rows.filter(r => !b.hiddenIds.includes(r.id) && isRecent(r, b.now))
+  const active = rows.filter(r => ACTIVE.has(r.status))
+  const done = rows.length - active.length
+  const cost = rows.reduce((n, r) => n + (r.costUsd ?? 0), 0)
   const parts = active.slice(0, 3).map(r => `${r.type} ${fmtElapsed(elapsedOf(r, b.now))}`)
   if (active.length > 3) parts.push(`+${active.length - 3}`)
   const head = active.length > 0 ? `Subagents: ${active.length} running` : done > 0 ? `Subagents: ${done} finished` : undefined
@@ -117,18 +118,20 @@ export function band(b: Board, act: BoardActions): ViewNode {
 
 // El panel: `now` es el reloj del brillo; `b.now`, el del último sondeo.
 export function view(b: Board, where: Place, act: BoardActions, { now, columns }: { now: number; columns: number }): ViewNode {
-  if (b.rows.length === 0 && b.tasks.length === 0) return box({}, text({ dimColor: true }, 'No subagents in the last minute.'))
+  if (b.rows.length === 0 && b.tasks.length === 0) return box({}, text({ dimColor: true }, 'No subagents in this session.'))
   const needle = b.query.trim().toLowerCase()
   const matches = (r: AgentRow) => !needle || `${r.type} ${r.description}`.toLowerCase().includes(needle)
-  const running = b.rows.filter(r => ACTIVE.has(r.status))
-  const finished = b.rows.filter(r => !ACTIVE.has(r.status))
+  // Lo limpiado con "Clear finished" tampoco cuenta en los totales.
+  const rows = b.rows.filter(r => !b.hiddenIds.includes(r.id))
+  const running = rows.filter(r => ACTIVE.has(r.status))
+  const finished = rows.filter(r => !ACTIVE.has(r.status))
   const shownRunning = running.filter(matches)
-  const shownFinished = finished.filter(r => !b.hiddenIds.includes(r.id) && matches(r))
+  const shownFinished = finished.filter(matches)
   const planned = b.tasks.filter(t => t.status === 'pending')
-  const costs = b.rows.flatMap(r => (r.costUsd === undefined ? [] : [r.costUsd]))
-  const tokens = b.rows.reduce((n, r) => n + r.tokens, 0)
-  const firstStart = Math.min(...b.rows.map(r => r.startedAt))
-  const lastEnd = running.length > 0 ? b.now : Math.max(...b.rows.map(r => r.endedAt ?? b.now))
+  const costs = rows.flatMap(r => (r.costUsd === undefined ? [] : [r.costUsd]))
+  const tokens = rows.reduce((n, r) => n + r.tokens, 0)
+  const firstStart = Math.min(...rows.map(r => r.startedAt))
+  const lastEnd = running.length > 0 ? b.now : Math.max(...rows.map(r => r.endedAt ?? b.now))
   const doneTasks = b.tasks.filter(t => !isTaskOpen(t)).length
   const failed = finished.filter(r => r.status !== 'completed').length
   // La barra ocupa el ancho de la tarjeta: el panel menos sus márgenes (1 + 3),
@@ -186,9 +189,7 @@ export function view(b: Board, where: Place, act: BoardActions, { now, columns }
           text({ dimColor: true }, STATUS_LABEL[r.status] ?? r.status),
           text(
             { dimColor: true, wrap: 'truncate-start' },
-            'ctx ',
-            String(r.contextPct ?? '?'),
-            '% · ',
+            r.contextPct === undefined ? '' : `ctx ${r.contextPct}% · `,
             fmtTokens(r.tokens),
             ' ',
             r.costUsd === undefined ? '' : `${fmtCost(r.costUsd)} `,
@@ -231,9 +232,9 @@ export function view(b: Board, where: Place, act: BoardActions, { now, columns }
         { borderStyle: 'round', borderDimColor: true, paddingX: 1 },
         input({ key: 'search', placeholder: '🔎 Search subagents', value: b.query, onInput: act.search, onSubmit: () => undefined }),
       ),
-      finished.some(r => !b.hiddenIds.includes(r.id)) && box({}, button({ key: 'clear-finished', label: 'Clear finished', onPress: act.clearFinished })),
+      finished.length > 0 && box({}, button({ key: 'clear-finished', label: 'Clear finished', onPress: act.clearFinished })),
     ),
-    b.rows.length > 0 &&
+    rows.length > 0 &&
       box(
         { marginBottom: 1 },
         stat('💰 Cost', costs.length > 0 ? fmtCost(costs.reduce((n, c) => n + c, 0)) : 'n/a'),

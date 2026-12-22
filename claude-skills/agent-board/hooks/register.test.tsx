@@ -1,5 +1,10 @@
 import { expect, mock, test } from 'claude-code/testing'
 
+import { INITIAL_BOARD, boardActions, poll } from '../core/board'
+import type { AgentSnapshot, Host } from '../core/board'
+import { band } from '../core/view'
+import type { Board } from '../types'
+
 const BAND = {
   plugin: 'agent-board',
   component: 'AbovePrompt',
@@ -147,4 +152,84 @@ test('el panel agrupa corriendo y terminados con el resumen arriba', async ($, o
   expect((await ui.find({ type: 'Text', text: /≈US\$0\.84/ }))?.text).toBeTruthy()
   expect((await ui.find({ type: 'Text', text: /revisar docs/ }))?.text).toBeTruthy()
   await ui.unmount()
+})
+
+test('un terminado que el motor suelta queda en el panel hasta limpiarlo', async ($, on) => {
+  const clock = mock.clock(on)
+  let agents = [agent({ status: 'completed' as const, contextWindowSize: undefined })]
+  on('agent.list', () => ({ value: agents }))
+  on('ui.panes', () => ({ value: [] }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('command.register', () => ({ value: { command: 'subagents-board' } }))
+  on('session.start', (_, e) => ({ cwd: e.cwd }))
+
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await clock.advance(1000)
+  agents = []
+  await clock.advance(120_000)
+
+  const ui = await $.ui.mount({
+    plugin: 'agent-board',
+    component: 'Pane',
+    requestId: 'agent-board',
+    surface: 'terminal',
+    props: { title: 'Subagents', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
+  })
+  expect(await ui.find({ type: 'Text', text: /implementar env-load/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /≈US\$0\.42/ })).toBeTruthy()
+  // Sin el dato del contexto, no se muestra.
+  expect(await ui.find({ type: 'Text', text: /ctx/ })).toBeUndefined()
+
+  await ui.press({ key: 'clear-finished' })
+  expect(await ui.find({ type: 'Text', text: /implementar env-load/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /≈US/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('limpiar, reanudar y el tope de filas (núcleo)', async () => {
+  let b: Board = INITIAL_BOARD
+  let now = 0
+  let agents: AgentSnapshot[] = []
+  const host: Host = {
+    agents: async () => agents,
+    now: async () => now,
+    board: async () => b,
+    update: async change => {
+      b = change(b)
+    },
+    openPane: async () => undefined,
+    togglePane: async () => undefined,
+  }
+  const at = async (time: number, list: AgentSnapshot[]) => {
+    now = time
+    agents = list
+    await poll(host)
+  }
+  const row = (id: string, status: string, costUsd: number): AgentSnapshot => ({ id, type: 'builder', description: id, status, startedAt: 0, tokens: 0, costUsd })
+  const actions = boardActions(host)
+
+  // La banda resume lo reciente, no toda la sesión.
+  await at(1000, [row('viejo', 'completed', 5)])
+  await at(200_000, [row('nuevo', 'running', 0.1)])
+  expect(b.rows.map(r => r.id)).toEqual(['viejo', 'nuevo'])
+  expect(JSON.stringify(band(b, actions))).toContain('≈US$0.10')
+
+  // Uno limpiado que se reanuda con el mismo id vuelve a verse.
+  await at(201_000, [row('nuevo', 'completed', 0.1)])
+  await actions.clearFinished()
+  expect(b.hiddenIds).toEqual(['viejo', 'nuevo'])
+  await at(202_000, [row('nuevo', 'running', 0.1)])
+  expect(b.hiddenIds).toEqual(['viejo'])
+
+  // Uno que desaparece sin verse terminar se va al minuto.
+  await at(203_000, [])
+  await at(264_000, [])
+  expect(b.rows.map(r => r.id)).toEqual(['viejo'])
+  expect(b.isVisible).toBe(false)
+
+  // El tope saca a los terminados soltados, no a los que corren.
+  await at(300_000, Array.from({ length: 50 }, (_, i) => row(`t${i}`, 'completed', 0)))
+  await at(301_000, [row('corre', 'running', 0)])
+  expect(b.rows.length).toBe(50)
+  expect(b.rows.at(-1)?.id).toBe('corre')
 })

@@ -30,24 +30,32 @@ export type Host = {
   togglePane: () => Promise<unknown>
 }
 
+// Lo que resume la banda: lo que corre y lo que terminó en el último minuto.
+export const isRecent = (r: AgentRow, now: number) => ACTIVE.has(r.status) || now - (r.endedAt ?? now) < LINGER_MS
 export const isTaskOpen = (t: TaskRow) => t.status !== 'completed'
 
 export async function poll(host: Host) {
   const [agents, now, prev] = await Promise.all([host.agents(), host.now(), host.board()])
   const byId = new Map(prev.rows.map(r => [r.id, r]))
   const seen = new Set<string>()
-  const rows = agents.map(a => {
+  const listed = agents.map(a => {
     seen.add(a.id)
     // Sin hora de fin de la herramienta, se toma la primera vez que se lo ve terminado.
     return { ...a, endedAt: ACTIVE.has(a.status) ? undefined : (a.endedAt ?? byId.get(a.id)?.endedAt ?? now) }
   })
-  // Los que la herramienta ya soltó se muestran hasta un minuto después de terminar.
-  for (const r of prev.rows) {
-    const endedAt = r.endedAt ?? now
-    if (!seen.has(r.id) && now - endedAt < LINGER_MS) rows.push({ ...r, endedAt })
-  }
+  // Los terminados que la herramienta ya soltó quedan en el panel (Claude Code los suelta, opencode
+  // no). Uno que desapareció sin verse terminar se va al minuto: no se sabe cómo acabó.
+  const released = prev.rows
+    .filter(r => !seen.has(r.id))
+    .map(r => ({ ...r, endedAt: r.endedAt ?? now }))
+    .filter(r => !ACTIVE.has(r.status) || now - r.endedAt < LINGER_MS)
+  // Primero los soltados: el tope de 50 saca los más viejos, no los que corren.
+  const rows = [...released, ...listed].slice(-50)
 
-  const isAgentRunning = rows.some(r => ACTIVE.has(r.status))
+  const activeIds = new Set(rows.filter(r => ACTIVE.has(r.status)).map(r => r.id))
+  // Uno limpiado que se reanuda (conserva el id) vuelve a mostrarse.
+  const stillHidden = (ids: string[]) => ids.filter(id => !activeIds.has(id))
+  const isAgentRunning = activeIds.size > 0
   const hasActive = isAgentRunning || prev.tasks.some(isTaskOpen)
   const lastEnd = Math.max(0, prev.tasksChangedAt, ...rows.map(r => r.endedAt ?? 0))
   const hasAny = rows.length > 0 || prev.tasks.length > 0
@@ -55,19 +63,19 @@ export async function poll(host: Host) {
   // Las filas se guardan aunque la banda esté oculta: así un terminado que la
   // herramienta sigue listando conserva su hora de fin y no vuelve a aparecer.
   const next: Board = {
-    rows: rows.slice(-50),
+    rows,
     tasks: prev.tasks,
     tasksChangedAt: prev.tasksChangedAt,
     now: isVisible ? now : prev.now,
     isVisible,
     isFinishedCollapsed: prev.isFinishedCollapsed,
     query: prev.query,
-    hiddenIds: prev.hiddenIds,
+    hiddenIds: stillHidden(prev.hiddenIds),
   }
   // Sin cambios no se escribe, para no redibujar de balde.
   // Lo que la persona toca mientras se leen los agentes (buscador, limpiar, plegar) gana sobre `prev`.
   if (JSON.stringify(next) !== JSON.stringify(prev))
-    await host.update(p => ({ ...next, query: p.query, hiddenIds: p.hiddenIds, isFinishedCollapsed: p.isFinishedCollapsed }))
+    await host.update(p => ({ ...next, query: p.query, hiddenIds: stillHidden(p.hiddenIds), isFinishedCollapsed: p.isFinishedCollapsed }))
   // El panel se abre solo cuando arranca una tanda de subagentes; si el usuario
   // lo cierra, no se reabre hasta la tanda siguiente.
   if (isAgentRunning && !prev.rows.some(r => ACTIVE.has(r.status))) await host.openPane()

@@ -1,17 +1,17 @@
 // La statusline de Claude Code en opencode: corre el mismo .claude/statusline.sh con un JSON armado desde
 // opencode y pinta su salida ANSI. Un cambio en el script se ve en las dos herramientas.
 import { Plugin } from "@opencode/plugin/tui"
+import type { BoxRenderable } from "@opentui/core"
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js"
 import { spawn } from "node:child_process"
 import { realpathSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { createEmojiFit } from "../../lib/emoji-fit"
+
 const here = path.dirname(realpathSync(fileURLToPath(import.meta.url)))
 const script = path.resolve(here, "../../../.claude/statusline.sh")
-
-// Columnas que se le dejan al indicador nativo de la misma fila: spinner + "esc again to interrupt".
-const RESERVED = 26
 
 type Span = { text: string; fg?: string }
 
@@ -60,7 +60,8 @@ function linesChanged(value: unknown, total: { added: number; removed: number })
 function render(payload: string, columns: number) {
   return new Promise<Span[][]>((resolve) => {
     const failed = [[{ text: "statusline: could not run .claude/statusline.sh", fg: "#808080" }]]
-    const child = spawn("bash", [script], { env: { ...process.env, COLUMNS: String(columns) }, timeout: 3000 })
+    // El script deja libre la última columna, que acá se puede usar.
+    const child = spawn("bash", [script], { env: { ...process.env, COLUMNS: String(columns + 1) }, timeout: 3000 })
     let out = ""
     child.stdout.on("data", (chunk) => (out += chunk))
     child.on("error", () => resolve(failed))
@@ -126,32 +127,48 @@ export default Plugin.define({
     }
 
     function Statusline(props: { sessionID?: string }) {
-      // Comparte fila con el indicador nativo (trabajando, esc): se le dejan RESERVED columnas del ancho de la fila.
-      const [width, setWidth] = createSignal(80)
-      let box: { parent: { width: number } | null } | undefined
-      const fit = () => {
-        const row = box?.parent?.width ?? 0
-        if (row > 0) setWidth(Math.max(20, row - RESERVED))
+      const fit = createEmojiFit(context)
+      const [width, setWidth] = createSignal(0)
+      let box: BoxRenderable | undefined
+      // Al arrastrar el borde del panel el ancho cambia en cada columna: el script corre al soltar o frenar.
+      let settling: ReturnType<typeof setTimeout> | undefined
+      const onSizeChange = () => {
+        clearTimeout(settling)
+        settling = setTimeout(() => setWidth(box?.width ?? 0), 50)
       }
-      // Con ancho fijo el cuadro no avisa cuando la fila cambia: se recalcula al redimensionar la terminal.
-      const onResize = () => setTimeout(fit, 50)
-      context.renderer.on("resize", onResize)
-      onCleanup(() => context.renderer.off("resize", onResize))
+      onCleanup(() => clearTimeout(settling))
+      // La carpeta y la rama nativas repiten las de la statusline. opencode crea ese texto de nuevo cada vez que
+      // queda libre: se oculta antes de cada dibujo. En la misma fila siguen el indicador de trabajo y los avisos.
+      const hideLocation = () => {
+        const location = box?.parent?.findDescendantById("prompt.footer.location")
+        if (location) location.visible = false
+      }
       const [lines, setLines] = createSignal<Span[][]>([])
       const input = createMemo(() => payload(props.sessionID))
       let latest = 0
       createEffect(() => {
         const json = input()
+        const columns = width()
+        if (columns === 0) return
         const run = ++latest
-        void render(json, width()).then((result) => run === latest && setLines(result))
+        void render(json, columns).then((result) => run === latest && setLines(result))
       })
       return (
-        <box ref={(node: typeof box) => (box = node)} width={width()} flexShrink={0} flexDirection="column" onSizeChange={fit}>
+        // Toma todo lo que deja libre el estado nativo, que crece con peso 1.
+        <box
+          ref={(node: BoxRenderable) => (box = node)}
+          flexGrow={1000}
+          flexBasis={0}
+          minWidth={0}
+          flexDirection="column"
+          onSizeChange={onSizeChange}
+          onLifecyclePass={hideLocation}
+        >
           <For each={lines()}>
             {(spans) => (
               <text wrapMode="none" truncate>
                 <For each={spans}>
-                  {(span) => <span style={{ fg: span.fg ?? context.theme.text.base }}>{span.text}</span>}
+                  {(span) => <span style={{ fg: span.fg ?? context.theme.text.base }}>{fit(span.text)}</span>}
                 </For>
               </text>
             )}
@@ -160,8 +177,8 @@ export default Plugin.define({
       )
     }
 
-    // Fila propia debajo del pie. El pie nativo (opencode.prompt.footer) se apaga en cli.json; quedan el
-    // indicador de trabajo, el aviso de esc y la carpeta.
+    // En la fila del pie, a la derecha del indicador de trabajo y el aviso de esc, que son nativos. El resto
+    // del pie nativo (opencode.prompt.footer) se apaga en cli.json.
     context.ui.slot({
       after: "prompt.footer",
       render: (input) => (

@@ -150,7 +150,7 @@ export default Plugin.define({
       togglePane: async () => toggle(),
     }
     const actions = boardActions(host)
-    const Node = boardUI(context, () => panel)
+    const { Board, BoardPanel } = boardUI(context, () => panel)
 
     // Antes de cada sondeo, aparte de él para no pisar las tareas: la sesión que se mira y su lista.
     async function refresh() {
@@ -182,11 +182,7 @@ export default Plugin.define({
       }))
       // Una columna menos: la ocupa la barra del scrollbox.
       const tree = createMemo(() => view(board(), where(), actions, { now: now(), columns: props.panel.width - 1 }))
-      return (
-        <scrollbox flexGrow={1}>
-          <Node node={tree()} />
-        </scrollbox>
-      )
+      return <BoardPanel panel={props.panel} node={tree()} />
     }
 
     // Anota qué panel muestra opencode mientras haya uno.
@@ -214,7 +210,7 @@ export default Plugin.define({
       append: "session.composer.top",
       render: () => (
         <Show when={board().isVisible}>
-          <Node node={band(board(), actions)} />
+          <Board node={band(board(), actions)} />
         </Show>
       ),
     })

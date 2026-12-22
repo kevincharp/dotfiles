@@ -55,7 +55,7 @@ export default Plugin.define({
     }
     const actions = boardActions(host)
 
-    const Node = boardUI(context, () => panel)
+    const { BoardPanel } = boardUI(context, () => panel)
 
     // Montado solo con el panel abierto: el sondeo y el brillo se cortan al cerrarlo.
     function Panel(props: { panel: PanelInput }) {
@@ -82,11 +82,7 @@ export default Plugin.define({
       })
       // Una columna menos: la ocupa la barra del scrollbox.
       const tree = createMemo(() => view(board(), actions, { now: now(), columns: props.panel.width - 1 }))
-      return (
-        <scrollbox flexGrow={1}>
-          <Node node={tree()} />
-        </scrollbox>
-      )
+      return <BoardPanel panel={props.panel} node={tree()} />
     }
 
     context.ui.slot({

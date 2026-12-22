@@ -20,6 +20,12 @@ paths:
   en el vocabulario del árbol se suma a `register.tsx` y a `board-ui.tsx`, y va
   en todas las copias de `core/tree.ts` (son iguales: lo comprueba
   `test-bootstrap.sh`).
+- **Pestañas de opencode** (Subagents, Status, Files y la ×): las dibuja
+  `board-ui.tsx`, no el árbol; en Claude Code son nativas. Un panel nuevo se suma
+  a `TABS` y su comando se llama `<panel>.toggle`.
+- **Emojis en opencode:** un texto con emojis pasa por `opencode/lib/emoji-fit.tsx`
+  (`board-ui.tsx` ya lo hace), sin espacios de más en `core/`. En `opencode/lib/`,
+  lo que importa `solid-js` va en `.tsx`: en un `.ts` opencode no lo resuelve.
 - **Atajos (`ui.key`): 50 ms en total por pulsación**, llamadas a la API
   incluidas. El handler abre o cierra el panel y nada más: cargar archivos o
   correr `git` va después, sin esperarlo. Un `ui.key` sin matcher corre en

@@ -19,6 +19,7 @@ const ACTIVITY = '#a371f7'
 const ACTIONS = '#f85149'
 const EDIT = '#f0883e'
 const DIRTY = '#e3b341'
+const REPO = '#58a6ff'
 
 const fmtAge = (ms: number) => {
   const m = Math.floor(ms / 60_000)
@@ -72,8 +73,7 @@ export function view(f: Files, g: GitView, act: FileActions, git: GitActions, { 
       { bold: true },
       'FILES',
       text({ dimColor: true }, ' | '),
-      '📁 ',
-      baseOf(f.root),
+      text({ color: REPO }, '📁 ', baseOf(f.root)),
       f.isRepo &&
         text(
           { color: '#8b949e' },

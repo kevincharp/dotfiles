@@ -1,11 +1,21 @@
-// Dibujo con OpenTUI del árbol neutro de los paneles (claude-skills/<mod>/core/tree.ts), común a
+// Las pestañas de los paneles y el dibujo con OpenTUI de su árbol neutro (claude-skills/<mod>/core/tree.ts), común a
 // los plugins de opencode: un cambio acá se ve en todos. Vive fuera de plugins/ para que opencode no
 // lo cargue como plugin.
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
-import { createMemo, Index, Match, onMount, Show, Switch } from "solid-js"
+import { createContext, createMemo, For, Index, Match, onMount, Show, Switch, useContext } from "solid-js"
 
 // Las copias de tree.ts son iguales (lo comprueba test-bootstrap.sh): da lo mismo de cuál sale el tipo.
 import type { ViewNode } from "../../claude-skills/status-board/core/tree"
+import { createEmojiFit } from "./emoji-fit"
+
+// Las pestañas, en el orden de Claude Code. Cada plugin registra su comando como `<panel>.toggle`.
+const TABS = [
+  { panel: "dotfiles.agent-board", title: "Subagents" },
+  { panel: "dotfiles.status-board", title: "Status" },
+  { panel: "dotfiles.file-board", title: "Files" },
+]
+
+const EmojiFit = createContext((text: string) => text)
 
 type Span = { text: string; color?: string; bold?: boolean; dimColor?: boolean }
 type NodeOf<T extends ViewNode["type"]> = Extract<ViewNode, { type: T }>
@@ -33,12 +43,13 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
       : (color ?? context.theme.text.base)
 
   function Text(props: { node: NodeOf<"text"> }) {
+    const fit = useContext(EmojiFit)
     const spans = createMemo(() => spansOf(props.node.children, props.node.props))
     // Sin `truncate-start` ni `truncate-middle`: OpenTUI solo recorta al final.
     return (
       <text fg={context.theme.text.base} wrapMode={props.node.props.wrap ? "none" : "word"}>
         <Index each={spans()}>
-          {(span) => <span style={{ fg: colorOf(span().color), bold: span().bold, dim: span().dimColor }}>{span().text}</span>}
+          {(span) => <span style={{ fg: colorOf(span().color), bold: span().bold, dim: span().dimColor }}>{fit(span().text)}</span>}
         </Index>
       </text>
     )
@@ -46,7 +57,11 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
 
   // Claude Code dibuja `[ label ]`, o la etiqueta sola si es `plain`.
   function Button(props: { node: NodeOf<"button"> }) {
-    const label = () => props.node.props.label
+    const fit = useContext(EmojiFit)
+    const label = () => {
+      const text = props.node.props.label
+      return text === undefined ? undefined : fit(text)
+    }
     return (
       <box flexDirection="row" flexShrink={1} onMouseUp={() => void props.node.props.onPress()}>
         <Show when={label() !== undefined} fallback={<Index each={props.node.children}>{(child) => <Node node={child()} />}</Index>}>
@@ -57,6 +72,7 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
   }
 
   function Input(props: { node: NodeOf<"input"> }) {
+    const fit = useContext(EmojiFit)
     const p = () => props.node.props
     let field: { focus(): void; plainText: string } | undefined
     // El campo clickeado (o el que pide `autoFocus`) toma el teclado después de que el host se lo
@@ -77,14 +93,14 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
     return (
       <>
         <Show when={p().label}>
-          <text fg={context.theme.text.base}>{p().label}</text>
+          <text fg={context.theme.text.base}>{fit(p().label ?? "")}</text>
         </Show>
         <Show
           when={(p().rows ?? 1) > 1}
           fallback={
             <input
               {...common}
-              placeholder={p().placeholder ?? ""}
+              placeholder={fit(p().placeholder ?? "")}
               value={p().value}
               onInput={(value: string) => void p().onInput(value)}
               onSubmit={(value: unknown) => void p().onSubmit(typeof value === "string" ? value : p().value)}
@@ -96,7 +112,7 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
             {...common}
             height={p().rows}
             initialValue={p().value}
-            placeholder={p().placeholder ?? null}
+            placeholder={fit(p().placeholder ?? "")}
             keyBindings={[{ name: "return", action: "submit" }]}
             onContentChange={() => void p().onInput(field?.plainText ?? "")}
             onSubmit={() => void p().onSubmit(field?.plainText ?? "")}
@@ -145,5 +161,60 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
     )
   }
 
-  return Node
+  function Board(props: { node: ViewNode }) {
+    const fit = createEmojiFit(context)
+    return (
+      <EmojiFit.Provider value={fit}>
+        <Node node={props.node} />
+      </EmojiFit.Provider>
+    )
+  }
+
+  // Claude Code dibuja esta fila por su cuenta. `ui.panel` solo abre el panel del propio plugin: el de otro
+  // se abre con su comando, y si ese plugin está apagado no hay comando ni pestaña.
+  function Tabs(props: { panel: PanelInput }) {
+    const tabs = createMemo(() => {
+      const commands = new Set(context.keymap.commands().map((command) => command.id))
+      return TABS.filter((tab) => tab.panel === props.panel.name || commands.has(`${tab.panel}.toggle`))
+    })
+    return (
+      <box flexDirection="row" justifyContent="space-between" flexShrink={0} paddingLeft={1}>
+        <box flexDirection="row" columnGap={1}>
+          <For each={tabs()}>
+            {(tab) => {
+              const isActive = () => tab.panel === props.panel.name
+              return (
+                <box
+                  paddingLeft={1}
+                  paddingRight={1}
+                  backgroundColor={isActive() ? context.theme.text.muted : undefined}
+                  onMouseUp={() => !isActive() && context.keymap.dispatch(`${tab.panel}.toggle`)}
+                >
+                  <text wrapMode="none" fg={isActive() ? context.theme.background.base : context.theme.text.base}>
+                    <span style={{ bold: isActive() }}>{tab.title}</span>
+                  </text>
+                </box>
+              )
+            }}
+          </For>
+        </box>
+        <box flexShrink={0} paddingLeft={1} paddingRight={1} onMouseUp={() => props.panel.close()}>
+          <text fg={context.theme.text.base}>×</text>
+        </box>
+      </box>
+    )
+  }
+
+  function BoardPanel(props: { panel: PanelInput; node: ViewNode }) {
+    return (
+      <>
+        <Tabs panel={props.panel} />
+        <scrollbox flexGrow={1}>
+          <Board node={props.node} />
+        </scrollbox>
+      </>
+    )
+  }
+
+  return { Board, BoardPanel }
 }

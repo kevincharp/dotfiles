@@ -151,7 +151,7 @@ export default Plugin.define({
     }
     const actions = fileActions(host)
     const gitActs = gitActions(host)
-    const Node = boardUI(context, () => panel)
+    const { BoardPanel } = boardUI(context, () => panel)
 
     const routeSession = () => {
       const route = context.ui.router.current()
@@ -360,11 +360,7 @@ export default Plugin.define({
       const clock = setInterval(() => void tick(), TICK_MS)
       onCleanup(() => clearInterval(clock))
       const tree = createMemo(() => view(files(), git(), actions, gitActs, { now: now(), agent: host.agent }))
-      return (
-        <scrollbox flexGrow={1}>
-          <Node node={tree()} />
-        </scrollbox>
-      )
+      return <BoardPanel panel={props.panel} node={tree()} />
     }
 
     context.ui.slot({

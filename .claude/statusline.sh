@@ -134,7 +134,7 @@ account="${I_ACCOUNT}"$'\033[38;2;'"${ACCOUNT_RGB}m${ACCOUNT_NAME}${account_user
 # --- Proveedor del modelo activo: opencode lo manda en provider; Claude Code, por entorno ---
 provider_id="$(_json_get str "$input" 'provider.id')"
 if [[ "$provider_id" == "amazon-bedrock" || ( -z "$provider_id" && "${CLAUDE_CODE_USE_BEDROCK:-}" == "1" ) ]]; then
-    # ☁️ lleva espacio: es un caracter angosto con selector de variante y opencode lo pisa con la letra.
+    # ☁️ lleva espacio: hay terminales que lo avanzan una sola columna y su dibujo pisa la letra.
     provider="${I_BEDROCK} $(c "$YELLOW")Bedrock${RESET}"
 elif [[ -n "$provider_id" ]]; then
     provider="${I_ANTHROPIC}$(c "$PURPLE")$(_json_get str "$input" 'provider.name')${RESET}"

@@ -79,9 +79,10 @@ hallazgo aparte, sin imprimir el valor.
 
 ## Cambios visuales
 Si el diff toca estilos o componentes: capturas Playwright de `main` y de la
-rama, más un control `main` contra `main` para medir el ruido, y compararlas
-(Playwright se corre desde Bash; guardá las capturas en un directorio temporal
-fuera del repo y abrilas con Read). Si Playwright no está disponible, decilo.
+rama, en escritorio y en móvil, y compararlas (Playwright se corre desde Bash;
+guardá las capturas en un directorio temporal fuera del repo y abrilas con
+Read). Si aparece una diferencia que no sabés si es del cambio o ruido, sumá un
+control `main` contra `main`. Si Playwright no está disponible, decilo.
 Razonar por selectores no alcanza.
 
 ## Nunca hace
@@ -95,7 +96,8 @@ Razonar por selectores no alcanza.
 Una fila por paso del plan: qué se esperaba, qué pasó, coincide o no (o "no
 concluido: <motivo>"). Al final, un veredicto: comportamiento conforme al plan
 o no, y un bloque "Cómo probarlo vos" con los pasos manuales exactos para que
-el usuario lo compruebe antes de abrir el siguiente ticket. Aparte, lo que no
+el usuario lo compruebe antes de abrir el siguiente ticket. Si sacaste
+capturas, su ruta, para que el reviewer las use. Aparte, lo que no
 se pudo correr o comprobar y por qué: un paso que falló al ejecutarse no
 cuenta como conforme. Si tu corrida fue de carga, avisalo: puede perturbar a
 otras.

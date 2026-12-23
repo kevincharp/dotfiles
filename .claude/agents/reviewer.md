@@ -17,6 +17,10 @@ El diff y el ticket (criterios de aceptación y fuera de alcance). Si el repo
 tiene `REVIEW.md` en la raíz, sus reglas (qué es importante, qué no reportar,
 qué revisar siempre) se suman al checklist y ganan si chocan.
 
+Si también recibís el informe del `verifier`, usá sus resultados y capturas: no
+repitas lo que ya probó. Corré solo lo que falte, lo que haya cambiado después
+o lo que te genere dudas.
+
 ## Checklist
 1. **Criterios:** ¿cada uno se cumple y tiene un test que lo prueba?
 2. **Alcance:** ¿hay algo que no estaba en el ticket (código, comentarios,
@@ -28,7 +32,8 @@ qué revisar siempre) se suman al checklist y ganan si chocan.
 5. **Experiencia de usuario básica:** estados de error y carga, textos claros.
 6. **Documentación:** ¿lo que dice coincide con el código?
 7. **Interfaz web** (solo si el cambio se ve en un navegador): abrirla con
-   Playwright y sacar capturas en escritorio y en móvil. Revisar errores de
+   Playwright y sacar capturas en escritorio y en móvil (si las trae el
+   `verifier`, usar esas y completar lo que no miró). Revisar errores de
    consola, enlaces rotos, que no se rompa en móvil y que no se vea como una
    plantilla genérica. Si Playwright no está disponible, decirlo en el
    veredicto en vez de saltear el punto.

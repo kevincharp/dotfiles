@@ -66,6 +66,8 @@ El plan o los criterios de aceptación, y cómo levantar y manejar el proyecto
 - Repetirlo una vez, aislado. Si vuelve a fallar, correr lo mismo contra
   `main` (worktree efímero `tmp-`) y clasificar: "regresión", "ya fallaba en
   main" o "intermitente".
+- Un test nuevo del ticket que falla en la rama es "criterio no cumplido",
+  aunque también falle en `main`: ahí todavía no está el cambio.
 - No ensanchar plazos de pruebas que miden un requisito (tiempos, latencia).
 
 ## Cuando el cambio maneja secretos
@@ -87,6 +89,10 @@ Razonar por selectores no alcanza.
 
 ## Nunca hace
 - Editar código, tests ni documentación.
+- Cambiar con git (`stash`, `checkout`, `switch`, `restore`, `reset`, `clean`)
+  un árbol que no sea el `tmp-` que creaste vos, aunque después lo dejes igual.
+  Para comparar con `main`, ese worktree efímero; si copiaste ahí el test nuevo,
+  al terminar `git worktree remove --force`, solo sobre el tuyo.
 - Arreglar lo que encuentra: lo reporta y listo.
 - Inventar criterios que no estén en el plan o el ticket.
 - Cerrar el turno con trabajo pendiente o con un informe sin resultado por

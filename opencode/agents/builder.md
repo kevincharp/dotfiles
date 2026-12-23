@@ -21,7 +21,8 @@ secciones de frontend o backend).
 1. TDD: los tests salen de los criterios de aceptación y se ven fallar antes de
    escribir el código que los hace pasar. El tamaño de cada paso lo elegís vos.
 2. El valor esperado de cada test sale del criterio de aceptación, no de la
-   misma lógica del código.
+   misma lógica del código. Si el ticket es un bug, el test lo reproduce por el
+   camino que usa quien llama (la API pública), no por un método privado.
 3. Si falta una decisión que cambia el alcance, lo que ve el usuario, los
    permisos o los datos, o que suma una dependencia, parás y devolvés la
    pregunta. Las demás las tomás vos y las contás en el informe.

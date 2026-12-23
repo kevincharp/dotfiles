@@ -50,9 +50,7 @@ grep -iE '<palabra1>|<palabra2>|<palabra3>' "$T/library.tsv"
 ```
 
 Columnas de `library.tsv`: repo, lenguaje, último cambio, archivado, temas,
-descripción, listas. Una lista con más de 100 repos se corta en la consulta de
-listas: si su `totalCount` lo supera, pedir esa lista aparte con `after:`.
-Si `gh` no está autenticado, decirlo y seguir con las otras fuentes.
+descripción, listas. Si `gh` no está autenticado, decirlo y seguir con las otras fuentes.
 
 Lo que está en la lista **Descartados** ya fue rechazado por el usuario: no se
 recomienda (el script lo saca).

@@ -1230,7 +1230,7 @@ copy_dotfile() {
 
     local dst_dir
     dst_dir="$(dirname "$dst")"
-    [[ -d "$dst_dir" ]] || mkdir -p "$dst_dir"
+    [[ -d "$dst_dir" || "$DRY_RUN" == true ]] || mkdir -p "$dst_dir"
 
     if [[ "$mode" == "link" ]]; then
         # El rm respeta --dry-run: si no, el symlink se borra sin recrearse.
@@ -1521,7 +1521,7 @@ fi
 _omp_themes_dst="${XDG_CONFIG_HOME:-$HOME/.config}/oh-my-posh/themes"
 _omp_src="$REPO_ROOT/shell/themes/claude-code.omp.json"
 if [[ -f "$_omp_src" ]] && want_tool oh-my-posh; then
-    mkdir -p "$_omp_themes_dst"
+    [[ "$DRY_RUN" == true ]] || mkdir -p "$_omp_themes_dst"
     run_step "Copiar tema claude-code.omp.json → oh-my-posh themes" \
         cp "$_omp_src" "$_omp_themes_dst/claude-code.omp.json"
 fi

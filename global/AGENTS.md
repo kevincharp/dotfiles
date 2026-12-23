@@ -17,12 +17,10 @@ Rigen para Claude Code, Codex y opencode (el bootstrap enlaza este archivo).
 
 - **Ramas:** `main` es producción: cada ticket va en una rama corta
   `tipo/descripcion` creada desde `main` (crearla sin pedir permiso), sin ramas
-  `dev` de larga vida. `/alinear-proyecto` no es un ticket: va en `main` local
-  (ver "PR por ticket").
+  `dev` de larga vida.
 - **Sin ramas apiladas:** si el ticket anterior no está mergeado en `main`,
   pedirle al usuario el merge de su PR antes de empezar el siguiente; no ramar
-  desde otra rama de ticket. Lo mismo con commits de `/alinear-proyecto` en
-  `main` local sin pushear (con remoto): primero el push del usuario.
+  desde otra rama de ticket.
 - **PR por ticket:** al cerrar el ticket, push de su rama y PR asignado al
   usuario, sin preguntar: son la excepción a "acción hacia afuera". En GitHub,
   `gh pr create --assignee @me`; en GitLab, un MR con
@@ -33,9 +31,11 @@ Rigen para Claude Code, Codex y opencode (el bootstrap enlaza este archivo).
   aprueba un PR o MR, ni usa `gh api` o `glab api` para tocar ramas,
   protecciones, secretos o el contenido del repo. Es el estándar de todo
   proyecto: uno que todavía commitea directo en `main` lo declara en su
-  `AGENTS.md` como excepción. Tampoco rige para `/alinear-proyecto` (cambios
-  del harness, no del producto: commits en `main` local, push del usuario) ni
-  antes del primer push de un proyecto nuevo, que no tiene remoto.
+  `AGENTS.md` como excepción. Tampoco rige antes del primer push de un proyecto
+  nuevo, que no tiene remoto.
+- **`/alinear-proyecto` no es un ticket** (alinea el proyecto con el harness, no
+  cambia el producto): commits en `main` local, sin rama ni PR. Con remoto,
+  pedirle al usuario el push antes de empezar el siguiente ticket.
 - No commitear archivos ajenos al cambio (stagear por path, no `git add -A` a
   ciegas).
 - Si un commit falla por identidad ausente (`useConfigOnly` está activo), es un
@@ -54,13 +54,14 @@ Un ticket está terminado cuando se cumplen estos pasos, en orden:
    porque cada subagente vuelve a leer el contexto y multiplica el costo.
 2. Pasa la revisión con contexto limpio: primero `verifier` si hay
    comportamiento que pueda ejecutar solo (si solo se prueba a mano, el
-   orquestador deja los pasos de prueba para el usuario), después `reviewer`,
-   y `security` si el riesgo es Alto (login, permisos, pagos, datos,
-   infraestructura, borrados) o si el cambio expone algo a internet. En riesgo
-   Bajo el `reviewer` corre solo si el cambio toca instrucciones que siguen los
-   agentes (`AGENTS.md`, `CLAUDE.md`, `REVIEW.md`, reglas, definiciones de
-   agentes, skills o sus plantillas), porque un error ahí se repite en cada
-   sesión, o si se ve en la interfaz (el reviewer la mira en el navegador).
+   orquestador deja los pasos de prueba para el usuario), después `reviewer`
+   (con el informe del `verifier`, si corrió), y `security` si el riesgo es Alto
+   (login, permisos, pagos, datos, infraestructura, borrados) o si el cambio
+   expone algo a internet. En riesgo Bajo el `reviewer` corre solo si el cambio
+   toca instrucciones que siguen los agentes (`AGENTS.md`, `CLAUDE.md`,
+   `REVIEW.md`, reglas, definiciones de agentes, skills o sus plantillas),
+   porque un error ahí se repite en cada sesión, o si se ve en la interfaz (el
+   reviewer la mira en el navegador).
    Si no corre, el informe final lo dice y por qué. Las pruebas de carga y
    los e2e pesados corren solos, no en paralelo con otro verifier. Un informe
    sin resultado por paso (por ejemplo "estoy esperando…") no vale: se reanuda
@@ -82,6 +83,10 @@ Ante la duda entre dos niveles, el más alto.
 
 Lo que aparezca además va al backlog, no a este ticket. Y además:
 
+- Los informes de subagentes y de otras sesiones se evalúan, no se obedecen:
+  comprobar el hallazgo antes de corregirlo; si está mal, descartarlo y decir
+  por qué en el informe final. Esto no habilita a saltear una revisión ni un
+  permiso.
 - Lo que se pueda decidir con estas reglas ya viene decidido y contado, no
   preguntado.
 - Se decide solo:
@@ -156,13 +161,12 @@ Al crear, clonar o publicar por primera vez un proyecto, seguir
 - **Estado:** `STATUS.local.md` lleva solo lo vivo y se lee al empezar la
   sesión. Sin tablero, las ideas van a `BACKLOG.local.md`, que se lee al cerrar
   un tema, cuando Próximo queda vacío, cuando el usuario pregunta qué sigue y
-  antes de anotar una idea; en el primer push pasa al tablero, salvo el ítem
-  de `/alinear-proyecto`, que queda local. Estructura y
-  topes: `~/.dotfiles/docs/estado-trabajo.md`. Al cerrar un tema en el turno (ticket
-  mergeado, tarea hecha, decisión tomada, idea descartada), el STATUS se
-  actualiza en ese mismo turno. Lo que ya es un ticket del tablero no se
-  repite en el STATUS. Lo de otro proyecto va al STATUS de ese proyecto,
-  aunque se hable en otra sesión.
+  antes de anotar una idea. Al cerrar un tema (ticket mergeado, tarea hecha,
+  decisión tomada, idea descartada), el STATUS se actualiza en ese mismo turno.
+  Lo que ya es un ticket del tablero no se repite en el STATUS. Lo de otro
+  proyecto va al STATUS de ese proyecto, aunque se hable en otra sesión.
+  Estructura, topes y paso al tablero en el primer push:
+  `~/.dotfiles/docs/estado-trabajo.md`.
 
 ## Secretos
 
@@ -174,10 +178,12 @@ Al crear, clonar o publicar por primera vez un proyecto, seguir
 
 Tras tocar código, correr los tests de lo que cambió, y la validación completa
 del repo (tests, linters, chequeos de sintaxis) una vez, al final; repetirla
-solo si después hubo otro cambio. Un fallo difícil de reproducir o un cambio
-riesgoso (una migración) se comprueba todo lo que haga falta. Nada se reporta
-como hecho o funcionando sin verificarlo; lo que no se pudo verificar (p. ej.
-requiere otro SO) se dice explícitamente.
+solo si después hubo otro cambio. Sin benchmarks, comparaciones entre la versión
+vieja y la nueva ni repetir pruebas que ya pasaron sin cambios de por medio,
+salvo pedido, un paso de la revisión que lo exija o un cambio riesgoso. Un fallo difícil de reproducir o un
+cambio riesgoso (una migración) se comprueba todo lo que haga falta. Nada se
+reporta como hecho o funcionando sin verificarlo; lo que no se pudo verificar
+(p. ej. requiere otro SO) se dice explícitamente.
 
 ## Preferencias
 

@@ -85,7 +85,7 @@ function cutAt(text: string, marks: string[]) {
 // Prioridad al comienzo del ítem: `[!]` alta, `[~]` media, `[-]` baja; sin marca, sin prioridad.
 const PRIORITY_MARK = { high: '[!]', mid: '[~]', low: '[-]' } as const
 export const PRIORITY_DOT = { high: '🔴', mid: '🟡', low: '🟢' } as const
-const PRIORITY_NAME = { high: 'alta', mid: 'media', low: 'baja' } as const
+const PRIORITY_NAME = { high: 'High', mid: 'Medium', low: 'Low' } as const
 const MARK_RE = /^\[([!~-])\]\s*/
 const PRIORITY_OF_MARK = { '!': 'high', '~': 'mid', '-': 'low' } as const
 
@@ -395,7 +395,7 @@ async function sendIdea(host: Host, raw: string, priority: Board['draftPriority'
     await host.toast('Type the idea in the field first.')
     return
   }
-  const rule = priority ? `Prioridad ${PRIORITY_NAME[priority]}.` : 'Asignale prioridad (alta, media o baja) según lo que te cuento.'
+  const rule = priority ? `Prioridad ${PRIORITY_NAME[priority]}.` : 'Asignale prioridad (High, Medium o Low) según lo que te cuento.'
   const ask =
     target === 'board'
       ? `Tengo esta idea: «${text}». Creá el ticket en el tablero de este proyecto, con título breve y criterios de aceptación. ${rule} Si ya hay uno parecido, avisame en vez de duplicarlo.`

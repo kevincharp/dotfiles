@@ -210,7 +210,7 @@ test('"Enviar a tablero" le pide a la sesión crear el ticket y no escribe el ar
 
   expect(sent).toHaveLength(1)
   expect(sent[0]).toContain('Creá el ticket en el tablero')
-  expect(sent[0]).toContain('Prioridad alta')
+  expect(sent[0]).toContain('Prioridad High')
   expect(writes).toHaveLength(0)
   await ui.unmount()
 })

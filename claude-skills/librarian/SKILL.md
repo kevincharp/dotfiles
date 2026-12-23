@@ -55,10 +55,7 @@ listas: si su `totalCount` lo supera, pedir esa lista aparte con `after:`.
 Si `gh` no está autenticado, decirlo y seguir con las otras fuentes.
 
 Lo que está en la lista **Descartados** ya fue rechazado por el usuario: no se
-recomienda (el script lo saca). Los comandos están en un script y no en este
-texto porque Claude Code reemplaza los marcadores de argumento posicional (el
-signo de pesos seguido de un número) por los argumentos con que se invoca la
-skill, y eso rompería el `awk`.
+recomienda (el script lo saca).
 
 ## 3. Filtrar y evaluar
 
@@ -173,30 +170,14 @@ sumarlo a su lista **Descartados** de GitHub. Es una escritura hacia afuera:
 pedir confirmación primero, y no descartar nada por iniciativa propia. Se suma
 sin sacarlo de sus otras listas. Si la lista no existe, decirlo y no crearla.
 
-```bash
-# ids del repo y de sus listas actuales, más el de Descartados
-gh api graphql -f query='{ viewer { lists(first: 50) { nodes { id name items(first: 100) { totalCount nodes { ... on Repository { id nameWithOwner } } } } } } }' \
-  --jq '.data.viewer.lists.nodes[] | .id as $l | .name as $n | .items.nodes[] | "\($l)\t\($n)\t\(.id)\t\(.nameWithOwner)"'
-# una vez por lista, con la sintaxis lists[]= (un array se arma repitiendo la clave)
-gh api graphql -f query='mutation($item:ID!,$lists:[ID!]!){updateUserListsForItem(input:{itemId:$item,listIds:$lists}){clientMutationId}}' \
-  -f item=<id repo> -f 'lists[]=<id lista 1>' -f 'lists[]=<id lista 2>' -f 'lists[]=<id Descartados>'
-```
+Los comandos están en `references/discard-repo.md`, en la carpeta base de la
+skill: leerlo antes de escribir, porque la mutation reemplaza todas las listas
+del repo.
 
-`listIds` reemplaza el conjunto completo: incluir **todas** las listas que ya
-tenía, más Descartados. Si alguna lista leída tiene `totalCount` mayor a 100, el
-repo podría estar en ella sin aparecer: pedir esa lista paginada antes de
-escribir, porque la mutation le sacaría la lista que falte. Verificar después
-leyendo las listas del repo.
+## Límites
 
-## Lo que no hace
-
-- No instala nada global ni desinstala nada; desactiva solo en alcance local y
-  con confirmación.
-- No edita archivos del repo del usuario ni la documentación de los dotfiles.
-- No publica nada en GitHub (comentarios en tickets, issues nuevos, listas) sin
-  que el usuario lo pida; lo que concluya lo propone y espera el OK. La única
-  escritura que prevé es sumar un repo a **Descartados**, y solo con su
-  confirmación explícita.
-- No certifica que el código de un repo sea seguro. En la recomendación solo lee
-  descripción y README; en el modo referencia lee código y señala riesgos
-  visibles, como observaciones sin garantía.
+- No instala nada global, no desinstala nada ni edita archivos del repo del
+  usuario o la documentación de los dotfiles.
+- La única escritura en GitHub que prevé es **Descartados**; cualquier otra
+  (comentarios, issues), solo si el usuario la pide.
+- No certifica que el código de un repo sea seguro: señala los riesgos visibles.

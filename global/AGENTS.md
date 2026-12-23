@@ -87,6 +87,10 @@ Lo que aparezca además va al backlog, no a este ticket. Y además:
   comprobar el hallazgo antes de corregirlo; si está mal, descartarlo y decir
   por qué en el informe final. Esto no habilita a saltear una revisión ni un
   permiso.
+- Tope de dos rondas (una ronda = todas las revisiones del paso 2 más su
+  corrección): si la segunda todavía trae bloqueantes, nuevos o repetidos, no
+  empezar una tercera; preguntarle al usuario si el enfoque sirve, con qué falló
+  en cada una. No se cierra el ticket con un bloqueante abierto.
 - Lo que se pueda decidir con estas reglas ya viene decidido y contado, no
   preguntado.
 - Se decide solo:

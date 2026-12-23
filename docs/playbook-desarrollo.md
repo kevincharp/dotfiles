@@ -49,7 +49,8 @@ fin de semana.
 - **Refactor:** solo si algo se repite 3 veces y con los tests en verde, en un
   commit aparte. Nunca mezclado con una funcionalidad.
 - **Optimización:** solo con una medición que muestre el problema.
-- **Pulido:** máximo 2 rondas por ticket; a la tercera se commitea y se sigue.
+- **Pulido** (sin bloqueantes abiertos): máximo 2 rondas por ticket; a la tercera
+  se commitea y se sigue.
 - **Especificaciones y planes de trabajo:** archivos `*.local.md`, descartables;
   no se commitean ni van a `docs/`. Un proyecto chico no los lleva: si una skill
   de planificación propone uno, se le dice que no.

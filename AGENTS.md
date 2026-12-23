@@ -102,7 +102,9 @@ regla nueva de área va a su archivo, no acá.
 
 ## Verificación
 
-- `bash .claude/verify.sh`: sintaxis de los shells y `test-bootstrap.sh` (lo
-  corre el hook Stop al cerrar cada turno).
+- `bash .claude/verify.sh`: sintaxis de los shells y `test-bootstrap.sh`. En
+  Claude Code lo corre el hook Stop al cerrar cada turno y esa es la validación
+  final: a mano, solo antes de un commit. Sin ese hook (opencode, Codex), a mano
+  también al final.
 - CI: `gitleaks` sobre todo el historial (el repo es público) y
   `test-bootstrap.sh --repo`. Avisa después del push, no lo frena.

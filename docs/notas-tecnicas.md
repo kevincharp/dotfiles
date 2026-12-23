@@ -227,8 +227,9 @@ warnings de validación salen con `claude --debug` (líneas `[keybindings]`).
   código propio con tus permisos y no se re-auditan solos (`watch`) van con
   `false` explícito; `plugin-updates.sh` avisa cuando tienen versión nueva.
 - `claude plugin marketplace update [nombre]` refresca el índice;
-  `claude plugin update <plugin>` actualiza el código, de a uno: no existe un
-  "update all" de plugins.
+  `claude plugin update <plugin> --scope user` actualiza el código, de a uno: no
+  existe un "update all" de plugins. Sin `--scope`, desde un proyecto que también
+  lo tiene instalado se actualiza solo esa copia.
 - **Trampa: el update compara el string `version`, no el commit.** Sin
   `version` en el manifest, Claude Code usa el sha corto y cada commit upstream
   es una versión nueva (agarra siempre). Con `version` fija, no actualiza hasta

@@ -1181,6 +1181,7 @@ if has_cmd jq && [[ -f "$_upd" ]]; then
     # La consulta corre en segundo plano: esperar el caché.
     for _i in $(seq 50); do [[ -s "$_cfg/plugins/.updates-check" ]] && break; sleep 0.1; done
     _uexpect "$(_upd_run)" "1.0.0 → 2.0.0" "con versión nueva debía avisar"
+    _uexpect "$(_upd_run)" "demo@mk --scope user" "el comando debía llevar el alcance"
     _upd_installed 2.0.0
     _out=$(_upd_run)
     [[ "$_out" == rc=0 ]] || { test_fail "hook de updates" "al día debía callar (salió: $_out)"; _upd_fail=1; }

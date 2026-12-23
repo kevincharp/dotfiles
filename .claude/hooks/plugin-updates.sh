@@ -14,9 +14,9 @@ cache="$plugins_dir/.updates-check"
 # El jq nativo de Windows escribe CRLF en Git Bash.
 jqr() { jq -r "$@" | tr -d '\r'; }
 
-# Versión instalada: la de alcance user si hay varias.
-installed_version() {
-    jqr --arg id "$1" '.plugins[$id] // [] | (map(select(.scope == "user"))[0] // .[0]) | .version // empty' "$installed"
+# Un campo (version, scope) de la instalación: la de alcance user si hay varias.
+installed_field() {
+    jqr --arg id "$1" --arg f "$2" '.plugins[$id] // [] | (map(select(.scope == "user"))[0] // .[0]) | .[$f] // empty' "$installed"
 }
 
 refresh() {
@@ -61,10 +61,10 @@ fi
 # Se compara contra lo instalado en cada sesión: tras actualizar, el aviso se va.
 notes=""
 while IFS=$'\t' read -r id marketplace latest; do
-    current=$(installed_version "$id")
+    current=$(installed_field "$id" version)
     [ -n "$current" ] && [ "$current" != "$latest" ] || continue
     notes="$notes
-- $id: $current → $latest (claude plugin marketplace update $marketplace && claude plugin update $id)"
+- $id: $current → $latest (claude plugin marketplace update $marketplace && claude plugin update $id --scope $(installed_field "$id" scope))"
 done < <(tail -n +2 "$cache" 2>/dev/null | tr -d '\r')
 [ -n "$notes" ] || exit 0
 jq -n --arg m "Plugins con actualización automática apagada que tienen versión nueva; revisá qué cambió antes de actualizar:$notes" '{systemMessage: $m}'

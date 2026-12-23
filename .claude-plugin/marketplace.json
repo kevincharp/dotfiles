@@ -63,7 +63,7 @@
     {
       "name": "alinear-proyecto",
       "source": "./claude-skills/alinear-proyecto",
-      "description": "Compara el proyecto actual contra las convenciones vigentes del harness, muestra las diferencias por riesgo y aplica las que elija el usuario, en una rama y con verificacion. Se invoca con /alinear-proyecto.",
+      "description": "Compara el proyecto actual contra las convenciones vigentes del harness, muestra las diferencias por riesgo y aplica las que elija el usuario, en main local, sin PR y con verificacion. Se invoca con /alinear-proyecto.",
       "keywords": ["harness", "convenciones", "plantillas"],
       "category": "development"
     },

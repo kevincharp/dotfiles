@@ -1197,7 +1197,7 @@ if has_cmd jq && [[ -f "$_upd" ]]; then
     _res_run() { printf '{"session_id":"%s","cwd":"%s"}' "$1" "$2" | CLAUDE_CONFIG_DIR="$_cfg" CLAUDE_PROJECT_DIR="${3:-}" CLAUDE_CODE_USE_BEDROCK="${4:-}" bash "$_repo_root/.claude/hooks/check-resume-folder.sh" 2>&1 | jq -r .systemMessage; }
     _res_fail=0
     _out=$(_res_run s1 /x/otra)
-    [[ "$_out" == *'cd /x/.dot\ files && claude --resume s1' ]] || { test_fail "aviso al retomar" "desde otra carpeta debía dar el comando (salió: $_out)"; _res_fail=1; }
+    [[ "$_out" == *'/cd /x/.dot files o, '*'cd /x/.dot\ files && claude --resume s1' ]] || { test_fail "aviso al retomar" "desde otra carpeta debía dar /cd y el comando (salió: $_out)"; _res_fail=1; }
     _out=$(_res_run s1 /x/otra "" 1)
     [[ "$_out" == *'&& claude-smg --resume s1' ]] || { test_fail "aviso al retomar" "con la cuenta del trabajo debía sugerir claude-smg (salió: $_out)"; _res_fail=1; }
     # En su carpeta, con el cwd en una subcarpeta, sin historial, y con un nombre guardado que no coincide.

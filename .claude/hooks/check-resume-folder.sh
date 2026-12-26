@@ -26,6 +26,6 @@ done
 launcher=claude
 [ "${CLAUDE_CODE_USE_BEDROCK:-}" = 1 ] && launcher=claude-smg
 printf -v command 'cd %q && %s --resume %q' "$origin" "$launcher" "$session_id"
-jq -n --arg user "Esta sesión es de $origin y la abriste en $folder: usa las reglas, la memoria y los paneles de esta última. Para abrirla en su carpeta, salí y corré: $command" \
+jq -n --arg user "Esta sesión es de $origin y la abriste en $folder: usa las reglas, la memoria y los paneles de esta última. Para pasarla a su carpeta escribí /cd $origin o, si no, salí y corré: $command" \
     --arg agent "La sesión se retomó en $folder, pero su historial es de $origin. Antes de editar, commitear o validar, confirmá en qué repo va el cambio y usá rutas completas." \
     '{systemMessage: $user, hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $agent}}'

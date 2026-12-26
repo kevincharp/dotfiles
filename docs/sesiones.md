@@ -25,8 +25,8 @@ cualquier sesión que coordina subagentes.
   sigue siendo la que recibe los mensajes.
 - **Retomar desde la carpeta del proyecto:** `claude --resume <id>` abre la
   sesión donde esté parada la terminal, y de ahí salen las reglas, la memoria,
-  los paneles y la validación. Si no coincide, un hook avisa y da el comando
-  correcto.
+  los paneles y la validación. Si no coincide, un hook avisa y da el
+  `/cd <carpeta>` que la pasa a la suya sin salir.
 
 ## Cambios al harness
 

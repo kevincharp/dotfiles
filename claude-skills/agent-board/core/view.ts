@@ -147,7 +147,7 @@ export function view(b: Board, where: Place, act: BoardActions, { now, columns }
     )
   const kpi = (emoji: string, label: string, n: number, color: string) =>
     box(
-      { key: label, flexDirection: 'column', borderStyle: 'round', borderColor: color, paddingX: 1, marginRight: 1 },
+      { key: label, flexDirection: 'column', flexShrink: 0, borderStyle: 'round', borderColor: color, paddingX: 1, marginRight: 1 },
       text({ color, bold: true }, emoji, ' ', String(n)),
       text({ color, dimColor: true }, label),
     )
@@ -218,7 +218,7 @@ export function view(b: Board, where: Place, act: BoardActions, { now, columns }
         where.branch && text({ color: '#8b949e' }, text({ dimColor: true }, ' | '), '🌿 ', where.branch),
       ),
       box(
-        {},
+        { flexWrap: 'wrap' },
         kpi('🏃', 'running', running.length, RUNNING_COLOR),
         kpi('✅', 'finished', finished.length - failed, '#3fb950'),
         kpi('❌', 'failed', failed, '#f85149'),

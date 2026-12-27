@@ -39,6 +39,8 @@ function hostOf($: EngineInterface): Host {
       await $.prompt.submit({ text })
     },
     focus: async key => {
+      // Un clic en un botón no le da el teclado al panel, y sin eso el foco no se mueve.
+      await $.ui.open({ id: PANE, title: 'Files', focus: true })
       await $.ui.focus({ requestId: PANE, key })
     },
     files: () => read($, files),

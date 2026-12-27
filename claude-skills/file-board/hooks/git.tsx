@@ -7,7 +7,7 @@ import { GIT_INITIAL } from '../core/shared'
 
 export const PANE = 'file-board'
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
-export const GIT_SHAPE = 'git-10'
+export const GIT_SHAPE = 'git-11'
 const git = atom({ plugin: 'file-board', key: 'git' } as const, GIT_INITIAL, { shape: GIT_SHAPE })
 
 // Espejo de `git.isCreatingBranch` que escribe el dibujo, para leerlo en `ui.key` sin llamar a `$`.

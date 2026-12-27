@@ -19,37 +19,49 @@ const CLOSED = { confirm: '' as const, deleteTarget: '', deleteScope: '' as cons
 const branchOf = (head: string) => (head.replace(/^## /, '').split('...')[0] ?? '').replace(/^No commits yet on /, '')
 const firstLine = (text: string) => plain(text.trim()).split('\n')[0] ?? ''
 
+// Con -z las rutas van tal cual (sin comillas ni escapes), separadas por NUL.
+const STATUS = ['status', '--porcelain=v1', '-b', '-z']
+type StatusEntry = { x: string; y: string; path: string; from?: string }
+
+// La primera línea es la rama. Un renombre o copia ocupa dos campos: la ruta nueva y la anterior.
+function parseStatus(stdout: string) {
+  const [head = '', ...fields] = stdout.split('\0')
+  const entries: StatusEntry[] = []
+  for (let i = 0; i < fields.length; i++) {
+    const field = fields[i]
+    if (!field) continue
+    const [x = ' ', y = ' '] = field
+    entries.push({ x, y, path: field.slice(3), ...(/[RC]/.test(x + y) ? { from: fields[++i] } : {}) })
+  }
+  return { head, entries }
+}
+
 export async function refreshGit(host: Host) {
   const f = await host.files()
   if (!f.root) return
-  // quotePath=false: sin eso git escapa las tildes (`t\303\251cnicas.md`).
-  const st = await host.run(['git', '--no-optional-locks', '-C', f.root, '-c', 'core.quotePath=false', 'status', '--porcelain=v1', '-b'])
+  const st = await host.run(['git', '--no-optional-locks', '-C', f.root, ...STATUS])
   if (st.exitCode !== 0) {
     await host.updateFiles(prev => ({ ...prev, isRepo: false, branch: '', dirty: [] }))
     return
   }
-  const [head = '', ...lines] = st.stdout.split('\n')
+  const { head, entries: all } = parseStatus(st.stdout)
   const branch = branchOf(head)
   const ahead = Number(/ahead (\d+)/.exec(head)?.[1] ?? 0)
   const behind = Number(/behind (\d+)/.exec(head)?.[1] ?? 0)
-  const dirty = lines
-    .filter(Boolean)
-    .map(l => l.slice(3).split(' -> ').pop()!.replace(/^"|"$/g, ''))
-    .filter(p => p.startsWith(f.repoPrefix))
-    .map(p => p.slice(f.repoPrefix.length))
+  const entries = all.filter(e => e.path.startsWith(f.repoPrefix)).map(e => ({ ...e, path: e.path.slice(f.repoPrefix.length) }))
+  const dirty = entries.map(e => e.path)
   // XY de `status --porcelain`: X es el stage, Y el árbol de trabajo; `??` es archivo nuevo.
-  const entries = lines
-    .filter(Boolean)
-    .map(l => ({ x: l[0] ?? ' ', y: l[1] ?? ' ', path: l.slice(3).split(' -> ').pop()!.replace(/^"|"$/g, '') }))
-    .filter(e => e.path.startsWith(f.repoPrefix))
-    .map(e => ({ ...e, path: e.path.slice(f.repoPrefix.length) }))
   const staged = entries.filter(e => e.x !== ' ' && e.x !== '?').map(e => e.path)
   const unstaged = entries.filter(e => e.y !== ' ' || e.x === '?').map(e => e.path)
+  // La ruta anterior va relativa a la carpeta del panel, y puede estar fuera de ella.
+  const toRoot = '../'.repeat(f.repoPrefix.split('/').length - 1)
+  const renames = entries.flatMap(e => (e.x === 'R' && e.from ? [{ path: e.path, from: `${toRoot}${e.from}` }] : []))
   // Una confirmación pedida para otra raíz o rama se cierra sola: el sí haría otra cosa que la pregunta.
   await host.updateGit(prev => ({
     ...prev,
     staged,
     unstaged,
+    renames,
     ...(prev.confirm && (prev.confirmRoot !== f.root || prev.confirmBranch !== branch) ? CLOSED : {}),
   }))
   await host.updateFiles(prev => ({
@@ -93,8 +105,8 @@ export async function loadGitLog(host: Host) {
 
 export async function loadAllFiles(host: Host) {
   const f = await host.files()
-  const ls = await host.run(['git', '-C', f.root, '-c', 'core.quotePath=false', 'ls-files', '--cached', '--others', '--exclude-standard'])
-  const allFiles = ls.exitCode === 0 ? ls.stdout.split('\n').filter(Boolean).slice(0, 20_000) : []
+  const ls = await host.run(['git', '-C', f.root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'])
+  const allFiles = ls.exitCode === 0 ? ls.stdout.split('\0').filter(Boolean).slice(0, 20_000) : []
   await host.updateFiles(prev => ({ ...prev, allFiles }))
 }
 
@@ -168,7 +180,7 @@ async function checkCommit(host: Host, git: RunGit, branch: string, repoPrefix: 
   // Si falla el git que corre adentro, sale con 0 y solo lo dice por stderr.
   else if (scan.exitCode !== 0 || scan.stderr.trim()) throw new Error(`gitleaks could not scan the staged changes: ${firstLine(scan.stderr)}`)
   if ((await read(['write-tree'])) !== tree) throw new Error('the staged changes changed during the scan. Try again.')
-  const current = branchOf((await read(['--no-optional-locks', 'status', '--porcelain=v1', '-b'])).split('\n')[0] ?? '')
+  const current = branchOf(parseStatus(await read(['--no-optional-locks', ...STATUS])).head)
   if (current !== branch) throw new Error(`the repo is now on ${current}, not on ${branch}.`)
 }
 
@@ -302,6 +314,13 @@ async function deleteBranch(host: Host, name: string, scope: 'local' | 'remote' 
   })
 }
 
+// Una acción sobre un archivo: la ruta va literal (un `*` en el nombre no es un comodín), y un
+// renombre en stage lleva también la ruta anterior, para no partirlo en dos.
+async function onPath(host: Host, args: string[], path: string, isStaged: boolean) {
+  const from = isStaged ? (await host.git()).renames.find(r => r.path === path)?.from : undefined
+  return ['--literal-pathspecs', ...args, '--', path, ...(from ? [from] : [])]
+}
+
 async function showDiff(host: Host, path: string, isStaged: boolean) {
   const g = await host.git()
   const id = `${isStaged ? 's' : 'u'}:${path}`
@@ -311,7 +330,7 @@ async function showDiff(host: Host, path: string, isStaged: boolean) {
   }
   const { root } = await host.files()
   // Sin los programas de diff y textconv que defina la config del repo.
-  const r = await gitIn(host, root, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', ...(isStaged ? ['--cached'] : []), '--', path]).catch(() => undefined)
+  const r = await gitIn(host, root, await onPath(host, ['diff', '--no-color', '--no-ext-diff', '--no-textconv', ...(isStaged ? ['--cached'] : [])], path, isStaged)).catch(() => undefined)
   const lines = plain(r?.stdout ?? '').split('\n')
   const diff = lines.length > 1 ? lines.slice(0, MAX_DIFF_LINES).join('\n') + (lines.length > MAX_DIFF_LINES ? '\n…' : '') : '(new file or no changes to show)'
   await host.updateGit(prev => ({ ...prev, diffFor: id, diff }))
@@ -412,8 +431,8 @@ export function gitActions(host: Host) {
       const now = await host.now()
       await set(prev => (now - prev.confirmAt >= DOUBLE_CLICK_MS ? { ...prev, ...CLOSED } : prev))
     },
-    stage: (path: string) => runGitAction(host, 'stage', ['add', '--', path]),
-    unstage: (path: string) => runGitAction(host, 'unstage', ['restore', '--staged', '--', path]),
+    stage: async (path: string) => runGitAction(host, 'stage', await onPath(host, ['add'], path, false)),
+    unstage: async (path: string) => runGitAction(host, 'unstage', await onPath(host, ['restore', '--staged'], path, true)),
     diff: (path: string, isStaged: boolean) => showDiff(host, path, isStaged),
     typeMessage: (value: string) => set(prev => ({ ...prev, message: value })),
     commit: () => commitStaged(host),

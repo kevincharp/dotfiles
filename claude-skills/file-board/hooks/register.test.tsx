@@ -15,7 +15,7 @@ const entry = (name: string, kind: 'file' | 'dir') => ({ name, kind, size: 120, 
 
 test('sigue lo que Claude lee, edita y commitea', async ($, on) => {
   const clock = mock.clock(on)
-  let status = '## main...origin/main\n'
+  let status = '## main...origin/main\0'
   on('command.register', () => ({ value: { command: 'files-board' } }))
   on('ui.panes', () => ({ value: [] }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -48,14 +48,14 @@ test('sigue lo que Claude lee, edita y commitea', async ($, on) => {
   expect(await ui.find({ type: 'Button', key: 'dir:src' })).toBeTruthy()
   await ui.unmount()
 
-  status = '## main...origin/main\n M src/app.ts\n'
+  status = '## main...origin/main\0 M src/app.ts\0'
   await callTool({ tool: 'Edit', file_path: '/repo/src/app.ts', old_string: 'a', new_string: 'b' })
   await clock.advance(5000)
   ui = await $.ui.mount(PANE)
   expect((await ui.find({ type: 'Text', text: /uncommitted/ }))?.text).toBeTruthy()
   await ui.unmount()
 
-  status = '## main...origin/main [ahead 1]\n'
+  status = '## main...origin/main [ahead 1]\0'
   await callTool({ tool: 'Bash', command: 'git commit -m x' })
   ui = await $.ui.mount(PANE)
   expect((await ui.find({ type: 'Text', text: /committed/ }))?.text).toBeTruthy()
@@ -83,7 +83,7 @@ test('un archivo fuera del proyecto se muestra en la tarjeta pero no en la lista
 
 test('un archivo nuevo en una carpeta nueva pasa a commiteado tras el commit', async ($, on) => {
   mock.clock(on)
-  let status = '## main\n?? nuevo/\n'
+  let status = '## main\0?? nuevo/\0'
   on('command.register', () => ({ value: { command: 'files-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.list', () => ({ value: [] }))
@@ -102,7 +102,7 @@ test('un archivo nuevo en una carpeta nueva pasa a commiteado tras el commit', a
   expect((await ui.find({ type: 'Text', text: /uncommitted/ }))?.text).toBeTruthy()
   await ui.unmount()
 
-  status = '## main\n'
+  status = '## main\0'
   await callTool({ tool: 'Bash', command: 'git commit -m x' })
   ui = await $.ui.mount(PANE)
   expect((await ui.find({ type: 'Text', text: /committed/ }))?.text).toBeTruthy()
@@ -120,7 +120,7 @@ test('la sección GIT separa stage y cambios, y push pide confirmación', async 
   on('process.run', (_, e) => {
     runs.push([...e.argv])
     // Con upstream, el push va a su remoto y su rama (for-each-ref).
-    const stdout = e.argv.includes('status') ? '## main...origin/main [ahead 1]\nM  a.ts\n M b.ts\n?? c.ts\n' : e.argv.includes('for-each-ref') ? 'origin\trefs/heads/main\n' : ''
+    const stdout = e.argv.includes('status') ? '## main...origin/main [ahead 1]\0M  a.ts\0 M b.ts\0?? c.ts\0' : e.argv.includes('for-each-ref') ? 'origin\trefs/heads/main\n' : ''
     return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
 
@@ -155,7 +155,7 @@ test('el commit usa el mensaje escrito y sin mensaje no corre', async ($, on) =>
   on('ui.toast', () => ({ value: undefined }) as never)
   on('process.run', (_, e) => {
     runs.push([...e.argv])
-    const stdout = e.argv.includes('status') ? '## main...origin/main\nM  a.ts\n' : e.argv.includes('--show-toplevel') ? '/repo\n' : ''
+    const stdout = e.argv.includes('status') ? '## main...origin/main\0M  a.ts\0' : e.argv.includes('--show-toplevel') ? '/repo\n' : ''
     return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
 
@@ -186,7 +186,7 @@ test('fetch, pull, push sin upstream y cambio de rama corren el git correcto', a
   on('process.run', (_, e) => {
     runs.push([...e.argv])
     let stdout = ''
-    if (e.argv.includes('status')) stdout = '## main\n'
+    if (e.argv.includes('status')) stdout = '## main\0'
     if (e.argv.includes('branch')) stdout = 'main\nfeat/x\n'
     const exitCode = e.argv.includes('@{u}') || (fails && e.argv.includes('fetch')) ? 128 : 0
     return { value: { exitCode, stdout, stderr: exitCode ? 'fatal: boom' : '', isStdoutTruncated: false, isStderrTruncated: false } }
@@ -260,7 +260,7 @@ test('crear rama usa switch -c con el nombre escrito y rechaza nombres vacíos o
   on('ui.toast', () => ({ value: undefined }) as never)
   on('process.run', (_, e) => {
     runs.push([...e.argv])
-    return { value: { exitCode: 0, stdout: e.argv.includes('status') ? '## main\n' : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+    return { value: { exitCode: 0, stdout: e.argv.includes('status') ? '## main\0' : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
 
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
@@ -293,7 +293,7 @@ test('el commit no corre si gitleaks encuentra un secreto', async ($, on) => {
   on('process.run', (_, e) => {
     runs.push([...e.argv])
     const exitCode = e.argv[0] === 'gitleaks' ? 3 : 0
-    const stdout = e.argv.includes('status') ? '## main\nM  a.ts\n' : e.argv.includes('--show-toplevel') ? '/repo\n' : ''
+    const stdout = e.argv.includes('status') ? '## main\0M  a.ts\0' : e.argv.includes('--show-toplevel') ? '/repo\n' : ''
     return { value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
 
@@ -321,7 +321,7 @@ test('borrar ramas: pide confirmar lo que no está en la rama por defecto, usa r
     runs.push(a)
     let stdout = ''
     let exitCode = 0
-    if (a.includes('status')) stdout = '## dev\n'
+    if (a.includes('status')) stdout = '## dev\0'
     else if (a.includes('symbolic-ref')) stdout = 'origin/trunk\n'
     else if (a.includes('-r')) stdout = 'origin/HEAD\norigin/trunk\norigin/feat/x\norigin/old\n'
     else if (a.includes('--format=%(refname:short)')) stdout = 'Main\ntrunk\ndev\nfeat/x\nsolo-local\n'
@@ -401,7 +401,7 @@ test('push y pull no corren si la rama cambió desde la pregunta, y el sondeo ci
   on('ui.panes', () => ({ value: [] }))
   const runs: string[][] = []
   const toasts: string[] = []
-  let status = '## main...origin/main [ahead 1]\n'
+  let status = '## main...origin/main [ahead 1]\0'
   on('command.register', () => ({ value: { command: 'files-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.list', () => ({ value: [] }))
@@ -424,7 +424,7 @@ test('push y pull no corren si la rama cambió desde la pregunta, y el sondeo ci
 
   // Otra terminal cambia de rama entre la pregunta y el sí: no pushea nada.
   await ui.press({ key: 'git-push-btn' })
-  status = '## feat/x...origin/feat/x [ahead 1]\n'
+  status = '## feat/x...origin/feat/x [ahead 1]\0'
   runs.length = 0
   await clock.advance(READ_MS)
   await ui.press({ key: 'git-yes' })
@@ -433,7 +433,7 @@ test('push y pull no corren si la rama cambió desde la pregunta, y el sondeo ci
   expect(toasts.some(t => /changed/.test(t))).toBe(true)
 
   await ui.press({ key: 'git-pull-btn' })
-  status = '## main...origin/main\n'
+  status = '## main...origin/main\0'
   runs.length = 0
   await clock.advance(READ_MS)
   await ui.press({ key: 'git-yes' })
@@ -442,7 +442,7 @@ test('push y pull no corren si la rama cambió desde la pregunta, y el sondeo ci
   // Si el estado se relee antes del sí, la confirmación se cierra sola.
   await ui.press({ key: 'git-push-btn' })
   expect((await ui.find({ type: 'Text', text: /Push main\?/ }))?.text).toBeTruthy()
-  status = '## feat/x\n'
+  status = '## feat/x\0'
   await callTool({ tool: 'Bash', command: 'git switch feat/x' })
   expect(await ui.find({ type: 'Button', key: 'git-yes' })).toBeFalsy()
   await ui.unmount()
@@ -504,7 +504,7 @@ const refusedPushes: { name: string; upstream: Answer; remote?: string; says: st
 ]
 for (const { name, upstream, remote = '', says } of refusedPushes) {
   test(`no pushea y avisa: ${name}`, async ($, on) => {
-    const repo = fakeRepo(on, a => (a.includes('status') ? '## main\n' : a.includes('for-each-ref') ? upstream : a.includes('config') ? remote : undefined))
+    const repo = fakeRepo(on, a => (a.includes('status') ? '## main\0' : a.includes('for-each-ref') ? upstream : a.includes('config') ? remote : undefined))
     await $.session.start(START)
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'git-toggle' })
@@ -524,7 +524,7 @@ const allowedPushes = [
 ]
 for (const { branch, upstream, args } of allowedPushes) {
   test(`el push nombra con refs completas la rama confirmada: ${args.join(' ')}`, async ($, on) => {
-    const repo = fakeRepo(on, a => (a.includes('status') ? `## ${branch}\n` : a.includes('for-each-ref') ? upstream : undefined))
+    const repo = fakeRepo(on, a => (a.includes('status') ? `## ${branch}\0` : a.includes('for-each-ref') ? upstream : undefined))
     await $.session.start(START)
     const ui = await $.ui.mount(PANE)
     await ui.press({ key: 'git-toggle' })
@@ -539,7 +539,7 @@ for (const { branch, upstream, args } of allowedPushes) {
 
 // Las respuestas de un commit que sale bien, con el panel en `/repo`.
 const committing = (a: string[]): Answer | undefined =>
-  a.includes('status') ? '## main\nM  a.ts\n' : a.includes('--show-toplevel') ? '/repo\n' : a.includes('write-tree') ? 'tree1\n' : undefined
+  a.includes('status') ? '## main\0M  a.ts\0' : a.includes('--show-toplevel') ? '/repo\n' : a.includes('write-tree') ? 'tree1\n' : undefined
 
 test('un /cd durante el análisis no cambia el repo del commit', async ($, on) => {
   const repo = fakeRepo(on, async a => {
@@ -560,7 +560,7 @@ test('un /cd durante el análisis no cambia el repo del commit', async ($, on) =
 test('un /cd en medio de un borrado no cambia el repo del borrado remoto', async ($, on) => {
   const repo = fakeRepo(on, async a => {
     if (a.includes('-D')) await repo.cd('/otro')
-    if (a.includes('status')) return '## main\n'
+    if (a.includes('status')) return '## main\0'
     if (a.includes('-r')) return 'origin/main\norigin/old\n'
     if (a.includes('--format=%(refname:short)')) return 'main\nold\n'
     return a.includes('--verify') ? 'abc123\n' : undefined
@@ -579,9 +579,9 @@ test('un /cd en medio de un borrado no cambia el repo del borrado remoto', async
 })
 
 const blockedCommits: { name: string; answer: (a: string[], isScanned: boolean) => Answer | undefined; says: RegExp }[] = [
-  { name: 'la rama cambió durante el análisis', answer: (a, isScanned) => (a.includes('status') && isScanned ? '## otra\nM  a.ts\n' : undefined), says: /otra/ },
+  { name: 'la rama cambió durante el análisis', answer: (a, isScanned) => (a.includes('status') && isScanned ? '## otra\0M  a.ts\0' : undefined), says: /otra/ },
   { name: 'el stage cambió durante el análisis', answer: (a, isScanned) => (a.includes('write-tree') && isScanned ? 'tree2\n' : undefined), says: /changed during the scan/ },
-  { name: 'hay archivos en stage fuera de la carpeta', answer: a => (a.includes('--show-prefix') ? 'sub/\n' : a.includes('status') ? '## main\nM  sub/a.ts\nM  b.ts\n' : a.includes('--name-only') ? 'sub/a.ts\0b.ts\0' : undefined), says: /outside this folder/ },
+  { name: 'hay archivos en stage fuera de la carpeta', answer: a => (a.includes('--show-prefix') ? 'sub/\n' : a.includes('status') ? '## main\0M  sub/a.ts\0M  b.ts\0' : a.includes('--name-only') ? 'sub/a.ts\0b.ts\0' : undefined), says: /outside this folder/ },
   { name: 'no se encuentra la raíz del repo', answer: a => (a.includes('--show-toplevel') ? { exitCode: 128, stderr: 'fatal: boom' } : undefined), says: /boom/ },
 ]
 for (const { name, answer, says } of blockedCommits) {
@@ -609,7 +609,7 @@ test('en una subcarpeta, gitleaks analiza desde la raíz del repo y otro commit 
     if (a[0] === 'gitleaks') await duringScan()
     if (a.includes('--show-prefix')) return 'sub/\n'
     if (a.includes('--name-only')) return 'sub/a.ts\0'
-    return a.includes('--show-toplevel') ? '/top\n' : a.includes('status') ? '## main\nM  sub/a.ts\n' : committing(a)
+    return a.includes('--show-toplevel') ? '/top\n' : a.includes('status') ? '## main\0M  sub/a.ts\0' : committing(a)
   })
   await $.session.start(START)
   const ui = await $.ui.mount(PANE)
@@ -654,7 +654,7 @@ for (const { name, scan, isOnPath = false, commits, says } of scans) {
 
 test('un doble clic no contesta la confirmación que acaba de aparecer', async ($, on) => {
   const repo = fakeRepo(on, a => {
-    if (a.includes('status')) return '## main\n'
+    if (a.includes('status')) return '## main\0'
     if (a.includes('-r')) return 'origin/main\n'
     if (a.includes('--format=%(refname:short)')) return 'main\nold\n'
     return a.includes('--is-ancestor') ? { exitCode: 1 } : undefined
@@ -680,7 +680,7 @@ test('un doble clic no contesta la confirmación que acaba de aparecer', async (
 })
 
 test('un doble clic en Yes pushea una vez y no avisa nada más', async ($, on) => {
-  const repo = fakeRepo(on, a => (a.includes('status') ? '## main\n' : undefined))
+  const repo = fakeRepo(on, a => (a.includes('status') ? '## main\0' : undefined))
   await $.session.start(START)
   const ui = await $.ui.mount(PANE)
   await ui.press({ key: 'git-toggle' })
@@ -694,7 +694,7 @@ test('un doble clic en Yes pushea una vez y no avisa nada más', async ($, on) =
 })
 
 test('tras un /cd con el panel abierto se carga la carpeta nueva y el push vuelve a andar', async ($, on) => {
-  const repo = fakeRepo(on, a => (a.includes('status') ? '## main\n' : undefined))
+  const repo = fakeRepo(on, a => (a.includes('status') ? '## main\0' : undefined))
   await $.session.start(START)
   await $.command.run({ command: 'files-board' } as never)
   await repo.clock.advance(200)
@@ -712,7 +712,7 @@ test('un botón avisa si git no responde', async ($, on) => {
   let isHung = false
   const repo = fakeRepo(on, a => {
     if (isHung) return { deny: 'aborted: still running after 30000ms' }
-    return a.includes('status') ? '## main\n' : undefined
+    return a.includes('status') ? '## main\0' : undefined
   })
   await $.session.start(START)
   const ui = await $.ui.mount(PANE)
@@ -727,7 +727,7 @@ test('un botón avisa si git no responde', async ($, on) => {
 })
 
 test('el diff no corre programas que defina el repo', async ($, on) => {
-  const repo = fakeRepo(on, a => (a.includes('status') ? '## main\n M b.ts\n' : undefined))
+  const repo = fakeRepo(on, a => (a.includes('status') ? '## main\0 M b.ts\0' : undefined))
   await $.session.start(START)
   const ui = await $.ui.mount(PANE)
   await ui.press({ key: 'git-toggle' })
@@ -736,11 +736,27 @@ test('el diff no corre programas que defina el repo', async ($, on) => {
   await ui.unmount()
 })
 
+test('un renombre en stage se saca con sus dos rutas, y los nombres raros van literales', async ($, on) => {
+  const status = '## main\0R  sub/nuevo.ts\0viejo.ts\0 M sub/a -> b.ts\0?? sub/con\ttab*.ts\0'
+  const repo = fakeRepo(on, a => (a.includes('status') ? status : a.includes('--show-prefix') ? 'sub/\n' : undefined))
+  await $.session.start(START)
+  const ui = await $.ui.mount(PANE)
+  await ui.press({ key: 'git-toggle' })
+  await ui.press({ key: 'unstage:nuevo.ts' })
+  await ui.press({ key: 'stage:a -> b.ts' })
+  await ui.press({ key: 'stage:con\ttab*.ts' })
+  // La ruta anterior quedó fuera de la carpeta del panel.
+  expect(repo.ran('restore').map(r => r.argv.slice(-3))).toEqual([['--', 'nuevo.ts', '../viejo.ts']])
+  expect(repo.ran('add', '--literal-pathspecs').map(r => r.argv.at(-1))).toEqual(['a -> b.ts', 'con\ttab*.ts'])
+  expect((await ui.find({ type: 'Button', key: 'diff:u:con\ttab*.ts' })) as unknown as { props: { label: string } }).toMatchObject({ props: { label: '🔷 con?tab*.ts' } })
+  await ui.unmount()
+})
+
 test('borrar una rama no corre si la rama actual cambió desde la pregunta', async ($, on) => {
   const clock = mock.clock(on)
   on('ui.panes', () => ({ value: [] }))
   const runs: string[][] = []
-  let status = '## main\n'
+  let status = '## main\0'
   on('command.register', () => ({ value: { command: 'files-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('fs.list', () => ({ value: [] }))
@@ -762,7 +778,7 @@ test('borrar una rama no corre si la rama actual cambió desde la pregunta', asy
   await ui.press({ key: 'git-fetch-btn' })
   await ui.press({ key: 'git-branch-btn' })
   await ui.press({ key: 'delete:old' })
-  status = '## dev\n'
+  status = '## dev\0'
   runs.length = 0
   await clock.advance(READ_MS)
   await ui.press({ key: 'git-yes' })

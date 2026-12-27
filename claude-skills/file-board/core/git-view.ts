@@ -2,7 +2,7 @@
 import type { Files, GitView } from '../types'
 import { isProtectedBranch } from './git'
 import type { GitActions } from './git'
-import { CLEAN, iconOf } from './shared'
+import { CLEAN, iconOf, shownName } from './shared'
 import { box, button, input, text } from './tree'
 import type { ViewNode } from './tree'
 
@@ -11,12 +11,12 @@ const GIT = '#f0883e'
 export function gitSection(f: Files, g: GitView, act: GitActions): ViewNode | false {
   const gitButton = (key: string, emoji: string, label: string, color: string, onPress: () => unknown) =>
     box(
-      { key, flexDirection: 'column', borderStyle: 'round', borderColor: color, paddingX: 2, marginRight: 1 },
+      { key, flexDirection: 'column', flexShrink: 0, borderStyle: 'round', borderColor: color, paddingX: 2, marginRight: 1 },
       button({ key: `${key}-btn`, plain: true, onPress: g.busy ? () => undefined : onPress }, text({ color, bold: true }, g.busy ? '⏳' : emoji, ' ', label)),
     )
   const confirmButton = (key: string, label: string, color: string, onPress: () => unknown) =>
     box(
-      { key: `${key}-box`, borderStyle: 'round', borderColor: color, paddingX: 2, marginRight: 1 },
+      { key: `${key}-box`, flexShrink: 0, borderStyle: 'round', borderColor: color, paddingX: 2, marginRight: 1 },
       button({ key, plain: true, onPress }, text({ color, bold: true }, label)),
     )
   const isLocalTarget = g.branches.includes(g.deleteTarget)
@@ -43,7 +43,7 @@ export function gitSection(f: Files, g: GitView, act: GitActions): ViewNode | fa
   const gitRow = (path: string, isStaged: boolean) =>
     box(
       { key: `${isStaged ? 's' : 'u'}:${path}`, justifyContent: 'space-between', marginLeft: 1 },
-      button({ key: `diff:${isStaged ? 's' : 'u'}:${path}`, plain: true, label: `${iconOf(path)} ${path}`, onPress: () => act.diff(path, isStaged) }),
+      button({ key: `diff:${isStaged ? 's' : 'u'}:${path}`, plain: true, label: `${iconOf(path)} ${shownName(path)}`, onPress: () => act.diff(path, isStaged) }),
       button({
         key: `${isStaged ? 'unstage' : 'stage'}:${path}`,
         plain: true,
@@ -110,7 +110,7 @@ export function gitSection(f: Files, g: GitView, act: GitActions): ViewNode | fa
               ),
           ),
           box(
-            { marginTop: 1 },
+            { marginTop: 1, flexWrap: 'wrap' },
             gitButton('git-fetch', '🔄', 'Fetch', '#58a6ff', act.fetch),
             gitButton('git-pull', '⬇️', 'Pull', '#3fb950', act.askPull),
             gitButton('git-push', '⬆️', 'Push', '#a371f7', act.askPush),
@@ -120,7 +120,7 @@ export function gitSection(f: Files, g: GitView, act: GitActions): ViewNode | fa
               { flexDirection: 'column', borderStyle: 'round', borderColor: '#e3b341', paddingX: 1, marginTop: 1 },
               text({ color: '#e3b341', bold: true }, '⚠️ ', question),
               box(
-                {},
+                { flexWrap: 'wrap' },
                 ...(g.confirm === 'delete' && isLocalTarget
                   ? [
                       confirmButton('git-delete-local', '🌿 Local', CLEAN, () => act.deleteBranch(g.deleteTarget, 'local')),

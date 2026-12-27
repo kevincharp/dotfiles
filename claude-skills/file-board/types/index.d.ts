@@ -48,6 +48,8 @@ export type GitCommit = { hash: string; subject: string; when: string }
 export type GitView = {
   isOpen: boolean
   staged: string[]
+  // Los renombres en stage, con la ruta nueva y la anterior.
+  renames: { path: string; from: string }[]
   unstaged: string[]
   log: GitCommit[]
   branches: string[]

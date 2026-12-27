@@ -71,6 +71,7 @@ export const FILES_INITIAL: Files = {
 export const GIT_INITIAL: GitView = {
   isOpen: false,
   staged: [],
+  renames: [],
   unstaged: [],
   log: [],
   branches: [],
@@ -96,6 +97,9 @@ export const toPosix = (p: string) => p.replace(/\\/g, '/')
 
 // Texto que viene de git (diff, asuntos, errores) puede traer ESC u otros controles: se quitan antes de dibujarlo.
 export const plain = (text: string) => text.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '')
+
+// Un nombre de archivo en una sola línea: puede traer saltos, tabs o ESC, y se dibujan como `?`.
+export const shownName = (path: string) => path.replace(/[\x00-\x1f\x7f-\x9f]/g, '?')
 
 // Emoji por extensión.
 const FILE_ICONS: Record<string, string> = {

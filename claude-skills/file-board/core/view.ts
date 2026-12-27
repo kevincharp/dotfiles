@@ -5,7 +5,7 @@ import { LAUNCHABLE, SHIMMER_MS, baseOf, dirOf, isDirty, join } from './board'
 import type { FileActions } from './board'
 import type { GitActions } from './git'
 import { gitSection } from './git-view'
-import { CLEAN, iconOf } from './shared'
+import { CLEAN, iconOf, shownName } from './shared'
 import { box, button, input, text } from './tree'
 import type { ViewNode } from './tree'
 
@@ -48,7 +48,8 @@ export function view(f: Files, g: GitView, act: FileActions, git: GitActions, { 
   const isHot = (rel: string) =>
     !!f.now && f.now.verb !== 'search' && f.now.target === rel && (!f.now.isDone || clock - f.now.at < SHIMMER_MS)
   // Una franja clara de tres letras que cruza el nombre en el color de lo que hace.
-  const fileName = (rel: string, name: string, bold = false) => {
+  const fileName = (rel: string, rawName: string, bold = false) => {
+    const name = shownName(rawName)
     if (!isHot(rel)) return text({ color: nameColor(rel), bold }, name)
     const color = f.now?.verb === 'edit' ? EDIT : READ
     const pos = (Math.floor(clock / 60) % (name.length + 8)) - 4
@@ -63,7 +64,7 @@ export function view(f: Files, g: GitView, act: FileActions, git: GitActions, { 
   const committed = edits.filter(t => !isDirty(f, t.path) && f.seenDirty.includes(t.path)).length
   const kpi = (emoji: string, label: string, n: number, color: string) =>
     box(
-      { key: label, flexDirection: 'column', borderStyle: 'round', borderColor: color, paddingX: 1, marginRight: 1 },
+      { key: label, flexDirection: 'column', flexShrink: 0, borderStyle: 'round', borderColor: color, paddingX: 1, marginRight: 1 },
       text({ color, bold: true }, emoji, ' ', String(n)),
       text({ color, dimColor: true }, label),
     )
@@ -85,7 +86,7 @@ export function view(f: Files, g: GitView, act: FileActions, git: GitActions, { 
         ),
     ),
     box(
-      {},
+      { flexWrap: 'wrap' },
       kpi('✏️', 'edited', edits.length - committed, EDIT),
       kpi('👀', 'read', f.touched.length - edits.length, READ),
       kpi('✅', 'committed', committed, CLEAN),
@@ -111,9 +112,9 @@ export function view(f: Files, g: GitView, act: FileActions, git: GitActions, { 
               `${agent} `,
               f.now.isDone ? doneVerbs[f.now.verb] : `is ${verbs[f.now.verb]}`,
               ' ',
-              f.now.verb === 'search' ? `«${f.now.target}»` : baseOf(f.now.target),
+              f.now.verb === 'search' ? `«${f.now.target}»` : shownName(baseOf(f.now.target)),
             ),
-            f.now.verb !== 'search' && text({ dimColor: true, wrap: 'truncate-start' }, 'in ', dirOf(f.now.target) || '.'),
+            f.now.verb !== 'search' && text({ dimColor: true, wrap: 'truncate-start' }, 'in ', shownName(dirOf(f.now.target)) || '.'),
           ),
         )
       : text({ dimColor: true }, `${agent} has not touched any files in this session yet.`),
@@ -150,7 +151,7 @@ export function view(f: Files, g: GitView, act: FileActions, git: GitActions, { 
       ...recent.map(t =>
         box(
           { key: t.path, justifyContent: 'space-between' },
-          text({ wrap: 'truncate-end' }, extBadge(t.path), fileName(t.path, baseOf(t.path), true), text({ dimColor: true }, ' ', dirOf(t.path))),
+          text({ wrap: 'truncate-end' }, extBadge(t.path), fileName(t.path, baseOf(t.path), true), text({ dimColor: true }, ' ', shownName(dirOf(t.path)))),
           touchState(t),
         ),
       ),
@@ -168,7 +169,7 @@ export function view(f: Files, g: GitView, act: FileActions, git: GitActions, { 
       { key: `file-line:${rel}`, flexDirection: 'column' },
       button(
         { key: `file:${rel}`, plain: true, onPress: () => act.select(rel) },
-        text({ wrap: isResult ? 'truncate-start' : 'truncate-end' }, indent, extBadge(name), fileName(rel, name), isResult && text({ dimColor: true }, ' ', dirOf(rel))),
+        text({ wrap: isResult ? 'truncate-start' : 'truncate-end' }, indent, extBadge(name), fileName(rel, name), isResult && text({ dimColor: true }, ' ', shownName(dirOf(rel)))),
       ),
       f.selected === rel &&
         box(
@@ -193,7 +194,7 @@ export function view(f: Files, g: GitView, act: FileActions, git: GitActions, { 
         box(
           { key: rel, justifyContent: 'space-between' },
           entry.isDir
-            ? button({ key: `dir:${rel}`, plain: true, label: `${indent}${isOpen ? '▾ 📂' : '▸ 📁'} ${entry.name}`, onPress: () => act.toggleDir(rel, isOpen) })
+            ? button({ key: `dir:${rel}`, plain: true, label: `${indent}${isOpen ? '▾ 📂' : '▸ 📁'} ${shownName(entry.name)}`, onPress: () => act.toggleDir(rel, isOpen) })
             : fileLine(rel, entry.name, `${indent}  `, false),
           right(entry, rel),
         ),

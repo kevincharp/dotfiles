@@ -89,6 +89,13 @@
       "category": "productivity"
     },
     {
+      "name": "btw-tab",
+      "source": "./claude-skills/btw-tab",
+      "description": "Mod: titulo fijo (BTW, BTW 2) para las pestanas de /btw, que Claude Code nombra con las primeras palabras de la pregunta.",
+      "keywords": ["mod", "btw", "pestanas"],
+      "category": "productivity"
+    },
+    {
       "name": "blast-radius",
       "source": {
         "source": "git-subdir",

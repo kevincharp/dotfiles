@@ -16,7 +16,10 @@ const SHIMMER_TICK_MS = 100
 
 const tick = atom({ plugin: 'status-board', key: 'tick' } as const, { now: 0 } as Tick, { shape: 'tick-1' })
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
-const board = atom({ plugin: 'status-board', key: 'board' } as const, INITIAL_BOARD, { shape: 'board-10' })
+const board = atom({ plugin: 'status-board', key: 'board' } as const, INITIAL_BOARD, { shape: 'board-11' })
+
+// Último campo o botón del panel que tomó el foco.
+let focusedKey = ''
 
 function hostOf($: EngineInterface): Host {
   return {
@@ -32,6 +35,13 @@ function hostOf($: EngineInterface): Host {
     submit: async (text, asUser) => {
       await $.prompt.submit(asUser ? { text, asUser: true } : { text })
     },
+    focus: async key => {
+      // Un clic en un botón no le da el teclado al panel, y sin eso el foco no se mueve.
+      await $.ui.open({ id: PANE, title: 'Status', focus: true })
+      focusedKey = key
+      await $.ui.focus({ requestId: PANE, key })
+    },
+    isFocused: async key => focusedKey === key && (await $.ui.panes()).some(p => p.id === PANE && p.isFocused),
     board: () => read($, board),
     update: async change => {
       await update($, board, change)
@@ -84,6 +94,11 @@ export const register: Register = on => {
         })
       })
     }
+    return next(e)
+  })
+
+  on('ui.focus', { requestId: PANE }, (_, e, next) => {
+    focusedKey = e.element ?? ''
     return next(e)
   })
 

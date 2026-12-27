@@ -15,6 +15,10 @@ export interface Host {
   toast(message: string): Promise<void>
   // `asUser`: el texto lo tipeó la persona, no sale de un archivo.
   submit(text: string, asUser: boolean): Promise<void>
+  // Lleva el teclado al campo del panel con esa clave.
+  focus(key: string): Promise<void>
+  // Si el teclado está en ese campo.
+  isFocused(key: string): Promise<boolean>
   board(): Promise<Board>
   update(change: (prev: Board) => Board): Promise<void>
 }
@@ -55,6 +59,7 @@ export const INITIAL_BOARD: Board = {
   editing: '',
   editDraft: '',
   editOriginal: '',
+  editRoot: '',
   touched: '',
   touchedAt: 0,
 }
@@ -174,6 +179,14 @@ function parseStatus(text: string) {
   return { found, date: /Actualizado el ([^.\n]+)\./.exec(text)?.[1] ?? '' }
 }
 
+// Clave del ítem en edición; vacía si se abrió en otro proyecto (un /cd), donde puede haber uno igual.
+export const editingKey = (b: Board) => (b.editRoot === b.root ? b.editing : '')
+// El ítem que se editaba ya no está: un agente lo borró o le cambió el título.
+export const isEditLost = (b: Board) => editingKey(b) !== '' && !b.items.backlog.some(i => i.key === b.editing)
+// Clave del campo de edición, con la fila de su ítem (-1 si ya no está): al cambiar de fila el campo se
+// crea de nuevo, y con la misma clave el foco puede ir al que está por desaparecer.
+export const editFieldKey = (b: Board) => `edit-item:${b.items.backlog.findIndex(i => i.key === b.editing)}`
+
 export async function load(host: Host) {
   const cur = await host.board()
   const root = toPosix(await host.root().catch(() => cur.root))
@@ -205,7 +218,12 @@ export async function load(host: Host) {
   const before = new Map(cur.items.backlog.map(i => [i.key, content(i)]))
   const changed = cur.hasBacklog && cur.root === root ? next.items.backlog.find(i => before.get(i.key) !== content(i)) : undefined
   const touchedAt = changed ? await host.now() : 0
+  // El campo de edición va a cambiar de fila: si se estaba escribiendo ahí, el teclado lo sigue; si
+  // no, lo que falta tipear iría al prompt.
+  const after = { ...cur, ...next }
+  const isMoving = editingKey(cur) !== '' && editingKey(after) !== '' && editFieldKey(cur) !== editFieldKey(after) && (await host.isFocused(editFieldKey(cur)))
   await host.update(prev => ({ ...prev, ...next, ...(changed ? { touched: changed.key, touchedAt } : {}) }))
+  if (isMoving) await host.focus(editFieldKey(after)).catch(() => undefined)
 }
 
 // Qué hace el reloj del brillo en cada vuelta: apaga el ítem cambiado a los 10 s y devuelve false,
@@ -238,11 +256,9 @@ function wrapItem(text: string) {
   return lines.join('\n')
 }
 
-// Agrega la idea al final de BACKLOG.local.md; con `ifVersion`, si un agente lo tocó
-// mientras tanto, no escribe nada y el borrador se conserva.
-async function addToBacklog(host: Host, raw: string, priority: Board['draftPriority']) {
-  const text = raw.replace(/\s+/g, ' ').trim()
-  if (!text) return
+// Agrega un ítem al final de BACKLOG.local.md; `line` arma su texto con la fecha de hoy (dd/mm).
+// Con `ifVersion`, si un agente lo tocó mientras tanto, no escribe nada y el texto se conserva.
+async function appendItem(host: Host, line: (stamp: string) => string) {
   const path = `${(await host.board()).root}/BACKLOG.local.md`
   try {
     const stat = await host.stat(path)
@@ -250,15 +266,22 @@ async function addToBacklog(host: Host, raw: string, priority: Board['draftPrior
     const day = new Date(await host.now())
     const stamp = `${String(day.getDate()).padStart(2, '0')}/${String(day.getMonth() + 1).padStart(2, '0')}`
     const body = current.endsWith('\n') ? current : `${current}\n`
-    const isSet = await host.write(path, `${body}${wrapItem(`- ${priority ? `${PRIORITY_MARK[priority]} ` : ''}${text} (${stamp})`)}\n`, stat.version)
+    const isSet = await host.write(path, `${body}${wrapItem(`- ${line(stamp)}`)}\n`, stat.version)
     if (!isSet) {
-      await host.toast('Not saved: the backlog changed while you were typing. Your idea is still in the field; try again.')
-      return
+      await host.toast('Not saved: the backlog changed while you were typing. Your text is still in the field; try again.')
+      return false
     }
   } catch (err) {
     await host.toast(`Could not save to the backlog: ${err instanceof Error ? err.message : String(err)}`)
-    return
+    return false
   }
+  return true
+}
+
+async function addToBacklog(host: Host, raw: string, priority: Board['draftPriority']) {
+  const text = raw.replace(/\s+/g, ' ').trim()
+  if (!text) return
+  if (!(await appendItem(host, stamp => `${priority ? `${PRIORITY_MARK[priority]} ` : ''}${text} (${stamp})`))) return
   await host.update(prev => ({ ...prev, draft: '', draftPriority: '' as const, collapsed: prev.collapsed.filter(k => k !== 'backlog') }))
   await load(host)
   await host.toast(`Saved to the backlog: ${text}`)
@@ -295,32 +318,32 @@ type Found = NonNullable<ReturnType<typeof findItem>>
 
 // Reescribe las líneas del ítem con `change`: `[]` lo borra; un texto corta la escritura y se
 // muestra como aviso. Con `ifVersion`, si un agente tocó el archivo mientras tanto, no escribe.
-async function rewriteItem(host: Host, section: SectionKey, key: string, change: (found: Found) => string[] | string, done: string) {
+// `closing` es lo que se cierra en el panel si escribió, antes de releer el archivo.
+async function rewriteItem(host: Host, section: SectionKey, key: string, change: (found: Found) => string[] | string, done: string, closing?: (prev: Board) => Board) {
   const path = fileOf((await host.board()).root, section)
   try {
     const [stat, text] = await Promise.all([host.stat(path), host.read(path)])
     const found = findItem(text, section, key)
     if (!found) {
       await host.toast('Could not find that item in the file: it already changed.')
-      return false
+      return
     }
     const lines = change(found)
     if (typeof lines === 'string') {
       await host.toast(lines)
-      return false
+      return
     }
     // Conserva el fin de línea del archivo (\r\n en Windows).
     const eol = (found.lines[found.start] ?? '').endsWith('\r') ? '\r' : ''
     found.lines.splice(found.start, found.end - found.start, ...lines.map(l => `${l}${eol}`))
     if (!(await host.write(path, found.lines.join('\n'), stat.version))) {
       await host.toast('Nothing changed: the file changed in the meantime. Try again.')
-      return false
+      return
     }
+    if (closing) await host.update(closing)
     await host.toast(done)
-    return true
   } catch (err) {
     await host.toast(`Could not update the file: ${err instanceof Error ? err.message : String(err)}`)
-    return false
   } finally {
     await load(host)
   }
@@ -346,18 +369,19 @@ async function cyclePriority(host: Host, item: Item) {
 // Abre el campo con el texto del archivo tal cual (markdown incluido), sin la marca de prioridad;
 // `editOriginal` guarda ese texto para notar al guardar si un agente lo cambió mientras tanto.
 async function startEdit(host: Host, item: Item) {
-  const found = findItem(await host.read(fileOf((await host.board()).root, 'backlog')).catch(() => ''), 'backlog', item.key)
+  const { root } = await host.board()
+  const found = findItem(await host.read(fileOf(root, 'backlog')).catch(() => ''), 'backlog', item.key)
   if (!found) {
     await host.toast('Could not find that item in the file: it already changed.')
     return
   }
   const text = withoutMark(found.body)
-  await host.update(prev => ({ ...prev, editing: item.key, editDraft: text, editOriginal: text, confirming: '' }))
+  await host.update(prev => ({ ...prev, editing: item.key, editDraft: text, editOriginal: text, editRoot: root, confirming: '' }))
+  // Sin foco, lo que se tipea va al prompt.
+  await host.focus(editFieldKey(await host.board())).catch(() => undefined)
 }
 
-function closeEdit(host: Host) {
-  return host.update(prev => ({ ...prev, editing: '', editDraft: '', editOriginal: '' }))
-}
+const withoutEdit = (prev: Board): Board => ({ ...prev, editing: '', editDraft: '', editOriginal: '', editRoot: '' })
 
 async function saveEdit(host: Host, key: string, raw: string) {
   const text = raw.replace(/\s+/g, ' ').trim()
@@ -366,7 +390,7 @@ async function saveEdit(host: Host, key: string, raw: string) {
     return
   }
   const { editOriginal } = await host.board()
-  const isSaved = await rewriteItem(
+  await rewriteItem(
     host,
     'backlog',
     key,
@@ -377,12 +401,21 @@ async function saveEdit(host: Host, key: string, raw: string) {
       return wrapItem(`- ${mark}${text}`).split('\n')
     },
     'Saved the edited item.',
+    withoutEdit,
   )
-  if (isSaved) await closeEdit(host)
+}
+
+// Guarda como ítem nuevo el texto de una edición cuyo ítem ya no está.
+async function saveLostEdit(host: Host, raw: string) {
+  const text = raw.replace(/\s+/g, ' ').trim()
+  if (!text || !(await appendItem(host, () => text))) return
+  await host.update(withoutEdit)
+  await load(host)
+  await host.toast('Saved your edit as a new item.')
 }
 
 async function discardItem(host: Host, section: SectionKey, item: Item) {
-  await rewriteItem(host, section, item.key, () => [], `Discarded: ${item.title}`)
+  await rewriteItem(host, section, item.key, () => [], `Discarded: ${item.title}`, prev => (editingKey(prev) === item.key ? withoutEdit(prev) : prev))
   await host.update(prev => ({ ...prev, confirming: '' }))
 }
 
@@ -449,8 +482,9 @@ export function boardActions(host: Host) {
     start: (section: SectionKey, item: Item) => startItem(host, section, item),
     cyclePriority: (item: Item) => cyclePriority(host, item),
     startEdit: (item: Item) => startEdit(host, item),
-    closeEdit: () => closeEdit(host),
+    closeEdit: () => set(withoutEdit),
     saveEdit: (key: string, value: string) => saveEdit(host, key, value),
+    saveLostEdit: (value: string) => saveLostEdit(host, value),
     discard: (section: SectionKey, item: Item) => discardItem(host, section, item),
     addToBacklog: (value: string, priority: Board['draftPriority']) => addToBacklog(host, value, priority),
     sendIdea: (value: string, priority: Board['draftPriority'], target: 'agent' | 'board', hasBacklog: boolean) =>

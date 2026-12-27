@@ -48,6 +48,8 @@ export default Plugin.define({
         if (asUser) await context.client.session.prompt({ sessionID, text, delivery: "queue" })
         else await context.client.session.synthetic({ sessionID, text, description: "status-board", delivery: "queue" })
       },
+      focus: async (key) => focusField(key),
+      isFocused: async (key) => isFocused(key),
       board: async () => board(),
       update: async (change) => {
         setBoard(change(board()))
@@ -55,7 +57,7 @@ export default Plugin.define({
     }
     const actions = boardActions(host)
 
-    const { BoardPanel } = boardUI(context, () => panel)
+    const { BoardPanel, focusField, isFocused } = boardUI(context, () => panel)
 
     // Montado solo con el panel abierto: el sondeo y el brillo se cortan al cerrarlo.
     function Panel(props: { panel: PanelInput }) {

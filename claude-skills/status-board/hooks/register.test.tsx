@@ -47,13 +47,15 @@ Revisado el 2026-12-11. Ideas sin prioridad.
 
 // El reloj del último panel abierto, para los tests que avanzan el brillo.
 let boardClock: ReturnType<typeof mock.clock>
+// Si el panel tiene el teclado.
+let isPaneFocused = false
 
 // El panel abierto hace que el sondeo lea los archivos; se les da dos segundos.
 async function openBoard($: Parameters<TestBody>[0], on: Parameters<TestBody>[1], files: Record<string, string>) {
   const clock = mock.clock(on)
   on('command.register', () => ({ value: { command: 'status-board' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  on('ui.panes', () => ({ value: [{ id: 'status-board' }] as never }))
+  on('ui.panes', () => ({ value: [{ id: 'status-board', isFocused: isPaneFocused }] as never }))
   on('ui.toast', () => ({ value: undefined as never }))
   on('fs.read', (_, e) => {
     const text = files[e.path.slice(e.path.lastIndexOf('/') + 1)]
@@ -297,14 +299,14 @@ test('editar abre el texto del archivo y guarda conservando la prioridad', async
   const writes: string[] = []
   const ui = await openBacklog($, on, writes)
   await ui.press({ key: 'edit:backlog:Alta' })
-  const field = (await ui.find({ type: 'Input', key: 'edit-item' })) as unknown as { props: { value: string } } | undefined
+  const field = (await ui.find({ type: 'Input', key: 'edit-item:0' })) as unknown as { props: { value: string } } | undefined
   expect(field?.props.value).toBe('Alta: primera')
 
-  await ui.input({ key: 'edit-item', text: 'Alta: primera, reescrita' })
+  await ui.input({ key: 'edit-item:0', text: 'Alta: primera, reescrita' })
   expect(writes).toHaveLength(1)
   expect(writes[0]).toContain('- [!] Alta: primera, reescrita\n')
   expect(writes[0]).toContain('- Sin marca: segunda\n  sigue segunda\n')
-  expect(await ui.find({ type: 'Input', key: 'edit-item' })).toBeUndefined()
+  expect(await ui.find({ type: 'Input', key: 'edit-item:0' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -323,7 +325,7 @@ test('el último ítem cambiado brilla hasta cambiar otro o plegar el backlog', 
 
   // Tras editar, brilla con la clave del título nuevo.
   await ui.press({ key: 'edit:backlog:Alta' })
-  await ui.input({ key: 'edit-item', text: 'Muy alta: primera' })
+  await ui.input({ key: 'edit-item:0', text: 'Muy alta: primera' })
   expect(await isShimmering(ui, 'item:backlog:Muy alta')).toBe(true)
   expect(await isShimmering(ui, 'item:backlog:Sin marca')).toBe(false)
 
@@ -393,7 +395,7 @@ test('cancelar la edición no escribe nada', async ($, on) => {
   await ui.press({ key: 'edit:backlog:Baja' })
   await ui.press({ key: 'edit-cancel' })
   expect(writes).toHaveLength(0)
-  expect(await ui.find({ type: 'Input', key: 'edit-item' })).toBeUndefined()
+  expect(await ui.find({ type: 'Input', key: 'edit-item:1' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -432,9 +434,88 @@ test('si un agente cambió el ítem mientras se editaba, no lo pisa y el campo s
   const ui = await openBacklog($, on, writes, files)
   await ui.press({ key: 'edit:backlog:Alta' })
   files['BACKLOG.local.md'] = PRIORITIES.replace('Alta: primera', 'Alta: primera, con detalle del agente')
-  await ui.input({ key: 'edit-item', text: 'Alta: mi versión' })
+  await ui.input({ key: 'edit-item:0', text: 'Alta: mi versión' })
   expect(writes).toHaveLength(0)
-  expect(await ui.find({ type: 'Input', key: 'edit-item' })).toBeTruthy()
+  expect(await ui.find({ type: 'Input', key: 'edit-item:0' })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('si un agente renombra o borra el ítem que se edita, el texto queda a la vista y se guarda como nuevo', async ($, on) => {
+  const writes: string[] = []
+  const files = { 'BACKLOG.local.md': PRIORITIES }
+  const ui = await openBacklog($, on, writes, files)
+  await ui.press({ key: 'edit:backlog:Alta' })
+  files['BACKLOG.local.md'] = PRIORITIES.replace('Alta: primera', 'Otro título: primera')
+  // El ítem ya no está: no se escribe nada y el campo pasa a su propia tarjeta.
+  await ui.input({ key: 'edit-item:0', text: 'Alta: mi versión' })
+  expect(writes).toHaveLength(0)
+  expect(await ui.find({ type: 'Text', text: /YOUR EDIT/ })).toBeTruthy()
+
+  await ui.input({ key: 'edit-item:-1', text: 'Alta: mi versión' })
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toContain('Otro título: primera\n')
+  expect(writes[0]).toMatch(/- Alta: mi versión\n$/)
+  expect(await ui.find({ type: 'Input', key: 'edit-item:-1' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('el teclado va al campo de edición y lo sigue si un agente renombra el ítem mientras se escribe', async ($, on) => {
+  const files = { 'BACKLOG.local.md': PRIORITIES }
+  // El motor de prueba no entrega `ui.focus`: se cuentan las veces que el panel pide el teclado.
+  let asked = 0
+  isPaneFocused = false
+  on('ui.open', (_, e) => {
+    if (e.focus) asked++
+    isPaneFocused = e.focus === true
+    return { value: { isPlaced: true } }
+  })
+  const ui = await openBacklog($, on, [], files)
+  await ui.press({ key: 'edit:backlog:Alta' })
+  expect(asked).toBe(1)
+
+  files['BACKLOG.local.md'] = PRIORITIES.replace('- [!] Alta', '- [!] Agregado: arriba\n- [!] Alta')
+  await boardClock.advance(3_000)
+  expect(asked).toBe(2)
+
+  files['BACKLOG.local.md'] = PRIORITIES.replace('Alta: primera', 'Otro título: primera')
+  await boardClock.advance(3_000)
+  expect(asked).toBe(3)
+
+  // Con el teclado en el prompt, el panel no lo saca de ahí.
+  await ui.press({ key: 'edit-cancel' })
+  await ui.press({ key: 'edit:backlog:Baja' })
+  expect(asked).toBe(4)
+  isPaneFocused = false
+  files['BACKLOG.local.md'] = PRIORITIES.replace('Baja: tercera', 'Otra: tercera')
+  await boardClock.advance(3_000)
+  expect(await ui.find({ type: 'Text', text: /YOUR EDIT/ })).toBeTruthy()
+  expect(asked).toBe(4)
+  await ui.unmount()
+})
+
+test('tras un /cd, la edición no aparece en otro proyecto con un ítem igual', async ($, on) => {
+  let root = '/repo'
+  on('session.root', () => ({ value: root }) as never)
+  const ui = await openBacklog($, on, [])
+  await ui.press({ key: 'edit:backlog:Alta' })
+  root = '/otro'
+  await boardClock.advance(3_000)
+  expect(await ui.find({ type: 'Input', key: 'edit-item:0' })).toBeUndefined()
+  root = '/repo'
+  await boardClock.advance(3_000)
+  expect(await ui.find({ type: 'Input', key: 'edit-item:0' })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('descartar el ítem que se está editando cierra el campo', async ($, on) => {
+  const writes: string[] = []
+  const ui = await openBacklog($, on, writes)
+  await ui.press({ key: 'edit:backlog:Alta' })
+  await ui.press({ key: 'del:backlog:Alta' })
+  await ui.press({ key: 'del-yes:backlog:Alta' })
+  expect(writes).toHaveLength(1)
+  expect(await ui.find({ type: 'Input', key: 'edit-item:0' })).toBeUndefined()
+  expect(await ui.find({ type: 'Input', key: 'edit-item:-1' })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -442,9 +523,9 @@ test('si ifVersion no se cumple al guardar la edición, el campo sigue abierto',
   const writes: string[] = []
   const ui = await openBacklog($, on, writes, undefined, false)
   await ui.press({ key: 'edit:backlog:Baja' })
-  await ui.input({ key: 'edit-item', text: 'Baja: otra' })
+  await ui.input({ key: 'edit-item:1', text: 'Baja: otra' })
   expect(writes).toHaveLength(1)
-  expect(await ui.find({ type: 'Input', key: 'edit-item' })).toBeTruthy()
+  expect(await ui.find({ type: 'Input', key: 'edit-item:1' })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -452,7 +533,7 @@ test('editar abre el markdown y las líneas de continuación del archivo', async
   const writes: string[] = []
   const ui = await openBacklog($, on, writes, { 'BACKLOG.local.md': '# Backlog\n\n- [-] **Idea** con `código`:\n  sigue acá\n' })
   await ui.press({ key: 'edit:backlog:Idea' })
-  const field = (await ui.find({ type: 'Input', key: 'edit-item' })) as unknown as { props: { value: string } } | undefined
+  const field = (await ui.find({ type: 'Input', key: 'edit-item:0' })) as unknown as { props: { value: string } } | undefined
   expect(field?.props.value).toBe('**Idea** con `código`: sigue acá')
   await ui.unmount()
 })

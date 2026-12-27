@@ -2,7 +2,7 @@
 // los plugins de opencode: un cambio acá se ve en todos. Vive fuera de plugins/ para que opencode no
 // lo cargue como plugin.
 import type { Context, PanelInput } from "@opencode/plugin/tui/context"
-import { createContext, createMemo, For, Index, Match, onMount, Show, Switch, useContext } from "solid-js"
+import { createContext, createMemo, For, Index, Match, onCleanup, onMount, Show, Switch, useContext } from "solid-js"
 
 // Las copias de tree.ts son iguales (lo comprueba test-bootstrap.sh): da lo mismo de cuál sale el tipo.
 import type { ViewNode } from "../../claude-skills/status-board/core/tree"
@@ -71,17 +71,39 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
     )
   }
 
+  type Field = { focus(): void; focused: boolean; plainText: string; gotoBufferEnd(): unknown }
+  // La clave se lee al buscar: un campo puede cambiarla sin volver a montarse.
+  const fields = new Set<{ key: () => string; field: Field }>()
+  const fieldOf = (key: string) => [...fields].find((entry) => entry.key() === key)?.field
+  const isFocused = (key: string) => fieldOf(key)?.focused ?? false
+  // Lleva el teclado al campo con esa clave, con el cursor al final de su texto.
+  const focusField = (key: string) => {
+    panel()?.focus()
+    setTimeout(() => {
+      const field = fieldOf(key)
+      field?.gotoBufferEnd()
+      field?.focus()
+    })
+  }
+
   function Input(props: { node: NodeOf<"input"> }) {
     const fit = useContext(EmojiFit)
     const p = () => props.node.props
-    let field: { focus(): void; plainText: string } | undefined
+    let field: Field | undefined
     // El campo clickeado (o el que pide `autoFocus`) toma el teclado después de que el host se lo
     // da al panel: si fuera antes, el panel se lo quitaría.
     const focus = () => {
       panel()?.focus()
       setTimeout(() => field?.focus())
     }
-    onMount(() => p().autoFocus && focus())
+    onMount(() => {
+      if (field) {
+        const entry = { key: () => p().key, field }
+        fields.add(entry)
+        onCleanup(() => fields.delete(entry))
+      }
+      if (p().autoFocus) focus()
+    })
     const common = {
       ref: (r: typeof field) => (field = r),
       flexGrow: 1,
@@ -216,5 +238,5 @@ export function boardUI(context: Context, panel: () => PanelInput | undefined) {
     )
   }
 
-  return { Board, BoardPanel }
+  return { Board, BoardPanel, focusField, isFocused }
 }

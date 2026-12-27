@@ -1,7 +1,7 @@
 // Dibujo del panel de pendientes como árbol neutro: un cambio visual se hace acá y se ve en
 // Claude Code y en opencode.
 import type { Board, Item, SectionKey } from '../types'
-import { ORDER, PRIORITY_DOT, SECTIONS, matches } from './board'
+import { ORDER, PRIORITY_DOT, SECTIONS, editFieldKey, editingKey, isEditLost, matches } from './board'
 import type { BoardActions } from './board'
 import { box, button, input, text } from './tree'
 import type { ViewNode } from './tree'
@@ -43,6 +43,21 @@ const inline = (detail: string) =>
     )
 
 export function view(b: Board, act: BoardActions, { now, columns }: { now: number; columns: number }): ViewNode {
+  const editField = (hint: string, onSubmit: (value: string) => unknown) => [
+    box(
+      { width: Math.max(20, columns - 10), borderStyle: 'round', borderColor: SECTIONS.backlog.color, paddingX: 1 },
+      input({
+        key: editFieldKey(b),
+        rows: 3,
+        submitLabel: 'save',
+        value: b.editDraft,
+        onInput: value => act.setEditDraft(value),
+        onSubmit,
+      }),
+    ),
+    box({}, text({ dimColor: true }, `${hint} · `), button({ key: 'edit-cancel', plain: true, label: '⛔ Cancel', onPress: () => act.closeEdit() })),
+  ]
+
   const itemRow = (section: SectionKey, item: Item, i: number) => {
     const isNow = section === 'now'
     const isBacklog = section === 'backlog'
@@ -94,32 +109,27 @@ export function view(b: Board, act: BoardActions, { now, columns }: { now: numbe
               ),
         ),
       ),
-      item.detail && isOpen && b.editing !== item.key && box({ paddingLeft: 3 }, text({}, ...inline(item.detail))),
-      b.editing === item.key &&
-        box(
-          { flexDirection: 'column', paddingLeft: 3 },
-          box(
-            { width: Math.max(20, columns - 10), borderStyle: 'round', borderColor: SECTIONS.backlog.color, paddingX: 1 },
-            input({
-              key: 'edit-item',
-              rows: 3,
-              autoFocus: true,
-              submitLabel: 'save',
-              value: b.editDraft,
-              onInput: value => act.setEditDraft(value),
-              onSubmit: value => act.saveEdit(item.key, value),
-            }),
-          ),
-          box({}, text({ dimColor: true }, 'Enter saves · '), button({ key: 'edit-cancel', plain: true, label: '⛔ Cancel', onPress: () => act.closeEdit() })),
-        ),
+      item.detail && isOpen && editingKey(b) !== item.key && box({ paddingLeft: 3 }, text({}, ...inline(item.detail))),
+      editingKey(b) === item.key &&
+        box({ flexDirection: 'column', paddingLeft: 3 }, ...editField('Enter saves', value => act.saveEdit(item.key, value))),
     )
   }
+
+  // El campo sigue a la vista aunque su ítem ya no esté.
+  const lostEditRow = () =>
+    box(
+      { key: 'lost-edit', flexDirection: 'column' },
+      text({ color: SECTIONS.backlog.color, bold: true }, '✏️ YOUR EDIT'),
+      text({ dimColor: true }, 'The item was renamed or deleted while you were editing it.'),
+      box({ flexDirection: 'column', paddingLeft: 3 }, ...editField('Enter saves as new', value => act.saveLostEdit(value))),
+    )
 
   const section = (key: SectionKey) => {
     const meta = SECTIONS[key]
     const needle = b.query.trim().toLowerCase()
     const list = needle ? b.items[key].filter(i => matches(i, needle)) : b.items[key]
-    if (needle && list.length === 0) return null
+    const hasLostEdit = key === 'backlog' && isEditLost(b)
+    if (needle && list.length === 0 && !hasLostEdit) return null
     const isFolded = !needle && b.collapsed.includes(key)
     return box(
       { key, flexDirection: 'column', marginBottom: 1 },
@@ -129,6 +139,7 @@ export function view(b: Board, act: BoardActions, { now, columns }: { now: numbe
       ),
       text({ color: meta.color, dimColor: true }, meta.hint),
       text({ color: meta.color, wrap: 'truncate-end' }, '─'.repeat(200)),
+      !isFolded && hasLostEdit && lostEditRow(),
       ...(isFolded ? [] : list.length === 0 ? [text({ dimColor: true }, 'Nothing here.')] : list.map((item, i) => itemRow(key, item, i))),
     )
   }
@@ -150,10 +161,10 @@ export function view(b: Board, act: BoardActions, { now, columns }: { now: numbe
         b.branch && text({ color: '#8b949e' }, text({ dimColor: true }, ' | '), `🌿 ${b.branch}`),
       ),
       box(
-        {},
+        { flexWrap: 'wrap' },
         ...ORDER.map(k =>
           box(
-            { key: `kpi:${k}`, flexDirection: 'column', borderStyle: 'round', borderColor: SECTIONS[k].color, paddingX: 1, marginRight: 1 },
+            { key: `kpi:${k}`, flexDirection: 'column', flexShrink: 0, borderStyle: 'round', borderColor: SECTIONS[k].color, paddingX: 1, marginRight: 1 },
             text({ color: SECTIONS[k].color, bold: true }, `${SECTIONS[k].label.split(' ')[0]} ${b.items[k].length}`),
             text({ color: SECTIONS[k].color, dimColor: true }, KPI_LABEL[k]),
           ),
@@ -171,7 +182,7 @@ export function view(b: Board, act: BoardActions, { now, columns }: { now: numbe
           : 'Pick a priority and type it. Enter sends it to the project board.',
       ),
       box(
-        {},
+        { flexWrap: 'wrap' },
         ...(['high', 'mid', 'low'] as const).map(level =>
           button({
             key: `priority:${level}`,
@@ -193,7 +204,7 @@ export function view(b: Board, act: BoardActions, { now, columns }: { now: numbe
         }),
       ),
       box(
-        {},
+        { flexWrap: 'wrap' },
         button({ key: 'send-agent', label: '🤖 Send to agent', onPress: () => act.sendIdea(b.draft, b.draftPriority, 'agent', b.hasBacklog) }),
         button({ key: 'send-board', label: '📋 Send to board', onPress: () => act.sendIdea(b.draft, b.draftPriority, 'board', b.hasBacklog) }),
       ),

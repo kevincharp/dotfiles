@@ -34,6 +34,8 @@ export type Board = {
   editing: string
   editDraft: string
   editOriginal: string
+  // Proyecto donde se abrió la edición: tras un /cd, no se muestra ni se guarda en otro.
+  editRoot: string
   // Último ítem del backlog nuevo o cambiado y cuándo (ms del reloj): brilla un rato para
   // encontrarlo tras reordenarse.
   touched: string

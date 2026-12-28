@@ -275,6 +275,8 @@ if (Get-Command fzf -ErrorAction SilentlyContinue) {
 
 $env:EDITOR = 'nvim'
 $env:VISUAL = 'nvim'
+# Node no usa los certificados de Windows por defecto: detras del proxy de la empresa, npm falla sin esto.
+$env:NODE_USE_SYSTEM_CA = '1'
 
 # Sin telemetria de las CLI de desarrollo (cada una documenta su variable).
 # DO_NOT_TRACK no va: en Claude Code tambien apaga los feature flags.

@@ -9,6 +9,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { createEmojiFit } from "../../lib/emoji-fit"
+import { findBash } from "../harness-guard/bash"
 
 const here = path.dirname(realpathSync(fileURLToPath(import.meta.url)))
 const script = path.resolve(here, "../../../.claude/statusline.sh")
@@ -60,8 +61,10 @@ function linesChanged(value: unknown, total: { added: number; removed: number })
 function render(payload: string, columns: number) {
   return new Promise<Span[][]>((resolve) => {
     const failed = [[{ text: "statusline: could not run .claude/statusline.sh", fg: "#808080" }]]
+    const bash = findBash()
+    if (!bash) return resolve(failed)
     // El script deja libre la última columna, que acá se puede usar.
-    const child = spawn("bash", [script], { env: { ...process.env, COLUMNS: String(columns + 1) }, timeout: 3000 })
+    const child = spawn(bash, [script], { env: { ...process.env, COLUMNS: String(columns + 1) }, timeout: 3000 })
     let out = ""
     child.stdout.on("data", (chunk) => (out += chunk))
     child.on("error", () => resolve(failed))

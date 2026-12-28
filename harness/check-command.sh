@@ -26,6 +26,13 @@ normalize() {
     sed -E 's/&>>?|[0-9]*(>>|>[|]|>&|>|<>|<&)/>/g; s/>[[:space:]]*[^][:space:];|&<>()`]*/ /g
         s/(^|[^<])<[[:space:]]*[^][:space:];|&<>()`]+/\1 /g; s/(git|gh)[.]exe/\1/Ig' | tr '\t(){}`' '     ;'
 }
+# Windows separa las rutas con `\`: otra lectura, solo para las rutas, las pasa a `/`.
+slashed=$raw_command
+# En el evento crudo una `\` sola es un escape (salto, comilla), no un separador.
+[ "${1:-}" != --raw ] || slashed=$(printf '%s' "$slashed" | sed -E 's#\\\\#/#g; s#\\[nrt]# ; #g; s#\\"##g')
+slashed=$(printf '%s' "$slashed" | sed -E 's#\\+#/#g' | tr -d "\"'" | tr '\n' ';')
+# opencode en Windows llama a este script con la ruta en `\`.
+here=${BASH_SOURCE[0]//\\//}
 if [ "${1:-}" = --raw ]; then
     # El adaptador no pudo extraer el comando y pasa el evento crudo, con los saltos y comillas escapados.
     raw_command=$(printf '%s' "$raw_command" |
@@ -39,7 +46,7 @@ else
     # una que sigue las reglas del shell, y las dos tienen que pasar: lo que una no ve lo ve la otra.
     simple=$(printf '%s' "$raw_command" | sed -zE "s/\"[^\"]*\"/$quoted/g; s/'[^']*'/$quoted/g" |
         sed -E 's/(^|[[:space:]])#.*$//' | tr '\n' ';')
-    split=$(printf '%s' "$raw_command" | LC_ALL=C awk -f "${BASH_SOURCE[0]%/*}/split-command.awk") ||
+    split=$(printf '%s' "$raw_command" | LC_ALL=C awk -f "${here%/*}/split-command.awk") ||
         { echo "Bloqueado: no se pudo separar el comando para revisarlo (comillas o paréntesis ambiguos): escribilo más simple o en un archivo tmp-." >&2; exit 2; }
     split=$(printf '%s' "$split" | tr '\n' ';')
     unquoted=$(printf '%s' "$raw_command" | sed -zE 's/\\\n//g' | tr '\n' ';')
@@ -159,22 +166,36 @@ direct_cmds=$(printf '%s' "$simple" | tr '\t(){}' '     ' | grep -Eo "(^|[;&|\`]
 # ~/.env se lee con conenv/dotenv-get; Read(~/.env) no cubre grep, awk, cp ni source; el entorno de
 # un proceso (/proc/*/environ), igual. La ruta se compara escrita y resuelta (`//`, `/./`, `x/../`). No ve
 # una búsqueda recursiva desde el home, `env -C` ni `../.env` desde una carpeta del home.
-paths="$unquoted ; $(printf '%s' "$unquoted" | sed -E ':a
+paths="$unquoted ; $slashed"
+paths="$paths ; $(printf '%s' "$paths" | sed -E ':a
 s#/(\./)*/#/#g; s#/\./#/#g; s#/[^][:space:]/;|&<>()]+/\.\./#/#; ta')"
-paths_match() { printf '%s' "$paths" | grep -Eq "$1"; }
+# Sin distinguir mayúsculas, como el disco de Windows.
+paths_match() { printf '%s' "$paths" | grep -Eiq "$1"; }
 # Un comodín que puede dar `.env`; `.[0]` de jq no lo es.
 env_glob='[.](e(nv?)?[][*?{]|[*?]|\[[^][:space:]]*e|\{[^[:space:]}]*env)'
-home='(~[[:alnum:]_-]*|\$HOME|\$\{HOME[^}]*\}|/home/[^/[:space:];&|]+)(/\.\./[^/[:space:];&|]+)?'
-{ paths_match "$home/\\.env(\\.vault\\.tmp)?([^[:alnum:]._-]|\$)|/proc/[^[:space:]]*environ" ||
+# El home, y su carpeta en Windows: C:/Users/x, y /c/Users/x o /mnt/c/Users/x desde bash.
+home_vars='~[[:alnum:]_-]*|\$HOME|\$\{HOME[^}]*\}|\$\{?env:(USERPROFILE|HOMEPATH|HOME)\}?|%(USERPROFILE|HOMEPATH)%|/home/[^/[:space:];&|]+'
+win_disk='([a-z]:|(/mnt|/cygdrive)?/[a-z])/+users'
+home_end='[)]?(/\.\./[^/[:space:];&|]+)?'
+# Suelto en el comando tiene que empezar ahí: `src/a/users/b` es la carpeta de un proyecto.
+home="($home_vars|((^|[^[:alnum:]])[a-z]:|(^|[^[:alnum:]_./-])(/mnt|/cygdrive)?/[a-z])/+users/[^/;&|]+)$home_end"
+# PowerShell también une las partes con `$HOME + "/x"` o `Join-Path $HOME /x`.
+in_home="$home($sp*[+]?$sp*)?/"
+# Entrar al home, también con los nombres de PowerShell y cmd; Join-Path arma la ruta por partes.
+word='(^|[^[:alnum:]_./-])'
+enter="$word(cd|chdir|sl|set-location|pushd|push-location|join-path)(/d)?($sp+(-[^[:space:]]*|/d))*$sp+"
+enters_home() { paths_match "$word(cd|pushd)$sp*([;&|]|\$)|$enter($home_vars|$win_disk/[^/;&|]+)$home_end/?[.]?/?([;&|)[:space:]]|\$)"; }
+bare="(^|[^[:alnum:]_./-])([.]/)*"
+{ paths_match "$in_home\\.env(\\.vault\\.tmp)?([^[:alnum:]._-]|\$)|/proc/[^[:space:]]*environ" ||
     paths_match "$home/([.](e(nv?)?)?[][*?{]|\\{[^[:space:]]*[.]e)" ||
-    { paths_match "(^|[^[:alnum:]_-])(cd|pushd)($sp*([;&|]|\$)|($sp+-[^[:space:]]*)*$sp+$home/?[.]?/?([;&|)[:space:]]|\$))" &&
-        paths_match "(^|[^[:alnum:]_./-])([.]/)*([.]env([^[:alnum:]._-]|\$)|$env_glob)"; } ||
-    { paths_match "(^|[^[:alnum:]_-])(cd|pushd)$sp+/home/?([;&|)[:space:]]|\$)" &&
-        paths_match "(^|[^[:alnum:]_./-])([.]/)*[^/[:space:];&|]+/([.]env([^[:alnum:]._-]|\$)|$env_glob)"; }; } &&
+    { enters_home && paths_match "$bare([.]env([^[:alnum:]._-]|\$)|$env_glob)"; } ||
+    { paths_match "$enter(/home|$win_disk)/?([;&|)[:space:]]|\$)" &&
+        paths_match "$bare[^/[:space:];&|]+/([.]env([^[:alnum:]._-]|\$)|$env_glob)"; }; } &&
     block "no leas ni copies ~/.env ni el entorno de un proceso: usá conenv o dotenv-get, que piden confirmación."
 
 # Archivos sueltos con credenciales de otros programas; las carpetas enteras las niega cada adaptador.
-paths_match "$home/[.](netrc|git-credentials|npmrc|docker/config[.]json|claude/[.]credentials[.]json)([^[:alnum:]._-]|\$)" &&
+credentials='[.](netrc|git-credentials|npmrc|docker/config[.]json|claude/[.]credentials[.]json)([^[:alnum:]._-]|$)'
+{ paths_match "$in_home$credentials" || { enters_home && paths_match "$bare$credentials"; }; } &&
     block "ese archivo guarda credenciales: usá el programa dueño (npm, docker, git…) sin abrirlo."
 
 # Un PR o un issue en un repo público no lleva claves.

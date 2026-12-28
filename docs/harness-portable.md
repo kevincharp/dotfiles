@@ -91,6 +91,9 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
 - La herramienta `grep` sobre un archivo suelto (`~/.env`, `~/.netrc`, `~/.npmrc`…),
   sobre todo el home, `~/.config` o `~/.claude` la frena solo el plugin. Si no carga (por ejemplo, tras actualizar opencode), opencode sigue sin
   él: después de actualizar, probar que un `grep` sobre `~` se bloquee.
+- En Windows, el plugin y la statusline usan el `bash` de Git (el del `git` del
+  `PATH`, o `OPENCODE_GIT_BASH_PATH`), no el de WSL. Sin él, el plugin bloquea
+  todos los comandos. Las rutas con `\` se revisan igual que las de Linux.
 - La config global es un enlace a este repo público: los MCP y los modelos nunca
   van ahí (`opencode mcp add` global guarda sus tokens). Los MCP van en la config
   del proyecto y los modelos en la de la cuenta; `test-bootstrap.sh` falla si

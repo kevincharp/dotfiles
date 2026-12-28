@@ -885,6 +885,9 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'x="$(case $y in a) echo 1;; (b) echo 2;; esac)"' 'echo "${x:-"a b"} ${#x}"' 'echo ${x#a} ${x%%b*}' \
               'git -C "$dir" status' 'diff <(ls a) <(ls b) >/dev/null 2>&1' 'git push origin feat/x >/tmp/l 2>&1' \
               $'cat > a.cpp <<\'EOF\'\ncout << "it\'s" << x;\nEOF' $'cat <<-EOF\n\tdon\'t\n\tEOF' 'cat <<< "a"' 'git config --get "remote.origin.url"' "git config --global --get-regexp 'url.*'" 'git config user.name "a b"' \
+              'type C:\Users\u\p\.env' 'gc .\.env' 'gc C:\Users\u\.env.example' 'cd C:\Users\u\p; gc .env' 'cat src/users/a/.env' 'gc C:\Users\u\p\.npmrc' \
+              'cat src/a/users/b/.env' 'cat ./a/Users/b/.npmrc' 'curl https://x.com/api/v/users/me/.env' 'curl https://users/me/.env' \
+              "rg 'chdir'; cat .env" 'git commit -m "ci: CI/CD"; cat .env.example .env' 'cd ~/p && cat .npmrc' 'ls ~ /*' \
               'cat .npmrc' 'cat ~/repositorios/x/.npmrc' 'ls ~/.docker ~/.claude' \
               'gh api repos/o/r/contents/x -X GET -f ref=main' 'curl -s -4 https://api.github.com/repos/o/r' 'cd /home && ls u' 'source .venv/bin/activate && pip install x' \
               'x=$(git config --get remote.origin.url | sed s/a/b/); git log v$(cat VERSION)..HEAD' \
@@ -959,6 +962,11 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'git config "remote.origin.url" x' 'git config --get "a.b"; git config "remote.origin.url" x' 'git config --global "alias.p" push' 'git config set "alias.p" push' \
               'curl -4XPUT https://api.github.com/repos/o/r/x' 'curl -4d x https://api.github.com/repos/o/r/merges' \
               'cat ~/.netrc' 'cat "$HOME"/.npmrc' 'cp ~/.git-credentials x' 'jq . ~/.docker/config.json' 'grep a ~/.claude/.credentials.json' \
+              'type C:\Users\u\.env' 'Get-Content "C:\Users\Ana Paz\.env"' 'gc $HOME\.env' 'gc $env:USERPROFILE\.env' 'gc "$($env:USERPROFILE)\.ENV"' \
+              'type %USERPROFILE%\.env' 'cat /c/Users/u/.env' 'cat /mnt/c/Users/u/.env' 'cat c:/users/u/.npmrc' 'cat C:\\Users\\u\\.env' 'gc C:\Users\u\p\..\.env' \
+              'Set-Location $HOME; gc .env' 'cd /d C:\Users\u && type .env' 'cd C:\Users; gc u\.env' 'gc (Join-Path $HOME .env)' 'gc C:\Users\u\.e*' \
+              'gc ($HOME + "\.env")' 'gc (Join-Path $env:USERPROFILE "/.env")' 'gc (Join-Path $HOME .npmrc)' 'Set-Location $HOME; gc .npmrc' 'cd ~ && cat .npmrc' \
+              'cd /d C:\Users\u && type .git-credentials' 'cd/d C:\Users\u && type .env' 'gc file:///C:/Users/u/.env' 'cat </c/Users/u/.env' \
               'cat ${HOME%/}/.env' 'cat ${HOME:-x}/.env' 'cd /home && cat u/.env' \
               'git submodule foreach "git push origin main"' 'git rebase -x "git push origin main" HEAD~1' \
               'trap "git push origin main" EXIT' 'echo "a'; do
@@ -995,6 +1003,12 @@ if [[ -f "$_guard" ]]; then
     done
     _closed 2 "sin jq, tabulador en el comando" "$_gd/bin" "$_guard" 'git\tpush origin main'
     _closed 2 "sin jq, ruta de Windows" "$_gd/bin" "$_guard" 'git -C C:\\\\nuevo remote add x y'
+    _closed 2 "sin jq, entrar al home de Windows y leer en la otra línea" "$_gd/bin" "$_guard" 'cd C:\\\\Users\\\\u\ngc .env'
+    # Con la ruta del script en `\`, como la pasa opencode en Windows.
+    mkdir -p "$_gd/win/C:/h"; cp "$_repo_root/harness/split-command.awk" "$_gd/win/C:/h/"
+    cp "$_repo_root/harness/check-command.sh" "$_gd/win/C:\\h\\check-command.sh"
+    (cd "$_gd/win" && echo ls | bash 'C:\h\check-command.sh') 2>/dev/null || { test_fail "hook de push" "ruta del script con barras de Windows"; _gf=1; }
+    _closed 2 "sin jq, ~/.env con ruta de Windows" "$_gd/bin" "$_guard" 'type C:\\\\Users\\\\u\\\\.env'
     mkdir "$_gd/harness"; cp "$_repo_root/harness/check-command.sh" "$_gd/harness/"
     _closed 2 "sin harness/split-command.awk" "$PATH" "$_gd/.claude/hooks/block-commands.sh" ls
     rm "$_gd/bin/sed"
@@ -1013,7 +1027,19 @@ if has_cmd node && node --experimental-strip-types -e '' 2>/dev/null; then
     printf '{"type":"module","main":"i.js"}' >"$_pd/node_modules/@opencode/plugin/package.json"
     echo 'export const Plugin = { define: (p) => p }' >"$_pd/node_modules/@opencode/plugin/i.js"
     cat >"$_pd/t.mjs" <<'EOF'
+import path from "node:path"
 import plugin from "./opencode/plugins/harness-guard/index.ts"
+import { findBash, holdsSecrets } from "./opencode/plugins/harness-guard/bash.ts"
+const same = (got, want, what) => { if (got !== want) { console.log(what, got); process.exitCode = 1 } }
+const git = "C:\\Program Files\\Git", wsl = "C:\\WINDOWS\\system32"
+const installed = (...files) => (file) => files.includes(file)
+same(findBash("linux"), "bash", "bash en Linux")
+same(findBash("win32", { PATH: `${wsl};${git}\\cmd` }, installed(`${wsl}\\bash.exe`, `${git}\\cmd\\git.exe`, `${git}\\bin\\bash.exe`)), `${git}\\bin\\bash.exe`, "bash de Git")
+same(findBash("win32", { PATH: ".;" }, () => true), undefined, "carpeta relativa en el PATH")
+same(findBash("win32", { PATH: wsl }, installed(`${wsl}\\bash.exe`)), undefined, "solo el bash de WSL")
+same(findBash("win32", { OPENCODE_GIT_BASH_PATH: "D:\\b.exe" }, installed("D:\\b.exe")), "D:\\b.exe", "bash elegido")
+for (const [want, target] of [[true, "C:\\Users\\u"], [true, "c:\\"], [true, "C:\\users\\U\\.Config"], [false, "C:\\Users\\u\\p"], [false, "D:\\repo"]])
+  same(holdsSecrets(target, "C:\\Users\\u", path.win32), want, `grep en ${target}`)
 let hook
 await plugin.setup({ location: { directory: process.argv[3] ?? "/srv/app" }, tool: { hook: async (_, f) => (hook = f) } })
 const blocked = (tool, input) => { try { hook({ tool, input }); return false } catch { return true } }

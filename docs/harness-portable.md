@@ -63,7 +63,7 @@ el evento de su herramienta. La cabecera de cada script detalla su uso.
 
 | Script | Entrada | Salida |
 |---|---|---|
-| `check-command.sh` | El comando por stdin (`--raw`: el evento sin interpretar, si no se pudo extraer) | `0` pasa; `2` prohibido, motivo en stderr. Usa `split-command.awk` para separar lo que se ejecuta de lo que es texto. El adaptador bloquea ante **cualquier** código distinto de 0 |
+| `check-command.sh` | El comando por stdin (`--raw`: el evento sin interpretar, si no se pudo extraer) | `0` pasa; `2` prohibido, motivo en stderr. Usa `split-command.awk` para separar lo que se ejecuta de lo que es texto y `read-command.awk` para las otras lecturas; solo abre `awk`, una vez, porque en Windows cada programa puede tardar medio segundo. El adaptador bloquea ante **cualquier** código distinto de 0 |
 | `verify-project.sh` | La carpeta | `0` pasa; `1` falla, resumen en stdout; `3` ya fallaba y nada cambió |
 | `status-context.sh` | La carpeta | El texto para el contexto |
 | `format-file.sh` | El archivo | Siempre `0` |

@@ -44,6 +44,8 @@ también llaman los otros adaptadores. Acá van solo las trampas.
 - `harness/check-command.sh` lee el comando de dos maneras (una simple y
   `split-command.awk`, que sigue las reglas del shell) y las dos tienen que
   pasar: al tocarlo no se saca ninguna. Lo ambiguo o sin cerrar se frena.
+  Las reglas se evalúan dentro de bash (`matches`), sin `grep`, `sed` ni `$(…)`:
+  con unos 60 programas por comando tardaba 26 s en Windows.
 - Ignora el texto entre comillas (con `jq`), pero no un `$(…)` que haya adentro
   ni el cuerpo de un heredoc: uno que nombre un push o un merge se frena, y esos
   archivos se escriben con la herramienta de edición. La excepción es

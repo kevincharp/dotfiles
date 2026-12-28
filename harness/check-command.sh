@@ -7,82 +7,104 @@
 # en los argumentos. Es una red de seguridad: no ve variables, alias ni
 # scripts propios; el respaldo real es la protección de rama en GitHub.
 set -f
-# Sin estas herramientas ninguna regla coincide y pasaría todo.
-for tool in cat sed grep tr wc awk; do
-    command -v "$tool" >/dev/null 2>&1 || { echo "Bloqueado: falta $tool para revisar el comando." >&2; exit 2; }
-done
-# Presentes pero rotas también dejarían pasar todo.
-[ "$(printf 'a"b' | tr '"' ' ' | sed -E 's/(b)/c/' | grep -Eo 'c$')$(printf 'a\n' | wc -l | tr -d ' ')" = c1 ] ||
-    { echo "Bloqueado: tr, sed, grep o wc no funcionan y no se pudo revisar el comando." >&2; exit 2; }
-raw_command=$(cat) || { echo "Bloqueado: no se pudo leer el comando." >&2; exit 2; }
+# Un byte es un carácter, también para awk: la misma lectura en todas las máquinas, y mucho más rápida.
+export LC_ALL=C
+block() { echo "Bloqueado: $1" >&2; exit 2; }
+# Casi todo se resuelve dentro de bash: en Windows abrir un programa puede tardar medio segundo, y hay
+# decenas de reglas. Solo se abre awk, una vez.
+raw_command=
+while IFS= read -r -d '' part || [ -n "$part" ]; do raw_command+=$part; done
+# Uno enorme o armado para eso haría esperar minutos; un archivo así se escribe con la herramienta de edición.
+[ "${#raw_command}" -le 65536 ] || block "el comando pasa de 64 KB: escribí el archivo con la herramienta de edición."
+while [[ "$raw_command" == *$'\n' ]]; do raw_command=${raw_command%$'\n'}; done
+[ -n "$raw_command" ] || block "no llegó ningún comando para revisar."
 quoted='QQQ%QQQ'
 start='(^|[^[:alnum:]_.-])'
 sp='[[:space:]]'
 # Envoltorios que ejecutan un texto citado o lo que reciben: no se ve qué corren.
 wrapper="(^|[^[:alnum:]_])(((ba|z|da|k)?sh(${sp}+[^[:space:];|&]+)*${sp}+-[a-z]*c[a-z]*)|(ba|z|da|k)?sh${sp}*<<<|eval|xargs|[|]&?${sp}*((sudo|env|command|exec)${sp}+)*([^[:space:];|&]*/)?(ba|z|da)?sh)([][:space:];|&()\"'\`]|\$)|(^|[^[:alnum:]_])(source|[.]|(ba|z|da|k)?sh)${sp}[^;|&]*[<=][(]"
 runs_text="${start}(trap|watch|foreach|bisect${sp}+run|rebase${sp}[^;|&]*(-x|--exec))([[:space:]=]|\$)"
-# Las redirecciones no son argumentos; paréntesis, llaves y backticks no esconden un comando.
-normalize() {
-    sed -E 's/&>>?|[0-9]*(>>|>[|]|>&|>|<>|<&)/>/g; s/>[[:space:]]*[^][:space:];|&<>()`]*/ /g
-        s/(^|[^<])<[[:space:]]*[^][:space:];|&<>()`]+/\1 /g; s/(git|gh)[.]exe/\1/Ig' | tr '\t(){}`' '     ;'
-}
-# Windows separa las rutas con `\`: otra lectura, solo para las rutas, las pasa a `/`.
-slashed=$raw_command
-# En el evento crudo una `\` sola es un escape (salto, comilla), no un separador.
-[ "${1:-}" != --raw ] || slashed=$(printf '%s' "$slashed" | sed -E 's#\\\\#/#g; s#\\[nrt]# ; #g; s#\\"##g')
-slashed=$(printf '%s' "$slashed" | sed -E 's#\\+#/#g' | tr -d "\"'" | tr '\n' ';')
 # opencode en Windows llama a este script con la ruta en `\`.
 here=${BASH_SOURCE[0]//\\//}
-if [ "${1:-}" = --raw ]; then
-    # El adaptador no pudo extraer el comando y pasa el evento crudo, con los saltos y comillas escapados.
-    raw_command=$(printf '%s' "$raw_command" |
-        sed -E 's/\\\\\\n/ /g; s/\\\\//g; s/\\[nr]|\\u[0-9a-fA-F]{4}/ ; /g; s/\\t|\\"/ /g')
-    simple=$raw_command
-    split=
-    unquoted=$raw_command
-else
-    # El texto entre comillas se reemplaza por un marcador: un mensaje de commit que nombra un comando
-    # no lo ejecuta, pero la posición del argumento sigue contando. Se hacen dos lecturas, una simple y
-    # una que sigue las reglas del shell, y las dos tienen que pasar: lo que una no ve lo ve la otra.
-    simple=$(printf '%s' "$raw_command" | sed -zE "s/\"[^\"]*\"/$quoted/g; s/'[^']*'/$quoted/g" |
-        sed -E 's/(^|[[:space:]])#.*$//' | tr '\n' ';')
-    split=$(printf '%s' "$raw_command" | LC_ALL=C awk -f "${here%/*}/split-command.awk") ||
-        { echo "Bloqueado: no se pudo separar el comando para revisarlo (comillas o paréntesis ambiguos): escribilo más simple o en un archivo tmp-." >&2; exit 2; }
-    split=$(printf '%s' "$split" | tr '\n' ';')
-    unquoted=$(printf '%s' "$raw_command" | sed -zE 's/\\\n//g' | tr '\n' ';')
-    raw_command=$(printf '%s' "$raw_command" | tr '\n' ' ')
-fi
-# Sin comillas ni barras invertidas: `~/'.env'` y `-X "PUT"` se leen igual que sin ellas.
-unquoted=$(printf '%s' "$unquoted" | tr -d "\"'\\\\")
-command_line="$simple ; $split"
+here=${here%/*}
+is_raw=0
+# El adaptador no pudo extraer el comando y pasa el evento crudo, con los saltos y comillas escapados.
+[ "${1:-}" != --raw ] || is_raw=1
+# Se hacen dos lecturas, una simple y una que sigue las reglas del shell (split-command.awk), y las dos
+# tienen que pasar: lo que una no ve lo ve la otra.
+readings=$(awk -v raw="$is_raw" -f "$here/split-command.awk" -f "$here/read-command.awk" <<<"$raw_command") || case $? in
+    3) block "hay un espacio Unicode fuera de comillas: usá uno común." ;;
+    4) block "demasiadas rutas con ../ en un comando: escribí el archivo con la herramienta de edición." ;;
+    *) block "no se pudo separar el comando para revisarlo (comillas o paréntesis ambiguos): escribilo más simple o en un archivo tmp-." ;;
+esac
+{ IFS= read -r simple; IFS= read -r command_line; IFS= read -r unquoted_line; IFS= read -r raw_command
+    IFS= read -r unquoted; IFS= read -r paths; IFS= read -r last; } <<<"$readings"
+[ "$last" = 'QQQ%END' ] || block "awk no funciona y no se pudo revisar el comando."
+
+# Una expresión que este bash no entiende da 2: sin esto pasaría como "no coincide".
+test_re() {
+    [[ "$1" =~ $2 ]]
+    case $? in 0) return 0 ;; 1) return 1 ;; *) block "bash no pudo evaluar una regla." ;; esac
+}
+test_re_i() {
+    local rc=0
+    shopt -s nocasematch; test_re "$1" "$2" || rc=1; shopt -u nocasematch
+    return $rc
+}
+# Parte $1 en la primera coincidencia de $2: `before`, `match` y `after`. bash no dice dónde coincidió;
+# se saca del largo que queda hasta el final, porque buscar el texto encontraría otro igual de antes.
+split_at() {
+    test_re "$1" "$2" && [ -n "${BASH_REMATCH[0]}" ] || return 1
+    match=${BASH_REMATCH[0]}
+    test_re "$1" "($2).*"
+    local start=$((${#1} - ${#BASH_REMATCH[0]}))
+    before=${1:0:start}
+    [ "${1:start:${#match}}" = "$match" ] || block "bash no ubicó una coincidencia y no se pudo revisar el comando."
+    after=${1:start + ${#match}}
+}
+# Deja en `found` cada coincidencia de $2 en $1. El `_` evita que `^` coincida a mitad del texto.
+find_all() {
+    after=$1
+    found=()
+    while split_at "$after" "$2"; do
+        found+=("$match")
+        after=_$after
+    done
+}
+{ test_re 'a git push' "${start}git${sp}+push(${sp}|\$)" && test_re_i 'X;.ENV' '[;&]([.]env([^[:alnum:]._-]|$))' &&
+    ! test_re 'agit' "${start}git"; } || block "bash no evalúa bien las reglas y no se pudo revisar el comando."
+
 # Con un envoltorio, lo citado se ejecuta: también se revisa como comando.
 wrapped=
-if printf '%s' "$raw_command" | grep -Eq "$wrapper|$runs_text"; then
+if test_re "$raw_command" "$wrapper|$runs_text"; then
     wrapped=1
-    command_line="$command_line ; $unquoted"
+    command_line="$command_line ; $unquoted_line"
 fi
-command_line=$(printf '%s' "$command_line" | normalize)
 
-matches() { printf '%s' "$command_line" | grep -Eq "$1"; }
-matches_i() { printf '%s' "$command_line" | grep -Eiq "$1"; }
-unquoted_matches() { printf '%s' "$unquoted" | grep -Eq "$1"; }
-unquoted_matches_i() { printf '%s' "$unquoted" | grep -Eiq "$1"; }
-raw_matches() { printf '%s' "$raw_command" | grep -Eq "$1"; }
-block() { echo "Bloqueado: $1" >&2; exit 2; }
+matches() { test_re "$command_line" "$1"; }
+matches_i() { test_re_i "$command_line" "$1"; }
+unquoted_matches() { test_re "$unquoted" "$1"; }
+unquoted_matches_i() { test_re_i "$unquoted" "$1"; }
+raw_matches() { test_re "$raw_command" "$1"; }
 # $1: programa y subcomando; $2: opciones que mandan datos. Mira solo los argumentos de ese programa:
 # el `-d` de un `cut` que viene después no cuenta. Con GET o HEAD explícito es lectura.
 writes() {
-    local args
-    args=$(printf '%s' "$command_line" | grep -Eo "$start$1($sp[^|;&]*|\$)") || return 1
+    local found line kept
+    find_all "$command_line" "$start$1($sp[^|;&]*|\$)"
+    [ "${#found[@]}" -gt 0 ] || return 1
     # `"" -X` pegados son una opción; con xargs o sh -c los argumentos pueden venir de otro lado.
-    args=$(printf '%s' "$args" | sed "s/$quoted-/ -/g")
-    [ -z "$wrapped" ] || args="$args $(printf '%s' "$unquoted" | tr '\n' ' ')"
+    found=("${found[@]//"$quoted-"/ -}")
+    [ -z "$wrapped" ] || found[-1]+=" $unquoted"
     local read_only="$sp(-[[:alpha:]]*X|--method|--request)[[:space:]=]*(GET|HEAD)($sp|\$)"
-    printf '%s' "$args" | sed -E "s/$read_only/ /g" |
-        grep -Eq "$sp(-[^-[:space:]]*X|--method|--request|-[[:alpha:]-]*$quoted)" && return 0
-    # Un GET que sigue a otra opción puede ser su valor (`-H -X GET`), y --next empieza otro pedido.
-    printf '%s' "$args" | grep -Ev "(^|$sp)[^-[:space:]][^[:space:]]*$read_only" | grep -Eq "$sp($2)" && return 0
-    printf '%s' "$args" | grep -Eq "$sp(--next|-:)" && return 0
+    for line in "${found[@]}"; do
+        # Sin los GET y HEAD explícitos. El espacio final hace que cada uno termine en separador.
+        after="$line "; kept=
+        while split_at "$after" "$read_only"; do kept+="$before "; done
+        test_re "$kept$after" "$sp(-[^-[:space:]]*X|--method|--request|-[[:alpha:]-]*$quoted)" && return 0
+        # Un GET que sigue a otra opción puede ser su valor (`-H -X GET`), y --next empieza otro pedido.
+        ! test_re "$line" "(^|$sp)[^-[:space:]][^[:space:]]*$read_only" && test_re "$line" "$sp($2)" && return 0
+        test_re "$line" "$sp(--next|-:)" && return 0
+    done
     # Una opción entre comillas llega como marcador.
     raw_matches "$sp[\"']-(-[a-z]|[[:alpha:]]*[XfFdT])"
 }
@@ -96,7 +118,8 @@ matches "${start}(git|gh)${sp}+$quoted|${start}git$git_opts${sp}+(-c${sp}*|--con
 
 # Cada `git push` debe ser: [-u|--set-upstream] <remoto> <tipo/descripcion>. Nada de main, HEAD, tags,
 # refspecs, variables, marcadores de texto citado ni flags de fuerza o borrado.
-while IFS= read -r full; do
+find_all "$command_line" "${start}git(${sp}[^|;&]*)?${sp}push(${sp}[^|;&]*|\$|[|;&].*)"
+for full in "${found[@]}"; do
     [[ "$full" =~ ${sp}(stash|subtree)${sp}+push ]] && continue
     push_args=${full#*[[:space:]]push}
     positional=()
@@ -114,18 +137,20 @@ while IFS= read -r full; do
         block "el remoto tiene que ser un nombre (origin), no una URL ni una variable."
     [[ "$branch" =~ $branch_re && "$branch" != *..* && "$branch" != *//* && "$branch" != */ && "$branch" != *.lock ]] ||
         block "la rama tiene que ser tipo/descripcion (feat/, fix/, docs/…): el push de main, tags, HEAD o variables lo hace el usuario."
-done < <(printf '%s' "$command_line" |
-    grep -oE "${start}git(${sp}[^|;&]*)?${sp}push(${sp}[^|;&]*|\$|[|;&].*)")
+done
 
 # Lo que cambia el destino, la configuración o los alias del push.
 matches "${start}git${sp}([^|;&]*${sp})?remote${sp}+(add|set-url|rename|remove|rm|set-head|set-branches|prune)" &&
     block "cambiar remotos lo hace el usuario."
 # Cada `git config` por separado: leer después de escribir no habilita la escritura. Una clave entre
 # comillas no se ve, así que cuenta como prohibida.
-printf '%s' "$command_line" |
-    grep -Eio "${start}git${sp}([^|;&]*${sp})?config(${sp}[^|;&]*(alias|remote[.]|url[.]|core[.]sshcommand|push[.]|include)|(${sp}+(set|unset|-[^[:space:];|&]+))*${sp}+$quoted)[^|;&]*" |
-    grep -Eqv "${sp}(--get|--get-all|--get-regexp|--list|-l|--show-origin)" &&
-    block "no cambies la configuración de remotos, alias o push de git, ni escribas la clave entre comillas."
+shopt -s nocasematch
+find_all "$command_line" "${start}git${sp}([^|;&]*${sp})?config(${sp}[^|;&]*(alias|remote[.]|url[.]|core[.]sshcommand|push[.]|include)|(${sp}+(set|unset|-[^[:space:];|&]+))*${sp}+$quoted)[^|;&]*"
+shopt -u nocasematch
+for full in "${found[@]}"; do
+    test_re "$full" "${sp}(--get|--get-all|--get-regexp|--list|-l|--show-origin)" ||
+        block "no cambies la configuración de remotos, alias o push de git, ni escribas la clave entre comillas."
+done
 matches "${start}git${sp}([^|;&]*${sp})?send-pack" && block "send-pack lo hace el usuario."
 matches_i "${start}git$git_opts${sp}+(-c${sp}*|--config-env[=[:space:]]+)(alias|remote|url|core[.]sshcommand|push|include)|GIT_CONFIG_(COUNT|KEY|PARAMETERS)" &&
     block "no pases configuración de alias, remotos o push por -c ni por variables de git."
@@ -158,23 +183,22 @@ fi
 # Los tokens de ~/.env piden confirmación (`ask` en los permisos), que solo ve el comando escrito
 # directo: entre comillas, en sh -c, eval, xargs o el cuerpo de una función, no.
 # Cada mención tiene que estar en posición de comando: una directa no habilita otra envuelta.
-token_cmds=$(printf '%s' "$raw_command" | grep -Eo "(^|[^[:alnum:]_-])(conenv|dotenv-get)([^[:alnum:]_-]|\$)" | wc -l)
-direct_cmds=$(printf '%s' "$simple" | tr '\t(){}' '     ' | grep -Eo "(^|[;&|\`]|\\$)${sp}*(conenv|dotenv-get)([[:space:]]|\$)" | wc -l)
+find_all "$raw_command" "(^|[^[:alnum:]_-])(conenv|dotenv-get)([^[:alnum:]_-]|\$)"
+token_cmds=${#found[@]}
+find_all "${simple//[$'\t'()\{\}]/ }" "(^|[;&|\`]|\\$)${sp}*(conenv|dotenv-get)([[:space:]]|\$)"
+direct_cmds=${#found[@]}
 # Un heredoc o un pipe a un shell pone el cuerpo en posición de comando sin que el `ask` lo vea.
 { [ "$token_cmds" -gt "$direct_cmds" ] || { [ "$token_cmds" -gt 0 ] && raw_matches "<<|$wrapper"; }; } &&
     block "escribí conenv o dotenv-get como comando directo (sin comillas ni envoltorios) para que pida confirmación."
 # ~/.env se lee con conenv/dotenv-get; Read(~/.env) no cubre grep, awk, cp ni source; el entorno de
 # un proceso (/proc/*/environ), igual. La ruta se compara escrita y resuelta (`//`, `/./`, `x/../`). No ve
 # una búsqueda recursiva desde el home, `env -C` ni `../.env` desde una carpeta del home.
-paths="$unquoted ; $slashed"
-paths="$paths ; $(printf '%s' "$paths" | sed -E ':a
-s#/(\./)*/#/#g; s#/\./#/#g; s#/[^][:space:]/;|&<>()]+/\.\./#/#; ta')"
 # Sin distinguir mayúsculas, como el disco de Windows.
-paths_match() { printf '%s' "$paths" | grep -Eiq "$1"; }
+paths_match() { test_re_i "$paths" "$1"; }
 # Un comodín que puede dar `.env`; `.[0]` de jq no lo es.
 env_glob='[.](e(nv?)?[][*?{]|[*?]|\[[^][:space:]]*e|\{[^[:space:]}]*env)'
 # El home, y su carpeta en Windows: C:/Users/x, y /c/Users/x o /mnt/c/Users/x desde bash.
-home_vars='~[[:alnum:]_-]*|\$HOME|\$\{HOME[^}]*\}|\$\{?env:(USERPROFILE|HOMEPATH|HOME)\}?|%(USERPROFILE|HOMEPATH)%|/home/[^/[:space:];&|]+'
+home_vars='~[^/[:space:];&|]*|\$HOME|\$\{HOME[^}]*\}|\$\{?env:(USERPROFILE|HOMEPATH|HOME)\}?|%(USERPROFILE|HOMEPATH)%|/home/[^/[:space:];&|]+'
 win_disk='([a-z]:|(/mnt|/cygdrive)?/[a-z])/+users'
 home_end='[)]?(/\.\./[^/[:space:];&|]+)?'
 # Suelto en el comando tiene que empezar ahí: `src/a/users/b` es la carpeta de un proyecto.
@@ -213,7 +237,7 @@ matches "${start}yarn( [^|;&]*)? global add" &&
 
 # Un pip ya activado en otro comando no se ve: hace falta la ruta del entorno en el mismo comando.
 if matches "${start}(pip3?|python3? -m pip3?) install( |\$)" && [ -z "${VIRTUAL_ENV:-}" ] &&
-    ! printf '%s' "$simple" | grep -Eq "venv[/\\\\](bin|Scripts)|activate|${start}uv( |\$)"; then
+    ! test_re "$simple" "venv[/\\\\](bin|Scripts)|activate|${start}uv( |\$)"; then
     block "pip fuera de un entorno virtual; usá python3 -m venv .venv y .venv/bin/pip install."
 fi
 

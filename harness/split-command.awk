@@ -1,9 +1,8 @@
 # Separa lo que un comando de shell ejecuta de lo que es texto: lo citado pasa a ser un marcador; las
 # sustituciones $(…) y `…` que haya adentro, y los heredocs, salen en líneas aparte.
-# Si algo queda sin cerrar o es ambiguo sale con 1: quien llama bloquea, porque podría esconder algo.
+# Si algo queda sin cerrar o es ambiguo prende `broken`: quien llama bloquea, porque podría esconder algo.
 BEGIN { SQ = "\047"; MARK = "QQQ%QQQ"; RESULT = "QQQ%SUB" }
-{ text = text $0 "\n" }
-END { scan(text, 1, 0); if (broken) exit 1; printf "%s", extra }
+function split_command(s) { scan(s, 1, 0); return extra }
 
 function fail() { broken = 1; return 0 }
 

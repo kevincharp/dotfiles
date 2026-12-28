@@ -879,7 +879,7 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'git commit -F - <<EOF' 'npx -y x' 'conenv gh repo list' 'cd x && conenv gh repo list' 'conenv a; dotenv-get B' \
               $'git commit -m "$(cat <<\'EOF\'\nfix: don\'t usar git push origin main :)\nEOF\n)"' \
               $'# don\'t\nls # it\'s' \
-              'git commit -m "$(date)"' "find . -name '*.sh' -exec wc -l {} \;" 'git log --format="%h (%s)"' \
+              'git commit -m "$(date)"' $'git commit -m "docs: 10\u00a0MB"' "find . -name '*.sh' -exec wc -l {} \;" 'git log --format="%h (%s)"' \
               'curl -sSfL https://api.github.com/repos/o/r' 'git -c user.name=x commit -m y' \
               'cd ~/.dotfiles && cat .env.example' 'cat .env.example' 'ls ~/.config/*' 'cat ./app/.env' \
               'cd ~ && ls' "cd ~; gh api repos/o/r/issues --jq '.[0].type'" 'gh api repos/o/r/pulls/3/reviews' \
@@ -925,7 +925,8 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'git -c include.path=/tmp/x fetch' 'gh api repos/o/r/pulls/3/reviews -fevent=APPROVE' \
               'gh api -X "PUT" repos/o/r/pulls/3/merge' 'curl -d x https://api.github.com/repos/o/r/merges' \
               'curl --json x https://api.github.com/repos/o/r/merges' 'cat ~//.env' 'cat ~/./.env' \
-              'cat ~/.dotfiles/../.env' 'cat ~kevin/.env' 'cd ~ && cat .env' 'cd; cat ./.env' $'cd ~\ncat .env' \
+              'cat ~/.dotfiles/../.env' 'cat ~kevin/.env' 'cat ~josé/.env' $'git\u3000push origin main' $'git push\u00a0origin main' $'gh pr\u2003merge 3' $'echo a\u00a0# ; git push origin main' $'echo a\u2003# ; git push origin main' \
+              $'echo "$(cat <<\'X\'\u00a0\nhola\nX\u00a0\ngit push origin main\nX\n)"' $'curl -d x https://api.github.com/repos/o/r/merges -H a:\u00a0-X GET' 'a; conenv- ; f(){ conenv y; }; f; conenv' 'cd ~ && cat .env' 'cd; cat ./.env' $'cd ~\ncat .env' \
               'cat ~/.en*' 'cat ~/.[e]nv' 'cat ~/{.env,.x}' 'cd $HOME && cat .e*' \
               'cat ~/.env|../../x' 'cat ~/.env>../../x' $'cat ~/.env\n../../run.sh' 'cat ~/../kevin/.env' \
               'cd ~/. && cat .env' 'cd -- ~ && cat .env' \
@@ -1001,22 +1002,36 @@ if [[ -f "$_guard" ]]; then
     _closed 2 "sin jq, comando prohibido" "$_gd/bin" "$_guard" "git push origin main"
     _closed 2 "sin jq, prohibido en la segunda línea" "$_gd/bin" "$_guard" 'ls\ngit push origin main'
     # Una herramienta presente pero rota.
-    for _b in sed grep tr awk cat wc; do
-        mkdir "$_gd/bad$_b"; printf '#!/bin/sh\nexit 1\n' >"$_gd/bad$_b/$_b"; chmod +x "$_gd/bad$_b/$_b"
-        _closed 2 "con $_b roto" "$_gd/bad$_b:$PATH" "$_repo_root/harness/check-command.sh" ls
+    for _b in 0 1; do
+        mkdir "$_gd/awk$_b"; printf '#!/bin/sh\nexit %s\n' "$_b" >"$_gd/awk$_b/awk"; chmod +x "$_gd/awk$_b/awk"
+        _closed 2 "con un awk roto que sale con $_b" "$_gd/awk$_b:$PATH" "$_repo_root/harness/check-command.sh" ls
     done
+    [[ "$(bash "$_repo_root/harness/check-command.sh" </tmp 2>/dev/null; echo $?)" == 2 ]] || { test_fail "hook de push" "entrada que no se puede leer: debía bloquear"; _gf=1; }
+    _closed 2 "sin comando" "$PATH" "$_guard" ""
+    # Un archivo largo por heredoc: un recorte o un awk que lean de más lo llevan de 0,3 s a decenas.
+    { echo "cat >x <<'EOF'"; for _b in {1..650}; do echo "const args = ['git', 'log', \"x\"] // sección $_b: git diff sin cambios, ni un gh api"; done; echo EOF; } >"$_gd/long"
+    timeout 5 bash "$_repo_root/harness/check-command.sh" <"$_gd/long" 2>/dev/null || { test_fail "hook de push" "un comando de 60 KB tarda más de 5 s o se bloquea"; _gf=1; }
+    cat "$_gd/long" "$_gd/long" >"$_gd/huge"
+    [[ "$(timeout 5 bash "$_repo_root/harness/check-command.sh" <"$_gd/huge" 2>/dev/null; echo $?)" == 2 ]] || { test_fail "hook de push" "un comando de más de 64 KB debía bloquearse"; _gf=1; }
     _closed 2 "sin jq, tabulador en el comando" "$_gd/bin" "$_guard" 'git\tpush origin main'
     _closed 2 "sin jq, ruta de Windows" "$_gd/bin" "$_guard" 'git -C C:\\\\nuevo remote add x y'
     _closed 2 "sin jq, entrar al home de Windows y leer en la otra línea" "$_gd/bin" "$_guard" 'cd C:\\\\Users\\\\u\ngc .env'
     # Con la ruta del script en `\`, como la pasa opencode en Windows.
-    mkdir -p "$_gd/win/C:/h"; cp "$_repo_root/harness/split-command.awk" "$_gd/win/C:/h/"
+    mkdir -p "$_gd/win/C:/h"; cp "$_repo_root"/harness/*.awk "$_gd/win/C:/h/"
     cp "$_repo_root/harness/check-command.sh" "$_gd/win/C:\\h\\check-command.sh"
     (cd "$_gd/win" && echo ls | bash 'C:\h\check-command.sh') 2>/dev/null || { test_fail "hook de push" "ruta del script con barras de Windows"; _gf=1; }
     _closed 2 "sin jq, ~/.env con ruta de Windows" "$_gd/bin" "$_guard" 'type C:\\\\Users\\\\u\\\\.env'
     mkdir "$_gd/harness"; cp "$_repo_root/harness/check-command.sh" "$_gd/harness/"
-    _closed 2 "sin harness/split-command.awk" "$PATH" "$_gd/.claude/hooks/block-commands.sh" ls
-    rm "$_gd/bin/sed"
-    _closed 2 "sin sed" "$_gd/bin" "$_guard" ls
+    for _b in split read; do
+        cp "$_repo_root"/harness/*.awk "$_gd/harness/"; rm "$_gd/harness/$_b-command.awk"
+        _closed 2 "sin harness/$_b-command.awk" "$PATH" "$_gd/.claude/hooks/block-commands.sh" ls
+    done
+    # Con awk y nada más: un programa nuevo en la revisión la haría lenta en Windows (~0,5 s cada uno).
+    mkdir "$_gd/only"; printf '#!/bin/sh\necho >>"%s"\nexec "%s" "$@"\n' "$_gd/runs" "$(command -v awk)" >"$_gd/only/awk"; chmod +x "$_gd/only/awk"
+    [[ "$(echo ls | PATH="$_gd/only" "$BASH" "$_repo_root/harness/check-command.sh" 2>&1; echo $?)" == 0 && "$(wc -l <"$_gd/runs")" -eq 1 ]] \
+        || { test_fail "hook de push" "check-command.sh abre algo más que un awk"; _gf=1; }
+    rm "$_gd/bin/awk"
+    _closed 2 "sin awk" "$_gd/bin" "$_guard" ls
     [[ $_gf -eq 0 ]] && test_ok "hook de push: bloquea si falta el núcleo, jq falla o falta una herramienta"
     rm -rf "$_gd"
     unset -f _closed

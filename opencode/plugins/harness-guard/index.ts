@@ -12,6 +12,9 @@ import { findBash, holdsSecrets } from "./bash.ts"
 const here = path.dirname(realpathSync(fileURLToPath(import.meta.url)))
 const checkCommand = path.resolve(here, "../../../harness/check-command.sh")
 
+// Holgado: en una PC con antivirus corporativo, solo abrir bash y awk pasa el segundo.
+const TIMEOUT_MS = 30_000
+
 type ShellCall = { command: unknown; workdir?: unknown }
 
 // También los anidados: una automatización lleva el suyo en `action` y después corre sin otra revisión.
@@ -27,8 +30,17 @@ function check({ command, workdir }: ShellCall, directory: string) {
   const cwd = path.resolve(directory, typeof workdir === "string" ? workdir : ".").replaceAll("'", "")
   const bash = findBash()
   if (!bash) throw new Error("Bloqueado: no se encontró el bash de Git para revisar el comando. Instalá Git for Windows.")
-  const result = spawnSync(bash, [checkCommand], { input: `cd '${cwd}'\n${command}`, encoding: "utf8", timeout: 10_000 })
-  if (result.status !== 0) throw new Error(result.stderr?.trim() || "Bloqueado: no se pudo revisar el comando.")
+  const result = spawnSync(bash, [checkCommand], {
+    input: `cd '${cwd}'\n${command}`,
+    encoding: "utf8",
+    timeout: TIMEOUT_MS,
+    // Sin esto, Windows abre una terminal en blanco por cada comando revisado.
+    windowsHide: true,
+  })
+  if (result.status === 0) return
+  const code = (result.error as NodeJS.ErrnoException | undefined)?.code ?? result.signal ?? result.status
+  const reason = code === "ETIMEDOUT" ? `la revisión tardó más de ${TIMEOUT_MS / 1000} s` : `la revisión falló (${code})`
+  throw new Error(result.stderr?.trim() || `Bloqueado: no se pudo revisar el comando: ${reason}.`)
 }
 
 export default Plugin.define({

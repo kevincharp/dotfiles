@@ -127,7 +127,11 @@ done <<<"${command_line//[|;&]/$'\n'}"
 # Las únicas opciones con las que `git … stash push` no es un push: con otra, stash puede ser su valor.
 stash_opts="(${sp}+(-[cC]${sp}+[^[:space:]]+|--no-pager|--no-optional-locks|-P))*"
 for full in "${pushes[@]}"; do
-    test_re "$full" "^[^[:alnum:]]?git$stash_opts${sp}+(stash|subtree)${sp}+push(${sp}|\$)" && continue
+    if split_at "$full" "^[^[:alnum:]]?git$stash_opts${sp}+stash${sp}+push(${sp}|\$)"; then
+        # zsh encadena sin separador: `{ git stash push } always { git push … }`.
+        test_re " $after" "${start}git${sp}(.*${sp})?push(${sp}|\$)" && block "escribí el git push en un comando aparte."
+        continue
+    fi
     push_args=${full#*[[:space:]]push}
     positional=()
     for word in $push_args; do

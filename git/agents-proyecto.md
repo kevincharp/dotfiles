@@ -9,7 +9,8 @@
 - Tests: `<comando>`
 - Linter o chequeos: `<comando>` (si hay)
 - Probar como usuario, sin una persona (lo usa el `verifier`): `<comando de
-  e2e, navegador sin pantalla, llamada a la API…>`. Lo que solo se prueba a
+  e2e, navegador sin pantalla, llamada a la API…>`. Si lleva varios pasos, van
+  en la skill `run-<proyecto>` y acá solo se la nombra. Lo que solo se prueba a
   mano: <qué y por qué>.
 - Validación al cerrar cada turno: `.claude/verify.sh` (versionado; corre los
   tests y el linter rápidos y sale distinto de 0 si algo falla). El hook `Stop`

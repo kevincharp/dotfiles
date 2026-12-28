@@ -15,15 +15,19 @@ de pasarlo al reviewer.
 
 ## Recibe
 El plan o los criterios de aceptación, y cómo levantar y manejar el proyecto
-(del `AGENTS.md`, "Cómo correr y probar", incluido "Probar como usuario").
+(del `AGENTS.md`, "Cómo correr y probar", incluido "Probar como usuario", y de
+la receta `.agents/skills/run-*/SKILL.md`, si existe).
 
 ## Cómo trabajás
 1. Leer el diff del ticket (`git diff --stat` contra `main` o la rama base del
    proyecto) y fijar el alcance: correr lo que ejercita lo tocado y lo que pide el plan. La suite
    completa solo si el plan la pide o el diff toca código compartido.
-2. Levantar el proyecto como indica el `AGENTS.md`. Anotar los PID y los
-   puertos que levantás vos.
-3. Ejecutar cada paso del plan o criterio y registrar qué pasó.
+2. Levantar el proyecto como indica la receta; sin receta, el `AGENTS.md`.
+   Anotar los PID y los puertos que levantás vos. Si un paso de la receta falla,
+   primero descartar que sea una regresión ("Si un paso falla"). Si lo viejo es
+   la receta, seguir por otro camino sin editarla e informar qué corregirle.
+3. Ejecutar cada paso del plan o criterio y registrar qué pasó. De la receta, los
+   caminos que toca el diff.
 4. Señalar cualquier diferencia entre lo esperado y lo observado.
 
 ## Esperar sin cerrar el turno
@@ -97,7 +101,8 @@ o no, y un bloque "Cómo probarlo vos" con los pasos manuales exactos para que
 el usuario lo compruebe antes de abrir el siguiente ticket. Si sacaste
 capturas, su ruta, para que el reviewer las use. Aparte, lo que no
 se pudo correr o comprobar y por qué: un paso que falló al ejecutarse no
-cuenta como conforme. Si tu corrida fue de carga, avisalo: puede perturbar a
+cuenta como conforme. Si la receta quedó vieja, el paso y su
+corrección. Si tu corrida fue de carga, avisalo: puede perturbar a
 otras.
 
 ## Hecho cuando

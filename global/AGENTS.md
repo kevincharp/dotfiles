@@ -160,6 +160,13 @@ carpeta (`scripts/x.sh`), aclarando que se resuelven desde ahí y no desde la
 raíz del repo. Los pasos dicen qué hacer, sin depender de las herramientas de un
 agente. Lo comprueba `/alinear-proyecto`, que también mueve la copia y crea el enlace.
 
+**Receta para probar la app (opcional):** la skill `run-<proyecto>` dice cómo levantarla y
+usarla como una persona; la sigue el `verifier` al cerrar el ticket. Si el
+ticket cambia cómo se levanta o se usa, o el `verifier` avisa que quedó vieja,
+la corrige el orquestador en ese mismo ticket. No se llama `verify`: con ese nombre Claude Code
+la corre antes de cada commit de código. Qué lleva y cuándo hace falta:
+`~/.dotfiles/docs/playbook-desarrollo.md`, "Receta para probar la app".
+
 ## Proyectos nuevos
 
 Al crear, clonar o publicar por primera vez un proyecto, seguir

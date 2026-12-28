@@ -106,7 +106,8 @@ costó un 15% más y ahorró 3,5 de 22 minutos en dos tickets chicos):
    WebDriver en apps de escritorio, llamadas a la API) y qué queda a mano.
    `librarian` recomienda la herramienta según el tipo de proyecto; las
    dependencias nuevas se aprueban como siempre. Va a "Probar como usuario"
-   del `AGENTS.md`: sin eso, el `verifier` termina releyendo el código.
+   del `AGENTS.md`: sin eso, el `verifier` termina releyendo el código. Si son
+   varios pasos, va como [receta](#receta-para-probar-la-app).
 9. Seguir con la especificación y los tickets. Al armarlos, marcar cuál es el
    último del MVP (la versión más chica que ya le sirve a alguien): un milestone
    `MVP` si van como issues (GitHub o GitLab), o una marca en el ticket si son archivos.
@@ -114,6 +115,24 @@ costó un 15% más y ahorró 3,5 de 22 minutos en dos tickets chicos):
 En un proyecto ya iniciado no hay entrevista sobre la idea: el agente lee el
 código, informa el stack que ya tiene y propone cambios sin aplicarlos hasta que
 los apruebe.
+
+## Receta para probar la app
+
+La skill `run-<proyecto>` de cada proyecto (formato en `global/AGENTS.md`,
+"Skills de un proyecto"). Hace falta cuando probar la app como usuario lleva
+varios pasos; si alcanza con un comando, queda en "Probar como usuario" del
+`AGENTS.md`. Se escribe corriéndola: un paso que no se ejecutó no va. Por el
+nombre `run-` y el enlace en `.claude/skills/`, también la siguen `/run` y
+`/verify` de Claude Code.
+
+- **`description`:** "Levantar <proyecto> y probarlo como usuario".
+- **Preparar:** qué instalar, servicios y datos de prueba, nunca los reales. Los
+  usuarios de prueba, por el nombre de su variable, sin la clave.
+- **Levantar:** el comando, el puerto y cómo saber que ya está listo.
+- **Recorrido:** los 2 a 5 caminos principales, cada uno con lo que se hace y lo
+  que se tiene que ver. Si depende del azar o de la hora, cómo fijarlos.
+- **Cerrar:** cómo apagar solo lo que se levantó.
+- **A mano:** lo que un agente no puede probar, y por qué.
 
 ## Antes del primer push
 

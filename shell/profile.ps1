@@ -361,6 +361,18 @@ function update-all {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         Write-Host "==> winget (apps del sistema)" -ForegroundColor Cyan
         winget upgrade --all --accept-package-agreements --accept-source-agreements
+        # opencode cambio de Id en winget: el viejo quedo en la 1.x y no recibe versiones. Como ya no
+        # esta en el catalogo, se desinstala por la clave con que winget lo registro en Windows.
+        $oldOpencode = Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SST.opencode_*',
+            'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SST.opencode_*' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($oldOpencode) {
+            winget show --id Anomaly.OpenCode -e --accept-source-agreements *> $null
+            if ($LASTEXITCODE -eq 0) { winget uninstall --product-code $oldOpencode.PSChildName }
+            if ($LASTEXITCODE -eq 0) {
+                winget install --id Anomaly.OpenCode -e --accept-package-agreements --accept-source-agreements
+            }
+            if ($LASTEXITCODE -ne 0) { Write-Warning "opencode no quedo actualizado. Si 'winget list opencode' no muestra Anomaly.OpenCode: winget install --id Anomaly.OpenCode -e" }
+        }
     }
     if (Get-Command npm -ErrorAction SilentlyContinue) {
         Write-Host "==> npm (paquetes globales, p.ej. codex)" -ForegroundColor Cyan

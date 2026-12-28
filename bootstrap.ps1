@@ -124,6 +124,9 @@ $DOTFILES = @(
     @{ Src='opencode\plugins\agent-board';  Dst="$HOME\.config\opencode\plugins\agent-board"; Mode='link'; Tool='opencode' }
     @{ Src='opencode\plugins\file-board';   Dst="$HOME\.config\opencode\plugins\file-board"; Mode='link'; Tool='opencode' }
     @{ Src='opencode\agents';              Dst="$HOME\.config\opencode\agents"        ; Mode='link'; Tool='opencode' }
+    # Skills propias: Claude Code las recibe como plugins; Codex y opencode las leen de ~/.agents/skills.
+    @{ Src='claude-skills\librarian';        Dst="$HOME\.agents\skills\librarian"     ; Mode='link'; Tool=@('codex', 'opencode') }
+    @{ Src='claude-skills\alinear-proyecto'; Dst="$HOME\.agents\skills\alinear-proyecto"; Mode='link'; Tool=@('codex', 'opencode') }
     # Flow Launcher (launcher de Windows): config general por symlink. Los
     # Settings.json de cada plugin se agregan abajo desde $flowPlugins.
     @{ Src='flowlauncher\Settings.json';    Dst="$env:APPDATA\FlowLauncher\Settings\Settings.json"; Mode='link'; Tool='flowlauncher' }
@@ -1271,8 +1274,8 @@ if ($SkipDotfiles) {
         $src = Join-Path $root $df.Src
         $dst = $df.Dst
 
-        # Gate por herramienta: sin dueño elegido o instalado, la config no se aplica.
-        if ($df.ContainsKey('Tool') -and -not (Test-ToolWanted $df.Tool)) {
+        # Gate por herramienta: sin dueño (uno, si son varios) elegido o instalado, la config no se aplica.
+        if ($df.ContainsKey('Tool') -and -not ($df.Tool | Where-Object { Test-ToolWanted $_ })) {
             Write-Log "$($df.Src): $($df.Tool) no seleccionado ni instalado, saltando" 'SKIP'
             continue
         }

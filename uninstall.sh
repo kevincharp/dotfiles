@@ -83,6 +83,8 @@ DOTFILES_TARGETS=(
     "$HOME/.config/opencode/plugins/agent-board"
     "$HOME/.config/opencode/plugins/file-board"
     "$HOME/.config/opencode/agents"
+    "$HOME/.agents/skills/librarian"
+    "$HOME/.agents/skills/alinear-proyecto"
     # Copia del vault con el token de iCloud: no debe quedar huerfana.
     "$HOME/.config/rclone/rclone.conf"
 )

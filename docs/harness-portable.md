@@ -24,7 +24,7 @@ cualquier modelo (Claude, GPT, uno local). Decidido el 20/12/2026.
   con Ollama o LM Studio), sin tocar el núcleo.
 
 Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
-**Codex** solo comparte `global/AGENTS.md` y no tiene adaptador por ahora.
+**Codex** comparte `global/AGENTS.md` y las skills, y no tiene adaptador por ahora.
 
 ## Inventario
 
@@ -35,8 +35,9 @@ Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
 | Reglas por área | `.claude/rules/*.md` (contenido) | Carga por `paths:` | A mano: la tabla de `AGENTS.md` dice qué archivo leer antes de tocar un área |
 | Docs de proceso | `docs/` (`playbook-desarrollo`, `estado-trabajo`, `sesiones`, `worktrees`, `proyecto-nuevo`) | Punteros desde el global | Igual |
 | Agentes | El molde: [`docs/molde-agente.md`](molde-agente.md) | `.claude/agents/*.md` (con `model` y herramientas): el texto se edita acá | `opencode/agents/*.md`, generados con `opencode/build-agents.sh`; el modelo, en la config de cada cuenta |
-| Skills propias | `claude-skills/*/SKILL.md` | Plugins del marketplace | Apuntar a `claude-skills/`: pendiente |
-| Skills de terceros | — | Plugins (`mattpocock-skills`, marketplace) | Sin camino todavía |
+| Skills propias | `claude-skills/*/SKILL.md` | Plugins del marketplace: `/librarian` | Enlace del bootstrap en `~/.agents/skills/`, que también lee Codex: `@librarian` (en Codex, `$librarian`) |
+| Skills de un proyecto | `.agents/skills/<skill>/` del proyecto ("Skills de un proyecto" en `global/AGENTS.md`) | Por el enlace `.claude/skills/<skill>` | Directo, igual que Codex. `/alinear-proyecto` avisa lo que falte |
+| Skills de terceros | — | Plugins (`mattpocock-skills`, marketplace) | Por proyecto, con `npx skills add` (lo hace `librarian`); las globales, sin camino todavía |
 | Plantillas de proyecto | `git/` y `/alinear-proyecto` (`scripts/check.sh`) | Skill | Igual que las skills propias |
 | Política de seguridad | Rutas y comandos negados (hoy en `permissions.deny`) | `permissions.deny` | `policies` de `opencode/opencode.jsonc` (`test-bootstrap.sh` compara las dos listas) |
 | Bloqueo de comandos | `harness/check-command.sh` | `.claude/hooks/block-commands.sh` (`PreToolUse`) | `opencode/plugins/harness-guard` (`execute.before`), enlazado por el bootstrap |

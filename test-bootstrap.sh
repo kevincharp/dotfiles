@@ -535,6 +535,10 @@ _gated_sh=(
     'link_dir "opencode/plugins/agent-board"|opencode'
     'link_dir "opencode/plugins/file-board"|opencode'
     'link_dir "opencode/agents"|opencode'
+    'link_dir "claude-skills/librarian"|opencode'
+    'link_dir "claude-skills/librarian"|codex'
+    'link_dir "claude-skills/alinear-proyecto"|opencode'
+    'link_dir "claude-skills/alinear-proyecto"|codex'
     'ulauncher/settings.json|ulauncher'
     'openlogi/config.toml|openlogi'
     'shell/zshrc|zsh'
@@ -562,9 +566,9 @@ else
 fi
 # OJO: los paths de $DOTFILES son de Windows (un backslash). En comillas simples
 # '\\' seria DOS backslashes literales y no matchearia nada.
-for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\cli.json|opencode' 'opencode\plugins\harness-guard|opencode' 'opencode\plugins\statusline|opencode' 'opencode\plugins\status-board|opencode' 'opencode\plugins\agent-board|opencode' 'opencode\plugins\file-board|opencode' 'opencode\agents|opencode' 'terminal\settings.json|windows-terminal'; do
+for _entry in 'yazi\yazi.toml|yazi' 'global\AGENTS.md|claude' 'orchestrator\AGENTS.md|claude' '.claude\settings.json|claude' 'opencode\opencode.jsonc|opencode' 'opencode\cli.json|opencode' 'opencode\plugins\harness-guard|opencode' 'opencode\plugins\statusline|opencode' 'opencode\plugins\status-board|opencode' 'opencode\plugins\agent-board|opencode' 'opencode\plugins\file-board|opencode' 'opencode\agents|opencode' 'claude-skills\librarian|opencode' 'claude-skills\librarian|codex' 'claude-skills\alinear-proyecto|opencode' 'claude-skills\alinear-proyecto|codex' 'terminal\settings.json|windows-terminal'; do
     _pat="${_entry%%|*}"; _tool="${_entry##*|}"
-    if grep -F "$_pat" "$_bs_ps" | grep -q "Tool='$_tool'"; then
+    if grep -F "$_pat" "$_bs_ps" | grep -qE "Tool=(@\(.*)?'$_tool'"; then
         test_ok "Config de $_tool con Tool='$_tool' (bootstrap.ps1)"
     else
         test_fail "Config de $_tool" "la entrada de \$DOTFILES no declara Tool='$_tool'"
@@ -1275,7 +1279,29 @@ if command -v jq >/dev/null 2>&1; then
         [[ "$_out" == *"$_t"* ]] || { test_fail "alinear-proyecto" "opencode: no avisó \"$_t\""; _al_fail=1; }
     done
 fi
-[[ $_al_fail -eq 0 ]] && test_ok "alinear-proyecto: plantillas cubiertas, --apply alinea lo mecánico y opencode no pisa lo global"
+# skills: --apply deja la copia real en .agents y el enlace en .claude, y avisa lo que va a mano.
+mkdir -p "$_ad/.claude/skills/una" "$_ad/.claude/skills/dos" "$_ad/.agents/skills/dos" "$_ad/.claude/skills/tres"
+ln -s ../../.claude/skills/tres "$_ad/.agents/skills/tres"
+printf 'Hola\n' >"$_ad/.claude/skills/tres/SKILL.md"
+printf 'Correr scripts/x.sh\n' >"$_ad/.claude/skills/una/SKILL.md"
+(cd "$_ad" && DOTFILES="$_repo_root" bash "$_al" --apply skills >/dev/null \
+    && [[ -L .claude/skills/una && .agents/skills/una/SKILL.md -ef .claude/skills/una/SKILL.md && ! -L .agents/skills/una && -L .claude/skills/tres && ! -L .agents/skills/tres && -f .claude/skills/tres/SKILL.md ]]) \
+    || { test_fail "alinear-proyecto" "--apply skills no enlazó la skill"; _al_fail=1; }
+printf 'bash .claude/skills/dos/x.sh\n' | tee "$_ad/.claude/skills/dos/SKILL.md" >"$_ad/.agents/skills/dos/SKILL.md"
+echo '.claude/skills/una' >>"$_ad/.gitignore"
+# Carpeta entera enlazada a otra: no mueve nada.
+mkdir -p "$_ad/otro/.claude" "$_ad/otro/comun/cuatro"
+echo hola >"$_ad/otro/comun/cuatro/SKILL.md"
+ln -s ../comun "$_ad/otro/.claude/skills"
+(cd "$_ad/otro" && git init -q && ! DOTFILES="$_repo_root" bash "$_al" --apply skills >/dev/null 2>&1 \
+    && [[ ! -L comun/cuatro && -f comun/cuatro/SKILL.md && ! -e .agents ]]) \
+    || { test_fail "alinear-proyecto" "--apply skills movió una skill de una carpeta enlazada"; _al_fail=1; }
+ln -s ../../.agents/skills/rota "$_ad/.claude/skills/rota"
+_out=$(cd "$_ad" && DOTFILES="$_repo_root" bash "$_al" || true)
+for _t in 'dos: dos copias' 'dos: SKILL.md cita' 'una: git ignora .claude' 'rota: no está en .claude'; do
+    [[ "$_out" == *"$_t"* ]] || { test_fail "alinear-proyecto" "skills: no avisó \"$_t\""; _al_fail=1; }
+done
+[[ $_al_fail -eq 0 ]] && test_ok "alinear-proyecto: plantillas cubiertas, --apply alinea lo mecánico, opencode no pisa lo global y las skills son una sola copia"
 rm -rf "$_ad"
 unset _al _al_fail _t _ad _id _out
 

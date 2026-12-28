@@ -1517,6 +1517,11 @@ if want_tool opencode; then
     link_dir "opencode/plugins/file-board"    "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/file-board"
     link_dir "opencode/agents"                "${XDG_CONFIG_HOME:-$HOME/.config}/opencode/agents"
 fi
+# Skills propias: Claude Code las recibe como plugins; Codex y opencode las leen de ~/.agents/skills.
+if want_tool codex || want_tool opencode; then
+    link_dir "claude-skills/librarian"        "$HOME/.agents/skills/librarian"
+    link_dir "claude-skills/alinear-proyecto" "$HOME/.agents/skills/alinear-proyecto"
+fi
 
 _omp_themes_dst="${XDG_CONFIG_HOME:-$HOME/.config}/oh-my-posh/themes"
 _omp_src="$REPO_ROOT/shell/themes/claude-code.omp.json"

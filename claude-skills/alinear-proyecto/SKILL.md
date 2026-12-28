@@ -1,6 +1,6 @@
 ---
 name: alinear-proyecto
-description: Compara el proyecto actual contra las convenciones vigentes del harness de dotfiles (plantillas de ginit, hooks, verify.sh, CI, STATUS, tablero, citas que ya no existen, config de opencode que pisa la global), muestra las diferencias por riesgo y aplica solo las que el usuario elija, en `main` local (sin PR; el push es del usuario) y con verificación; lo que no elige queda en BACKLOG.local.md. Se invoca con /alinear-proyecto.
+description: Compara el proyecto actual contra las convenciones vigentes del harness de dotfiles (plantillas de ginit, hooks, verify.sh, CI, STATUS, tablero, citas que ya no existen, config de opencode que pisa la global, skills que no leen todas las herramientas), muestra las diferencias por riesgo y aplica solo las que el usuario elija, en `main` local (sin PR; el push es del usuario) y con verificación; lo que no elige queda en BACKLOG.local.md. Se invoca con /alinear-proyecto.
 disable-model-invocation: true
 ---
 
@@ -47,6 +47,8 @@ de la plantilla. Por nivel:
     queda bloqueado.
   - `opencode`: al sacar la clave, el proyecto vuelve al agente, al modelo o al
     bloqueo de comandos globales; ver si alguien del equipo la necesita.
+  - `skills`: al versionar una que estaba ignorada, buscar antes secretos y datos
+    privados en sus archivos.
   - secciones de `AGENTS.md`/`REVIEW.md`: cambian cómo trabajan los agentes acá.
   - `tablero`: crea un Project y etiquetas visibles en el remoto; en un repo
     público, los tickets del backlog quedan públicos.
@@ -127,6 +129,8 @@ arriba son por convención; el riesgo del informe final usa la tabla global
 
 - No edita `~/.dotfiles`. Si una convención está mal o falta una, se le pide a
   la sesión `dotfiles-harness` (`~/.dotfiles/docs/sesiones.md`).
-- No pisa archivos existentes: `--apply` solo crea lo que falta o suma líneas.
+- No pisa archivos existentes: `--apply` crea lo que falta o suma líneas; solo
+  `skills` mueve algo (la skill, de `.claude/skills` a `.agents/skills`, y deja
+  el enlace).
 - No mueve contenido de un `CLAUDE.md` ignorado por git a `AGENTS.md`: son
   notas privadas y `AGENTS.md` se publica.

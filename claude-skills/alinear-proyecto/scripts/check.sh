@@ -29,6 +29,7 @@ CONVENTIONS=(
     "tablero|2026-12-18|Medio|Repo publicado con su tablero según la plantilla (docs/estado-trabajo.md, \"Plantilla del tablero de proyecto\")|a mano y con confirmación (crea cosas en GitHub o GitLab): seguir esa sección; después, BACKLOG.local.md pasa a tickets"
     "refs|2026-12-15|Medio|Las rutas que citan AGENTS.md, CLAUDE.md, REVIEW.md y .claude/rules existen|a mano: corregir o borrar la cita"
     "opencode|2026-12-22|Medio|La configuración de opencode del proyecto, si tiene, no pisa la global (bloqueo de comandos, agentes, modelo)|a mano: borrar esa clave o archivo, o declarar la excepción en AGENTS.md"
+    "skills|2026-12-28|Medio|Las skills del proyecto son una sola copia que leen Claude Code, opencode y Codex (global/AGENTS.md, \"Skills de un proyecto\")|--apply deja la copia real en .agents/skills y el enlace en .claude/skills; lo demás, a mano. En Windows los enlaces piden Modo de desarrollador y core.symlinks=true en git"
 )
 
 field() { local IFS='|'; read -r -a _f <<< "$1"; echo "${_f[$2]}"; }
@@ -298,6 +299,59 @@ check_opencode() {
     echo "pisa la configuración global de opencode, o no se pudo comprobar:"
     printf '        %s\n' "${missing[@]}"
     return 1
+}
+
+# Claude Code lee .claude/skills; Codex, .agents/skills; opencode, las dos.
+skill_names() {
+    local d
+    for d in .claude/skills/* .agents/skills/*; do
+        # -L: también un enlace que quedó sin destino.
+        [[ -f "$d/SKILL.md" || -L "$d" ]] && basename "$d"
+    done | sort -u
+}
+check_skills() {
+    local name dir path missing=()
+    while IFS= read -r name; do
+        for dir in .claude .agents; do
+            path="$dir/skills/$name"
+            if [[ ! -f "$path/SKILL.md" ]]; then
+                missing+=("$name: no está en $dir/skills (falta el enlace, está roto, o git lo bajó como archivo de texto)")
+            elif [[ ! -L "$path" ]] && tr '\\' / < "$path/SKILL.md" | grep -qF "/skills/$name/"; then
+                missing+=("$name: SKILL.md cita su carpeta con ruta fija; van relativas a la skill")
+            fi
+            [[ -e "$path" ]] && git check-ignore -q "$path" 2>/dev/null \
+                && missing+=("$name: git ignora $path, no viaja con el repo")
+        done
+        [[ -d ".claude/skills/$name" && -d ".agents/skills/$name" && ! ".claude/skills/$name" -ef ".agents/skills/$name" ]] \
+            && missing+=("$name: dos copias, dejar la de .agents/skills y enlazar la otra")
+        [[ -L ".agents/skills/$name" && -f ".agents/skills/$name/SKILL.md" ]] \
+            && missing+=("$name: .agents/skills/$name es un enlace; ahí va la copia real")
+    done < <(skill_names)
+    ((${#missing[@]} == 0)) && return 0
+    echo "skills que no son una sola copia para todas las herramientas:"
+    printf '        %s\n' "${missing[@]}"
+    return 1
+}
+apply_skills() {
+    local name real link dir
+    # Con la carpeta entera enlazada, mover sacaría la skill de donde otros la leen.
+    for dir in .claude .claude/skills .agents .agents/skills; do
+        [[ ! -L "$dir" ]] || { echo "skills: $dir es un enlace, va a mano" >&2; return 1; }
+    done
+    # En Git Bash, sin esta variable ln -s copia la carpeta en vez de enlazarla.
+    local -x MSYS=winsymlinks:nativestrict
+    while IFS= read -r name; do
+        real=".agents/skills/$name"; link=".claude/skills/$name"
+        mkdir -p .agents/skills .claude/skills
+        if [[ ! -e "$link" && ! -L "$link" && -f "$real/SKILL.md" ]]; then
+            ln -s "../../$real" "$link"
+        elif [[ ! -L "$link" && -f "$link/SKILL.md" ]] && [[ ! -e "$real" || ( -L "$real" && "$real" -ef "$link" ) ]]; then
+            [[ ! -L "$real" ]] || rm "$real"
+            mv "$link" "$real"
+            # Sin permiso para crear enlaces, la skill vuelve a donde estaba.
+            ln -s "../../$real" "$link" || { mv "$real" "$link"; return 1; }
+        fi
+    done < <(skill_names)
 }
 
 run_check() {

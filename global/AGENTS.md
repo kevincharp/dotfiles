@@ -150,6 +150,16 @@ formato del traspaso, solo `dotfiles-harness` edita el harness).
   comentarios que sobran): siempre, releyendo el diff. `/simplify`, que lanza
   subagentes revisores en Claude Code, corre solo si el usuario lo pide.
 
+## Skills de un proyecto
+
+Una skill propia de un proyecto tiene una sola copia, que leen Claude Code,
+opencode y Codex: la carpeta real en `.agents/skills/<nombre>/` y un enlace
+relativo en `.claude/skills/<nombre>`, los dos versionados y sin secretos ni
+datos privados. En `SKILL.md`, los archivos de la skill se citan relativos a su
+carpeta (`scripts/x.sh`), aclarando que se resuelven desde ahí y no desde la
+raíz del repo. Los pasos dicen qué hacer, sin depender de las herramientas de un
+agente. Lo comprueba `/alinear-proyecto`, que también mueve la copia y crea el enlace.
+
 ## Proyectos nuevos
 
 Al crear, clonar o publicar por primera vez un proyecto, seguir

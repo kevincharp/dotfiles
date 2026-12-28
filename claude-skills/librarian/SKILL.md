@@ -39,8 +39,8 @@ de memoria.
 | Catálogo abierto (skills.sh) | Solo si lo anterior no tiene nada que sirva | `npx skills find <consulta>` |
 
 Las estrellas se leen **en vivo** (cambian seguido) y completas, no por lista.
-El script `scripts/library.sh`, que está junto a este archivo (la carpeta base de
-la skill figura al comienzo de este texto), arma un archivo con un repo por
+El script `scripts/library.sh`, en la carpeta base de la skill (la de este
+archivo), arma un archivo con un repo por
 línea e imprime la carpeta temporal donde lo deja. Después se filtra con `grep`,
 sin leerlo entero:
 
@@ -54,6 +54,19 @@ descripción, listas. Si `gh` no está autenticado, decirlo y seguir con las otr
 
 Lo que está en la lista **Descartados** ya fue rechazado por el usuario: no se
 recomienda (el script lo saca).
+
+**Fuera de Claude Code** (opencode, Codex) los plugins no se cargan:
+
+- **Instalado** sale de las skills que muestra la herramienta y de
+  `.claude/skills/` y `.agents/skills/` del proyecto; "Cargado sin uso" va como
+  "no se mide acá", sin correr `/skill-doctor`.
+- De un plugin se recomiendan solo sus skills. Tras la confirmación se instalan
+  en el proyecto con
+  `npx skills add <owner/repo> --skill <nombre> --project --agent claude-code opencode codex`,
+  no con `claude plugin install`. Antes de confirmar, avisar que quedan archivos
+  sin commitear en el repo (`.agents/skills/`, `.claude/skills/` y
+  `skills-lock.json`). Si lo útil son sus hooks o comandos, decir que
+  sirve solo en Claude Code.
 
 ## 3. Filtrar y evaluar
 
@@ -175,7 +188,8 @@ del repo.
 ## Límites
 
 - No instala nada global, no desinstala nada ni edita archivos del repo del
-  usuario o la documentación de los dotfiles.
+  usuario (salvo los que deja `npx skills add`, ya confirmados) o la
+  documentación de los dotfiles.
 - La única escritura en GitHub que prevé es **Descartados**; cualquier otra
   (comentarios, issues), solo si el usuario la pide.
 - No certifica que el código de un repo sea seguro: señala los riesgos visibles.

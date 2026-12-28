@@ -51,6 +51,8 @@ también llaman los otros adaptadores. Acá van solo las trampas.
   archivos se escriben con la herramienta de edición. La excepción es
   `"$(cat <<'EOF' … EOF)"`, que es solo texto. `conenv` y la ruta de `~/.env` se
   frenan aunque vayan entre comillas: buscarlos en los docs va con Grep.
+- Va también en `PreSkillShellCommand`: los comandos que una skill corre al
+  cargarse no pasan por `PreToolUse`.
 - Lleva `"onFailure": "block"`: si el hook, `jq` o Git Bash se rompen, se frena
   todo Bash (también al editarlo o moverlo: primero el núcleo, después el
   hook). Es una red, no un muro: el respaldo es la protección de rama en GitHub.

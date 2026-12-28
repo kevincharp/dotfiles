@@ -40,7 +40,7 @@ Adaptadores: **Claude Code** (completo) y **opencode** (en construcción).
 | Skills de terceros | — | Plugins (`mattpocock-skills`, marketplace) | Por proyecto, con `npx skills add` (lo hace `librarian`); las globales, sin camino todavía |
 | Plantillas de proyecto | `git/` y `/alinear-proyecto` (`scripts/check.sh`) | Skill | Igual que las skills propias |
 | Política de seguridad | Rutas y comandos negados (hoy en `permissions.deny`) | `permissions.deny` | `policies` de `opencode/opencode.jsonc` (`test-bootstrap.sh` compara las dos listas) |
-| Bloqueo de comandos | `harness/check-command.sh` | `.claude/hooks/block-commands.sh` (`PreToolUse`) | `opencode/plugins/harness-guard` (`execute.before`), enlazado por el bootstrap |
+| Bloqueo de comandos | `harness/check-command.sh` | `.claude/hooks/block-commands.sh` (`PreToolUse` y `PreSkillShellCommand`) | `opencode/plugins/harness-guard` (`execute.before`), enlazado por el bootstrap |
 | Sensor de secretos | `git/hooks/pre-commit` | Igual (es de git) | Igual (es de git) |
 | Agente `security` | Su rol en el molde | `.claude/agents/security.md` | `opencode/agents/security.md` |
 | Guías de seguridad | — | `security-guidance`, `blast-radius` (mod) | Sin equivalente conocido |

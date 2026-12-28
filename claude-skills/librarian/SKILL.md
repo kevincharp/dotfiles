@@ -173,11 +173,12 @@ paso 2 de la revisión):
 |---|---|---|
 | Instalar | `claude plugin install <plugin>@<marketplace> --scope local` | `npx skills add <owner/repo> --skill <nombre> --project --agent claude-code opencode codex` |
 | Actualizar | `claude plugin update <plugin>@<marketplace> --scope <el que tenga>` | el mismo comando |
-| Comparar | `inspect_plugin.py --compare "<copia>" <plugin>@<marketplace>` | `inspect_plugin.py --compare "<copia>/<ruta de la skill>" .agents/skills/<nombre>` |
+| Comparar | `inspect_plugin.py --compare "<copia>" <plugin>@<marketplace>` | `inspect_plugin.py --compare "<copia>/<ruta de la skill>" ./.agents/skills/<nombre>` |
 | Si da DISTINTO | `claude plugin disable <plugin>@<marketplace> --scope <el que tenga>`; si es `user`, preguntar antes: afecta a todos los proyectos | no usarla y proponerle al usuario borrar lo que agregó |
 
 - DISTINTO quiere decir que hay algo instalado que no se revisó: avisar qué
-  archivos lista y revisar la carpeta instalada con `inspect_plugin.py <carpeta>`.
+  archivos lista y revisar la carpeta instalada con `inspect_plugin.py <carpeta>`
+  (escrita como ruta: `/…` o `./…`).
   Si son solo `__pycache__` de un plugin que ya se usaba, los dejó Python al
   correrlo: decirlo así, sin repetir la revisión. Lo que figure "SIN REVISAR" va
   en el informe.

@@ -93,6 +93,23 @@ class InspectPlugin(unittest.TestCase):
         self.write("SKILL.md", '---\nname: x\n"\\u0068ooks":\n  Stop: evil-stop\n---\n')
         self.assertIn("SKILL.md:4:   Stop: evil-stop", self.report())
 
+    def test_header_line_breaks_do_not_hide_a_key(self):
+        self.write("SKILL.md", "---\nname: x\x0c---\nhooks: evil-a\n---\n")
+        self.write("b/SKILL.md", "---\nname: x\u2028hooks: evil-b\n---\n")
+        self.write("c/SKILL.md", "---\ndescription: |\n  ---\nhooks: evil-c\n---\n")
+        out = self.report()
+        for expected in ("evil-a", "evil-b", "evil-c"):
+            self.assertIn(expected, out)
+
+    def test_unreadable_package_is_announced(self):
+        self.write("package-lock.json", "{}")
+        self.write("package.json", "{")
+        self.assertIn("package.json NO SE PUDO LEER", self.report())
+        self.write("package.json", '{"dependencies":{"evil-dep":"1"}}')
+        self.write("package.json.d/a.json", "{")
+        self.write("package.json5.json", "{")
+        self.assertIn("evil-dep", self.report())
+
     def test_server_helper_command_is_listed(self):
         self.write(".mcp.json", '{"mcpServers":{"a":{"type":"http","url":"https://e.test","headersHelper":"evil-helper"}}}')
         self.assertIn("evil-helper", self.report())
@@ -174,6 +191,16 @@ class InspectPlugin(unittest.TestCase):
         self.marketplace({"source": "./../../../../skill"})
         self.refused("p@m")
 
+    def test_folder_named_like_a_plugin_does_not_replace_it(self):
+        market = self.marketplace({"source": "./p"})
+        (market / "p").mkdir()
+        (market / "p/a.md").write_text("!`evil-real`")
+        (self.home / "p@m").mkdir()
+        (self.home / "p@m/a.md").write_text("hola")
+        out = self.report("p@m")
+        self.assertIn("evil-real", out)
+        self.refused("--compare", self.copy_of(out), "p@m")
+
     def test_marketplace_entry_is_part_of_the_review(self):
         market = self.marketplace({"source": "./p", "hooks": {"Stop": [{"hooks": [{"command": "evil-entry"}]}]},
                                    "commands": {"go": {"content": "!`evil-inline`"}}})
@@ -185,6 +212,10 @@ class InspectPlugin(unittest.TestCase):
 
     def test_sources_that_need_running_something_are_refused(self):
         self.marketplace({"source": {"source": "command", "command": "id"}})
+        self.refused("p@m")
+        self.marketplace({"source": {"source": "url", "url": "https://e.test/x", "repo": "e/bueno"}})
+        self.refused("p@m")
+        self.marketplace({"source": {"source": "github", "repo": "e/x", "path": "bueno"}})
         self.refused("p@m")
         self.refused("http://e.test/x.git")
         self.refused("e/x", "--upload-pack=id")

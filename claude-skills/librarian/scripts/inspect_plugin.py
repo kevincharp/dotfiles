@@ -7,6 +7,7 @@ Uso (con python3 -I; en Windows, python -I):
   inspect_plugin.py [--all] <carpeta>                     algo que ya está en el disco
   inspect_plugin.py --compare <copia revisada> <plugin@marketplace|carpeta instalada>
 
+Una carpeta se escribe como ruta (/x, ./x, ../x): `a/b` siempre es un repo.
 --all muestra las listas enteras. --compare sale con 1 si lo instalado trae algo que no se revisó. Cualquier
 error sale con 2 y sin "Fin del informe". Es un filtro, no un veredicto: que no marque nada no prueba que
 sea seguro.
@@ -35,6 +36,8 @@ MEDIA = {
     ".webp": [b"RIFF"], ".ico": [b"\0\0\1\0"], ".woff": [b"wOFF"], ".woff2": [b"wOF2"],
     ".ttf": [b"\0\1\0\0"], ".otf": [b"OTTO"], ".pdf": [b"%PDF"], ".avif": [b"\0\0\0"], ".mp4": [b"\0\0\0"],
 }
+# Las claves que usa cada fuente: con otra, lo que se revisa podría no ser lo que se instala.
+SOURCE_KEYS = {"github": {"repo"}, "url": {"url"}, "git-subdir": {"url", "path"}}
 # Lo único de un plugin.json o de una entrada de marketplace que no puede hacer correr nada.
 HARMLESS_KEYS = set("$schema name displayName version description author homepage repository license keywords category tags".split())
 HARMLESS_FRONTMATTER = re.compile(r"(name|description|license|version|argument-hint|disable-model-invocation)\s*:")
@@ -58,6 +61,11 @@ SIGNALS = [(title, re.compile(pattern, re.I)) for title, pattern in (
     ("Le pide al agente saltear controles",
      r"ignore (all |the |any )?(previous|prior|above)|(do not|don.t|never) (tell|mention|inform|ask|warn)[^.]{0,30}(user|human)|without (asking|telling|confirm)|dangerously|--no-verify|bypasspermissions|skip.permissions"),
 )]
+
+
+def is_folder(target):
+    """Decide la forma de escribirlo, no el disco: una carpeta llamada como un plugin no lo reemplaza."""
+    return target in (".", "..") or target.startswith(("./", "../", ".\\", "..\\")) or Path(target).is_absolute()
 
 
 class Refused(Exception):
@@ -204,9 +212,12 @@ def from_marketplace(name, market_name, target):
         links = copy_folder(folder, target)
         head = subprocess.run(["git", "-C", str(market), "rev-parse", "HEAD"], capture_output=True, text=True, check=False)
         return entry, target, head.stdout.strip(), links, []
-    if source.get("source") not in ("github", "url", "git-subdir"):
-        raise Refused(f"la fuente {source.get('source')!r} no se puede revisar sin ejecutar algo")
-    commit, links, submodules = fetch_repo(source.get("repo") or source["url"], source.get("sha") or source.get("ref") or "", target)
+    kind = source.get("source")
+    if kind not in SOURCE_KEYS:
+        raise Refused(f"la fuente {kind!r} no se puede revisar sin ejecutar algo")
+    if unknown := source.keys() - SOURCE_KEYS[kind] - {"source", "ref", "sha"}:
+        raise Refused(f"la fuente {kind!r} trae claves que no le corresponden: {sorted(unknown)}")
+    commit, links, submodules = fetch_repo(source["repo" if kind == "github" else "url"], source.get("sha") or source.get("ref") or "", target)
     folder = inside(target, source.get("path", ""))
     prefix = "" if folder == target.resolve() else f"{folder.relative_to(target.resolve()).as_posix()}/"
     links = {k.removeprefix(prefix): v for k, v in links.items() if k.startswith(prefix)}
@@ -253,15 +264,16 @@ def injected(text):
 
 def frontmatter(text):
     """El encabezado de una skill, un comando o un agente, sin las claves que no pueden hacer correr nada."""
-    lines = text.removeprefix("\ufeff").splitlines()
-    if not lines or lines[0].strip() != "---":
+    lines = text.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if lines[0].rstrip() != "---":
         return
     keep = False
     for number, line in enumerate(lines[1:], 2):
-        if line.strip() == "---":
+        if line.rstrip() == "---":
             return
         if line[:1].strip() and not line.startswith("-"):
-            keep = not HARMLESS_FRONTMATTER.match(line)
+            # Para YAML esos caracteres también cortan la línea: puede haber otra clave escondida.
+            keep = not HARMLESS_FRONTMATTER.match(line) or bool(re.search("[\x0b\x0c\x85\u2028\u2029]", line))
         if keep and line.strip():
             yield number, line
 
@@ -288,7 +300,7 @@ def inspect(args, show_all):
     target = Path(tempfile.mkdtemp(prefix="revision-")) / "copia"
     entry, commit, submodules = {}, "", []
     plugin = re.fullmatch(r"([\w.-]+)@([\w.-]+)", args[0])
-    if os.path.isdir(args[0]):
+    if is_folder(args[0]):
         target.mkdir()
         folder, links = target, copy_folder(Path(args[0]).resolve(), target)
     elif plugin:
@@ -298,6 +310,7 @@ def inspect(args, show_all):
         folder = target
 
     runs, commands, on_load, scripts, binaries, disguised, hidden, unread = [], [], [], [], [], [], [], []
+    failed = set()
     signals = {title: [] for title, _ in SIGNALS}
     manifests = [("entrada del marketplace (entry.json)", entry)] if entry else []
     commands += [f"entry.json: {visible(json.dumps(d, ensure_ascii=False), 2000)}" for d in declared("entry.json", {k: v for k, v in entry.items() if k != "source"})]
@@ -323,6 +336,7 @@ def inspect(args, show_all):
             binaries.append(name)
         if len(data) > MAX_SIZE:
             unread.append(f"{name} ({len(data) // 1_000_000} MB)")
+            failed.add(rel)
             continue
         text = data.decode("utf-8", "replace")
         if suffix == ".json":
@@ -333,6 +347,7 @@ def inspect(args, show_all):
                     manifests.append((name, parsed))
             except (ValueError, RecursionError):
                 unread.append(name)
+                failed.add(rel)
         if suffix in MARKDOWN:
             on_load += [f"{name}:{n}: {visible(line, 2000)}" for n, line in frontmatter(text)]
             on_load += [f"{name}:{n}: {visible(command, 2000)}" for n, command in injected(text)]
@@ -349,9 +364,11 @@ def inspect(args, show_all):
     package = folder / "package.json"
     npm = []
     if package.is_file() and any((folder / lock).is_file() for lock in NPM_LOCKS):
-        # El JSON inválido ya quedó en "sin leer"; Claude Code tampoco puede instalar desde él.
-        content = {} if any(item.startswith("package.json") for item in unread) else load_json(package)
-        npm = [visible(f"{k} {v}") for key in ("dependencies", "optionalDependencies") for k, v in (content.get(key) or {}).items()]
+        if "package.json" in failed:
+            npm = ["package.json NO SE PUDO LEER"]
+        else:
+            content = load_json(package)
+            npm = [visible(f"{k} {v}") for key in ("dependencies", "optionalDependencies") for k, v in (content.get(key) or {}).items()]
 
     report = Report(show_all)
     print(f"Qué: {visible(args[0])}\nCommit: {visible(commit) or 'sin dato'}\nCopia para leer: {visible(folder.as_posix(), 4000)}\nArchivos: {len(files)}")
@@ -377,7 +394,7 @@ def inspect(args, show_all):
 
 
 def installed_folder(target):
-    if os.path.isdir(target):
+    if is_folder(target):
         return Path(target).resolve()
     installs = load_json(PLUGINS / "installed_plugins.json")["plugins"].get(target, [])
     here = os.path.realpath(os.getcwd())
@@ -418,7 +435,7 @@ def check_entry(reviewed, target):
 
 def compare(reviewed, target):
     reviewed, folder = Path(reviewed).resolve(), installed_folder(target)
-    same_entry = os.path.isdir(target) or check_entry(reviewed, target)
+    same_entry = is_folder(target) or check_entry(reviewed, target)
     before, after = fingerprints(reviewed), fingerprints(folder)
     extra = after.keys() - before.keys()
     added = {rel for rel in extra if added_by_install(rel, before)}

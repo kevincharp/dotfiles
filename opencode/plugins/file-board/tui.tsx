@@ -26,6 +26,7 @@ import type { Host, RunResult } from "../../../claude-skills/file-board/core/sha
 import type { Files } from "../../../claude-skills/file-board/types"
 import { view } from "../../../claude-skills/file-board/core/view"
 import { boardUI } from "../../lib/board-ui"
+import { findProgram } from "../../lib/program"
 
 const PANEL = "dotfiles.file-board"
 // Sin brillo, el reloj avanza cada medio minuto: alcanza para "hace 3m" y la antigüedad.
@@ -112,9 +113,11 @@ export default Plugin.define({
         ),
       // Como en Claude Code: cualquier código de salida resuelve; si no arranca o se pasa del tiempo, falla.
       run: (argv, opts) =>
-        new Promise<RunResult>((resolve, reject) =>
+        new Promise<RunResult>((resolve, reject) => {
+          const program = findProgram(argv[0]!)
+          if (!program) return reject(new NotInstalledError(`${argv[0]} is not on the PATH`))
           execFile(
-            argv[0]!,
+            program,
             argv.slice(1),
             {
               cwd: opts?.cwd,
@@ -129,8 +132,8 @@ export default Plugin.define({
               if (error && typeof error.code !== "number") return reject(error)
               resolve({ exitCode: error ? (error.code as number) : 0, stdout, stderr })
             },
-          ),
-        ),
+          )
+        }),
       now: async () => Date.now(),
       toast: async (message) => context.ui.toast.show({ message }),
       // Lo manda el panel, no la persona: mensaje sintético. "queue" espera a que la sesión quede libre.

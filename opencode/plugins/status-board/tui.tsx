@@ -10,6 +10,7 @@ import { INITIAL_BOARD, boardActions, load, shimmerStep } from "../../../claude-
 import type { Host } from "../../../claude-skills/status-board/core/board"
 import { view } from "../../../claude-skills/status-board/core/view"
 import { boardUI } from "../../lib/board-ui"
+import { findProgram } from "../../lib/program"
 
 const PANEL = "dotfiles.status-board"
 const POLL_MS = 2000
@@ -34,11 +35,13 @@ export default Plugin.define({
         return true
       },
       run: (argv) =>
-        new Promise((resolve) =>
-          execFile(argv[0]!, argv.slice(1), (error, stdout) =>
+        new Promise((resolve) => {
+          const program = findProgram(argv[0]!)
+          if (!program) return resolve({ exitCode: 1, stdout: "" })
+          execFile(program, argv.slice(1), (error, stdout) =>
             resolve({ exitCode: error ? (typeof error.code === "number" ? error.code : 1) : 0, stdout }),
-          ),
-        ),
+          )
+        }),
       now: async () => Date.now(),
       toast: async (message) => context.ui.toast.show({ message }),
       // Lo leído de archivos que editan agentes va como mensaje sintético, no del usuario (como sin asUser en

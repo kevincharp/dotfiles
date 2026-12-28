@@ -1047,12 +1047,16 @@ if has_cmd node && node --experimental-strip-types -e '' 2>/dev/null; then
 import path from "node:path"
 import plugin from "./opencode/plugins/harness-guard/index.ts"
 import { findBash, holdsSecrets } from "./opencode/plugins/harness-guard/bash.ts"
+import { findProgram } from "./opencode/lib/program.ts"
 const same = (got, want, what) => { if (got !== want) { console.log(what, got); process.exitCode = 1 } }
 const git = "C:\\Program Files\\Git", wsl = "C:\\WINDOWS\\system32"
 const installed = (...files) => (file) => files.includes(file)
 same(findBash("linux"), "bash", "bash en Linux")
 same(findBash("win32", { PATH: `${wsl};${git}\\cmd` }, installed(`${wsl}\\bash.exe`, `${git}\\cmd\\git.exe`, `${git}\\bin\\bash.exe`)), `${git}\\bin\\bash.exe`, "bash de Git")
 same(findBash("win32", { PATH: ".;" }, () => true), undefined, "carpeta relativa en el PATH")
+same(findProgram("git", "linux"), "git", "programa en Linux")
+same(findProgram("git", "win32", { PATH: `.;;${wsl};${git}\\cmd` }, installed("git.exe", `${git}\\cmd\\git.exe`)), `${git}\\cmd\\git.exe`, "programa del PATH, no el de la carpeta")
+same(findProgram("gitleaks", "win32", { PATH: wsl }, installed()), undefined, "programa sin instalar")
 same(findBash("win32", { PATH: wsl }, installed(`${wsl}\\bash.exe`)), undefined, "solo el bash de WSL")
 same(findBash("win32", { OPENCODE_GIT_BASH_PATH: "D:\\b.exe" }, installed("D:\\b.exe")), "D:\\b.exe", "bash elegido")
 for (const [want, target] of [[true, "C:\\Users\\u"], [true, "c:\\"], [true, "C:\\users\\U\\.Config"], [false, "C:\\Users\\u\\p"], [false, "D:\\repo"]])

@@ -118,9 +118,11 @@ matches "${start}(git|gh)${sp}+$quoted|${start}git$git_opts${sp}+(-c${sp}*|--con
 
 # Cada `git push` debe ser: [-u|--set-upstream] <remoto> <tipo/descripcion>. Nada de main, HEAD, tags,
 # refspecs, variables, marcadores de texto citado ni flags de fuerza o borrado.
-find_all "$command_line" "${start}git(${sp}[^|;&]*)?${sp}push(${sp}[^|;&]*|\$|[|;&].*)"
+find_all "$command_line" "${start}git(${sp}[^|;&]*)?${sp}push(${sp}[^|;&]*|\$|[|;&])"
 for full in "${found[@]}"; do
-    [[ "$full" =~ ${sp}(stash|subtree)${sp}+push ]] && continue
+    # Solo si es el subcomando: en `git -C stash push`, stash es una carpeta.
+    test_re "$full" "^[^[:alnum:]]?git$git_opts${sp}+(stash|subtree)${sp}+push" &&
+        ! test_re "$full" "${sp}(-[cC]|--git-dir|--work-tree|--namespace|--config-env)${sp}+(stash|subtree)${sp}+push" && continue
     push_args=${full#*[[:space:]]push}
     positional=()
     for word in $push_args; do

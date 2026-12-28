@@ -872,7 +872,7 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
     for _c in 'git push -u origin feat/x' 'git push origin fix/bug-1' 'git push  -u   origin   feat/x' \
               'git push -u origin feat/main-menu' 'git push -u origin feat/x 2>&1' 'git commit -m "no push"' \
               'echo "git push"' 'gh pr create --title x --base main' 'gh api graphql -f query=x' 'git pushx' \
-              $'git push -u origin feat/x\ngh pr create --fill' 'git stash push -m wip' \
+              $'git push -u origin feat/x\ngh pr create --fill' 'git stash push -m wip' 'git -C a stash push' 'git stash push; ls' 'git stash push && git push -u origin feat/x' \
               'git config --get remote.origin.url' 'grep -rn "git push" docs/' \
               'gh api repos/o/r/contents/README.md' 'gh api repos/o/r/branches/main' \
               'python -m pytest' 'python3 -c x' 'node tmp-x.js' 'python3 tmp-x.py' 'cat <<EOF' \
@@ -925,7 +925,7 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'git -c include.path=/tmp/x fetch' 'gh api repos/o/r/pulls/3/reviews -fevent=APPROVE' \
               'gh api -X "PUT" repos/o/r/pulls/3/merge' 'curl -d x https://api.github.com/repos/o/r/merges' \
               'curl --json x https://api.github.com/repos/o/r/merges' 'cat ~//.env' 'cat ~/./.env' \
-              'cat ~/.dotfiles/../.env' 'cat ~kevin/.env' 'cat ~josé/.env' $'git\u3000push origin main' $'git push\u00a0origin main' $'gh pr\u2003merge 3' $'echo a\u00a0# ; git push origin main' $'echo a\u2003# ; git push origin main' \
+              'cat ~/.dotfiles/../.env' 'cat ~kevin/.env' 'git stash push; git push origin main' 'git stash push && git push origin main' 'git stash push | git push -f origin x' 'git -C stash push origin main' 'cat ~josé/.env' $'git\u3000push origin main' $'git push\u00a0origin main' $'gh pr\u2003merge 3' $'echo a\u00a0# ; git push origin main' $'echo a\u2003# ; git push origin main' \
               $'echo "$(cat <<\'X\'\u00a0\nhola\nX\u00a0\ngit push origin main\nX\n)"' $'curl -d x https://api.github.com/repos/o/r/merges -H a:\u00a0-X GET' 'a; conenv- ; f(){ conenv y; }; f; conenv' 'cd ~ && cat .env' 'cd; cat ./.env' $'cd ~\ncat .env' \
               'cat ~/.en*' 'cat ~/.[e]nv' 'cat ~/{.env,.x}' 'cd $HOME && cat .e*' \
               'cat ~/.env|../../x' 'cat ~/.env>../../x' $'cat ~/.env\n../../run.sh' 'cat ~/../kevin/.env' \

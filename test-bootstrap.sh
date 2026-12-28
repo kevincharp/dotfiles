@@ -602,13 +602,9 @@ section "14. Statusline de Claude Code"
 
 _sl="$_repo_root/.claude/statusline.sh"
 
-# PATH reducido a un dir sin jq para forzar el fallback. "$BASH" va con ruta absoluta
-# porque 'PATH=... bash' lo buscaria en ese PATH.
+# PATH vacio: fuerza el fallback sin jq y comprueba que no abre otro programa (en Windows cada uno
+# puede tardar medio segundo). "$BASH" va con ruta absoluta porque 'PATH=... bash' lo buscaria ahi.
 _sl_nojq="$(mktemp -d)"
-for _b in grep sed head tr cat git wc; do
-    _p="$(command -v "$_b" 2>/dev/null)" && ln -sf "$_p" "$_sl_nojq/$_b"
-done
-unset _b _p
 
 # La cuenta sale del entorno y de un archivo local: se corre sin las variables de la sesion
 # y con un XDG_CONFIG_HOME vacio, salvo lo que pida el caso.
@@ -686,7 +682,16 @@ else
             fi
         done
     done
-    unset _mode _case _desc _json _want _deny _env _out
+    # La rama se lee de HEAD: repo comun, worktree (.git es un archivo) y HEAD suelto.
+    _r="$(mktemp -d)"; mkdir -p "$_r/a/.git" "$_r/a/sub/x" "$_r/w" "$_r/d/.git"
+    echo 'ref: refs/heads/feat/rama-x' > "$_r/a/.git/HEAD"; echo 'gitdir: ../a/.git' > "$_r/w/.git"
+    echo '0123456789abcdef0123456789abcdef01234567' > "$_r/d/.git/HEAD"
+    for _case in 'a/sub/x|feat/rama-x' 'w|feat/rama-x' 'd|0123456'; do
+        _out="$(_sl_run "{\"cwd\":\"$_r/${_case%|*}\"}" nojq)"
+        [[ "$_out" == *"🌿 ${_case#*|} ·"* ]] && test_ok "statusline: rama en ${_case%|*}" || test_fail "statusline: rama en ${_case%|*}" "$_out"
+    done
+    rm -rf "$_r"
+    unset _mode _case _desc _json _want _deny _env _out _r
 fi
 
 rm -rf "$_sl_nojq" "$_sl_xdg" "$_sl_acc"

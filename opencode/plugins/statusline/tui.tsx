@@ -64,7 +64,7 @@ function render(payload: string, columns: number) {
     const bash = findBash()
     if (!bash) return resolve(failed)
     // El script deja libre la última columna, que acá se puede usar.
-    const child = spawn(bash, [script], { env: { ...process.env, COLUMNS: String(columns + 1) }, timeout: 3000 })
+    const child = spawn(bash, [script], { env: { ...process.env, COLUMNS: String(columns + 1) }, timeout: 10_000 })
     let out = ""
     child.stdout.on("data", (chunk) => (out += chunk))
     child.on("error", () => resolve(failed))

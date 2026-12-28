@@ -11,15 +11,17 @@
 #   - Iconos: emoji a color (Noto Color Emoji en Linux, Segoe UI Emoji en Windows).
 #   - Responsive: si no entra en $COLUMNS, primero se sacan los datos opcionales y despues se parte.
 #   Claude Code y el plugin lo ejecutan en cada refresco y le pasan un JSON por stdin.
+#   - Sin programas ni `$(…)`, salvo un jq: en Windows cada uno puede tardar medio segundo. Las
+#     funciones dejan su resultado en REPLY.
 # ==============================================================================
 
-input="$(cat)"
+IFS= read -r -d '' input
 
 # --- Paleta (38;5;N) ---
-c() { printf '\033[38;5;%sm' "$1"; }
 RESET=$'\033[0m'
-ORANGE=172; CYAN=73; PURPLE=141; GREEN=114; YELLOW=220; RED=203; DIM=240
-SEP="$(c "$DIM") · ${RESET}"
+ORANGE=$'\033[38;5;172m'; CYAN=$'\033[38;5;73m'; PURPLE=$'\033[38;5;141m'; GREEN=$'\033[38;5;114m'
+YELLOW=$'\033[38;5;220m'; RED=$'\033[38;5;203m'; DIM=$'\033[38;5;240m'
+SEP="${DIM} · ${RESET}"
 
 # --- Iconos (editar aca para cambiar el set) ---
 # Los emoji traen su propio color: no se les aplica SGR (lo ignoran las fuentes
@@ -28,56 +30,71 @@ I_DIR="📁"; I_DRIFT="⚠️"; I_BRANCH="🌿"; I_MODEL="🤖"
 I_ANTHROPIC="✨"; I_BEDROCK="☁️"; I_CTX="📊"; I_STYLE="🎨"
 I_FAST="🚀"; I_THINKING="🧠"; I_COST="💰"; I_SESSION="🔖"
 
-# --- Lectura del JSON: jq si esta; si no (Git Bash), grep/sed ---
-# Las claves van estilo jq sin el punto inicial. Sin jq el parser recorta el JSON en cada
-# padre antes de buscar la hija, porque hay nombres repetidos (name, used_percentage).
-_json_get() {
-    # $1 = str|num|bool, $2 = json, $3... = claves candidatas (por preferencia).
-    # bool: true/false llegan sin comillas y el regex de "str" no los matchea.
-    local kind="$1" json="$2"; shift 2
-    local key val frag part re
-    if command -v jq &>/dev/null; then
-        for key in "$@"; do
-            val="$(printf '%s' "$json" | jq -r ".${key} // empty" 2>/dev/null)"
-            [[ -n "$val" && "$val" != "null" ]] && { printf '%s' "$val"; return; }
-        done
-        return
-    fi
-    if [[ "$kind" == "num" ]]; then re='-\?[0-9][0-9.eE+-]*'
-    elif [[ "$kind" == "bool" ]]; then re='true\|false'
-    else re='"[^"]*"'; fi
+# --- Lectura del JSON: jq si esta; si no (Git Bash), bash ---
+# Cada linea: variable, tipo (str|num|bool) y claves candidatas, por preferencia.
+# cache_pct y sub_cost solo los manda opencode: % de caché del último paso y costo de los
+# subagentes (ya incluido en cost).
+FIELDS="model str model.display_name model.id
+cwd str workspace.current_dir cwd
+project str workspace.project_dir
+effort str effort.level
+style str output_style.name
+ctx num context_window.used_percentage
+tok_in num context_window.total_input_tokens
+tok_out num context_window.total_output_tokens
+fast bool fast_mode
+thinking bool thinking.enabled
+cost num cost.total_cost_usd
+session_id str session_id
+lines_added num cost.total_lines_added
+lines_removed num cost.total_lines_removed
+cache_pct num context_window.cache_hit_percentage
+sub_cost num cost.subagents_usd
+provider_id str provider.id
+provider_name str provider.name"
+
+# Sin jq se recorta el JSON en cada padre antes de buscar la hija, porque hay nombres repetidos
+# (name, used_percentage).
+_json_get() {  # $1 = str|num|bool, $2... = claves candidatas
+    local key frag part re found
+    case "$1" in
+        num) re='-?[0-9][0-9.eE+-]*' ;;
+        bool) re='true|false' ;;
+        *) re='"[^"]*"' ;;
+    esac
+    shift
+    REPLY=""
     for key in "$@"; do
-        frag="$json"
+        frag="$input"
         while [[ "$key" == *.* ]]; do
             part="${key%%.*}"; key="${key#*.}"
             [[ "$frag" == *"\"${part}\""* ]] || { frag=""; break; }
             frag="${frag#*\"${part}\"}"
         done
-        [[ -z "$frag" ]] && continue
-        # El sed anda con valores que contienen ":" (rutas C:/... de Windows):
-        # el ancla ^[^:]* solo puede comerse el nombre de la clave.
-        val="$(printf '%s' "$frag" | grep -o "\"${key}\"[[:space:]]*:[[:space:]]*${re}" | head -1 | sed -E 's/^[^:]*:[[:space:]]*//; s/^"//; s/"$//')"
-        [[ -n "$val" ]] && { printf '%s' "$val"; return; }
+        found="\"${key}\"[[:space:]]*:[[:space:]]*(${re})"
+        [[ "$frag" =~ $found ]] || continue
+        REPLY="${BASH_REMATCH[1]//\"/}"
+        [[ -n "$REPLY" ]] && return
     done
 }
 
-model="$(_json_get str "$input" 'model.display_name' 'model.id')"
-cwd="$(_json_get str "$input" 'workspace.current_dir' 'cwd')"
-project="$(_json_get str "$input" 'workspace.project_dir')"
-effort="$(_json_get str "$input" 'effort.level')"
-style="$(_json_get str "$input" 'output_style.name')"
-ctx="$(_json_get num "$input" 'context_window.used_percentage')"
-tok_in="$(_json_get num "$input" 'context_window.total_input_tokens')"
-tok_out="$(_json_get num "$input" 'context_window.total_output_tokens')"
-fast="$(_json_get bool "$input" 'fast_mode')"
-thinking="$(_json_get bool "$input" 'thinking.enabled')"
-cost="$(_json_get num "$input" 'cost.total_cost_usd')"
-session_id="$(_json_get str "$input" 'session_id')"
-lines_added="$(_json_get num "$input" 'cost.total_lines_added')"
-lines_removed="$(_json_get num "$input" 'cost.total_lines_removed')"
-# Solo opencode los manda: % de caché del último paso y costo de los subagentes (ya incluido en cost).
-cache_pct="$(_json_get num "$input" 'context_window.cache_hit_percentage')"
-sub_cost="$(_json_get num "$input" 'cost.subagents_usd')"
+names=(); filter=""
+while read -r name kind keys; do
+    names+=("$name")
+    filter+="${filter:+,}(.${keys// / // .} // \"\" | tostring)"
+done <<< "$FIELDS"
+values=()
+if command -v jq &>/dev/null; then
+    # El separador no es un espacio para que un valor vacio no corra a los demas.
+    IFS=$'\x1f' read -r -d '' -a values < <(jq -j "[${filter}, \"\"] | join(\"\\u001f\")" <<< "$input" 2>/dev/null)
+    for i in "${!names[@]}"; do printf -v "${names[i]}" '%s' "${values[i]:-}"; done
+else
+    while read -r name kind keys; do
+        # shellcheck disable=SC2086
+        _json_get "$kind" $keys
+        printf -v "$name" '%s' "$REPLY"
+    done <<< "$FIELDS"
+fi
 [[ -z "$model" ]] && model="?"
 [[ -z "$cwd" ]] && cwd="$PWD"
 
@@ -89,34 +106,42 @@ _norm_path() {  # backslashes de Windows a /, sin barras repetidas ni barra fina
     local p="${1//\\//}"
     while [[ "$p" == *//* ]]; do p="${p//\/\//\/}"; done
     [[ "$p" != "/" ]] && p="${p%/}"
-    printf '%s' "$p"
+    REPLY="$p"
 }
 _display_dir() {  # nombre corto de una ruta: ~ si es HOME, si no el basename
     local p="$1"
-    if [[ "$p" == "$(_norm_path "$HOME")" ]]; then
-        printf '~'
-    else
-        printf '%s' "${p##*/}"
-    fi
+    _norm_path "$HOME"
+    if [[ "$p" == "$REPLY" ]]; then REPLY='~'; else REPLY="${p##*/}"; fi
 }
 
-cwd_n="$(_norm_path "$cwd")"
-proj_n="$(_norm_path "$project")"
+_norm_path "$cwd"; cwd_n="$REPLY"
+_norm_path "$project"; proj_n="$REPLY"
 
 if [[ -z "$proj_n" || "$proj_n" == "$cwd_n" ]]; then
-    dir="$(c "$ORANGE")$(_display_dir "$cwd_n")${RESET}"
+    _display_dir "$cwd_n"; dir="${ORANGE}${REPLY}${RESET}"
 elif [[ "$cwd_n" == "$proj_n"/* ]]; then
-    dir="$(c "$ORANGE")$(_display_dir "$proj_n")/${cwd_n#"$proj_n"/}${RESET}"
+    _display_dir "$proj_n"; dir="${ORANGE}${REPLY}/${cwd_n#"$proj_n"/}${RESET}"
 else
-    dir="$(c "$ORANGE")$(_display_dir "$proj_n")${RESET}"
-    dir+=" ${I_DRIFT} $(c "$YELLOW")$(_display_dir "$cwd_n")${RESET}"
+    _display_dir "$proj_n"; dir="${ORANGE}${REPLY}${RESET}"
+    _display_dir "$cwd_n"; dir+=" ${I_DRIFT} ${YELLOW}${REPLY}${RESET}"
 fi
 
-# --- Rama git (si estamos dentro de un repo) ---
+# --- Rama git (si estamos dentro de un repo): se lee de HEAD, sin abrir git ---
 branch=""
-if git -C "$cwd" rev-parse --is-inside-work-tree &>/dev/null; then
-    branch="$(git -C "$cwd" branch --show-current 2>/dev/null)"
-    [[ -z "$branch" ]] && branch="$(git -C "$cwd" rev-parse --short HEAD 2>/dev/null)"
+repo="$cwd_n"
+while [[ "$repo" == */* && ! -e "$repo/.git" ]]; do repo="${repo%/*}"; done
+if [[ -e "$repo/.git" ]]; then
+    git_dir="$repo/.git"
+    # En un worktree o un submodulo, .git es un archivo que apunta a la carpeta real.
+    if [[ -f "$git_dir" ]]; then
+        IFS= read -r git_dir < "$git_dir"
+        git_dir="${git_dir#gitdir: }"; git_dir="${git_dir%$'\r'}"
+        [[ "$git_dir" == /* || "$git_dir" == [A-Za-z]:* ]] || git_dir="$repo/$git_dir"
+    fi
+    head=""
+    [[ -r "$git_dir/HEAD" ]] && IFS= read -r head < "$git_dir/HEAD"
+    if [[ "$head" == "ref: refs/heads/"* ]]; then branch="${head#ref: refs/heads/}"
+    else branch="${head:0:7}"; fi
 fi
 
 # --- Cuenta de inicio: la elige el comando (claude-smg / opencode-smg = trabajo) ---
@@ -128,18 +153,21 @@ else
 fi
 accounts_file="${XDG_CONFIG_HOME:-$HOME/.config}/statusline/accounts"
 account_user=""
-[[ -r "$accounts_file" ]] && account_user="$(sed -n "s/^${kind}=//p" "$accounts_file" | head -1)"
+if [[ -r "$accounts_file" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "$line" == "$kind="* ]] && { account_user="${line#*=}"; break; }
+    done < "$accounts_file"
+fi
 account="${I_ACCOUNT}"$'\033[38;2;'"${ACCOUNT_RGB}m${ACCOUNT_NAME}${account_user:+/${account_user}}${RESET}"
 
 # --- Proveedor del modelo activo: opencode lo manda en provider; Claude Code, por entorno ---
-provider_id="$(_json_get str "$input" 'provider.id')"
 if [[ "$provider_id" == "amazon-bedrock" || ( -z "$provider_id" && "${CLAUDE_CODE_USE_BEDROCK:-}" == "1" ) ]]; then
     # ☁️ lleva espacio: hay terminales que lo avanzan una sola columna y su dibujo pisa la letra.
-    provider="${I_BEDROCK} $(c "$YELLOW")Bedrock${RESET}"
+    provider="${I_BEDROCK} ${YELLOW}Bedrock${RESET}"
 elif [[ -n "$provider_id" ]]; then
-    provider="${I_ANTHROPIC}$(c "$PURPLE")$(_json_get str "$input" 'provider.name')${RESET}"
+    provider="${I_ANTHROPIC}${PURPLE}${provider_name}${RESET}"
 else
-    provider="${I_ANTHROPIC}$(c "$PURPLE")Anthropic${RESET}"
+    provider="${I_ANTHROPIC}${PURPLE}Anthropic${RESET}"
 fi
 
 # --- Contexto usado (context_window.used_percentage + total_*_tokens) ---
@@ -147,25 +175,26 @@ fi
 # Los tokens son los del contexto actual; el payload no trae un acumulado de la sesion.
 _fmt_tokens() {  # entero -> "577.3K" / "1.2M" (aritmetica entera, sin awk/bc)
     local n="$1"
-    if   (( n >= 1000000 )); then printf '%d.%dM' $((n / 1000000)) $(( (n % 1000000) / 100000 ))
-    elif (( n >= 1000 ));    then printf '%d.%dK' $((n / 1000)) $(( (n % 1000) / 100 ))
-    else                          printf '%d' "$n"
+    if   (( n >= 1000000 )); then printf -v REPLY '%d.%dM' $((n / 1000000)) $(( (n % 1000000) / 100000 ))
+    elif (( n >= 1000 ));    then printf -v REPLY '%d.%dK' $((n / 1000)) $(( (n % 1000) / 100 ))
+    else                          REPLY="$n"
     fi
 }
 ctx_seg=""
 if [[ "$ctx" =~ ^[0-9] ]]; then
-    ctx_pct="$(LC_ALL=C printf '%.0f' "$ctx" 2>/dev/null)"
+    LC_ALL=C printf -v ctx_pct '%.0f' "$ctx" 2>/dev/null
     if [[ -n "$ctx_pct" ]]; then
         if   (( ctx_pct >= 85 )); then ctx_color=$RED
         elif (( ctx_pct >= 60 )); then ctx_color=$YELLOW
         else                           ctx_color=$DIM
         fi
-        ctx_seg="${I_CTX} $(c "$ctx_color")${ctx_pct}%${RESET}"
+        ctx_seg="${I_CTX} ${ctx_color}${ctx_pct}%${RESET}"
         if [[ "$tok_in" =~ ^[0-9]+$ ]]; then
             tok_out_n=0
             [[ "$tok_out" =~ ^[0-9]+$ ]] && tok_out_n="$tok_out"
             tok_total=$(( tok_in + tok_out_n ))
-            ctx_seg+=" $(c "$DIM")($(_fmt_tokens "$tok_total"))${RESET}"
+            _fmt_tokens "$tok_total"
+            ctx_seg+=" ${DIM}(${REPLY})${RESET}"
         fi
     fi
 fi
@@ -177,51 +206,59 @@ declare -a segs=() drop=()
 add_seg() { segs+=("$1"); drop+=("${2:-0}"); }
 # La cuenta va pegada a la carpeta, sin separador.
 add_seg "${account} ${I_DIR} ${dir}"
-[[ -n "$branch" ]] && add_seg "${I_BRANCH} $(c "$GREEN")${branch}${RESET}"
+[[ -n "$branch" ]] && add_seg "${I_BRANCH} ${GREEN}${branch}${RESET}"
 add_seg "${provider}"
-model_seg="${I_MODEL} $(c "$CYAN")${model}${RESET}"
+model_seg="${I_MODEL} ${CYAN}${model}${RESET}"
 # effort solo viene si el modelo lo soporta
-[[ -n "$effort" ]] && model_seg+="$(c "$DIM") ${effort}${RESET}"
+[[ -n "$effort" ]] && model_seg+="${DIM} ${effort}${RESET}"
 [[ "$fast" == "true" ]] && model_seg+=" ${I_FAST}"
 [[ "$thinking" == "true" ]] && model_seg+=" ${I_THINKING}"
 add_seg "$model_seg"
 [[ -n "$ctx_seg" ]] && add_seg "$ctx_seg"
 # output style: solo si no es el default
-if [[ -n "$style" ]] && [[ "$(printf '%s' "$style" | tr '[:upper:]' '[:lower:]')" != "default" ]]; then
-    add_seg "${I_STYLE} $(c "$DIM")${style}${RESET}" 3
+if [[ -n "$style" && "${style,,}" != "default" ]]; then
+    add_seg "${I_STYLE} ${DIM}${style}${RESET}" 3
 fi
 # Costo: si esta disponible, mostrarlo en gris (siempre crece, no necesita color de alarma)
 if [[ "$cost" =~ ^[0-9] ]]; then
-    cost_fmt="$(LC_ALL=C printf '%.2f' "$cost" 2>/dev/null)"
-    [[ -n "$cost_fmt" ]] && add_seg "${I_COST} $(c "$DIM")\$${cost_fmt}${RESET}"
+    LC_ALL=C printf -v cost_fmt '%.2f' "$cost" 2>/dev/null
+    [[ -n "$cost_fmt" ]] && add_seg "${I_COST} ${DIM}\$${cost_fmt}${RESET}"
 fi
-[[ "$cache_pct" =~ ^[0-9] ]] && add_seg "$(c "$DIM")$(LC_ALL=C printf '%.1f' "$cache_pct")% cache${RESET}" 5
-if [[ "$sub_cost" =~ ^[0-9] ]] && [[ "$(LC_ALL=C printf '%.2f' "$sub_cost")" != "0.00" ]]; then
-    add_seg "$(c "$DIM")\$$(LC_ALL=C printf '%.2f' "$sub_cost") sub${RESET}" 6
+if [[ "$cache_pct" =~ ^[0-9] ]]; then
+    LC_ALL=C printf -v REPLY '%.1f' "$cache_pct"
+    add_seg "${DIM}${REPLY}% cache${RESET}" 5
+fi
+if [[ "$sub_cost" =~ ^[0-9] ]]; then
+    LC_ALL=C printf -v REPLY '%.2f' "$sub_cost"
+    [[ "$REPLY" != "0.00" ]] && add_seg "${DIM}\$${REPLY} sub${RESET}" 6
 fi
 # Id de la sesion (8 caracteres): sirve para `claude --resume <id>` y para ubicar el .jsonl
-[[ -n "$session_id" ]] && add_seg "${I_SESSION} $(c "$DIM")${session_id:0:8}${RESET}" 2
+[[ -n "$session_id" ]] && add_seg "${I_SESSION} ${DIM}${session_id:0:8}${RESET}" 2
 # Lineas +/- acumuladas de la sesion (cost.total_lines_added/removed): no es un
 # git diff --stat del repo, es lo que Claude fue escribiendo con Edit/Write.
 diff_seg=""
-[[ "$lines_added" =~ ^[0-9]+$ ]] && (( lines_added > 0 )) && diff_seg+="$(c "$GREEN")+${lines_added}${RESET}"
-[[ "$lines_removed" =~ ^[0-9]+$ ]] && (( lines_removed > 0 )) && diff_seg+="${diff_seg:+ }$(c "$RED")-${lines_removed}${RESET}"
+[[ "$lines_added" =~ ^[0-9]+$ ]] && (( lines_added > 0 )) && diff_seg+="${GREEN}+${lines_added}${RESET}"
+[[ "$lines_removed" =~ ^[0-9]+$ ]] && (( lines_removed > 0 )) && diff_seg+="${diff_seg:+ }${RED}-${lines_removed}${RESET}"
 [[ -n "$diff_seg" ]] && add_seg "$diff_seg" 4
 
 # Ancho visible sin ANSI. Los emoji ocupan 2 columnas y bash cuenta 1: se suma uno por cada
 # emoji de 4 bytes (empiezan con 0xF0) y por ✨; ☁️ y ⚠️ ya cuentan 2 por el selector de variante.
+_count_wide() { local LC_ALL=C; REPLY="${1//[!$'\360']/}"; REPLY=${#REPLY}; }
 _visible_width() {
-    local esc=$'\033' s wide
-    s="$(printf '%s' "$1" | sed -E "s/${esc}\[[0-9;]*m//g")"
-    wide="$(printf '%s' "$s" | LC_ALL=C tr -cd '\360' | wc -c)"
+    local s="$1" sgr=$'\033\\[[0-9;]*m'
+    while [[ "$s" =~ $sgr ]]; do s="${s//"${BASH_REMATCH[0]}"/}"; done
+    _count_wide "$s"
     s="${s//✨/✨ }"
-    printf '%s' $(( ${#s} + wide ))
+    REPLY=$(( ${#s} + REPLY ))
 }
 VISUAL_MARGIN=1
 cols="${COLUMNS:-80}"
 
-_joined() { local IFS=$'\x1f' j; j="${segs[*]}"; printf '%s' "${j//$'\x1f'/$SEP}"; }
-while (( $(_visible_width "$(_joined)") + VISUAL_MARGIN > cols )); do
+while :; do
+    joined=""
+    for seg in "${segs[@]}"; do joined+="${joined:+$SEP}$seg"; done
+    _visible_width "$joined"
+    (( REPLY + VISUAL_MARGIN > cols )) || break
     top=-1
     for i in "${!drop[@]}"; do
         (( drop[i] > 0 )) && { (( top < 0 )) || (( drop[i] > drop[top] )); } && top=$i
@@ -239,7 +276,8 @@ for seg in "${segs[@]}"; do
         continue
     fi
     candidate="${cur}${SEP}${seg}"
-    if (( $(_visible_width "$candidate") + VISUAL_MARGIN <= cols )); then
+    _visible_width "$candidate"
+    if (( REPLY + VISUAL_MARGIN <= cols )); then
         cur="$candidate"
     else
         out_lines+=("$cur")

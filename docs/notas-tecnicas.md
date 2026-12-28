@@ -220,12 +220,11 @@ warnings de validación salen con `claude --debug` (líneas `[keybindings]`).
 
 ### Updates de plugins: `claude update` actualiza solo el CLI
 
-- **`"autoUpdate": true`** en cada entrada de `extraKnownMarketplaces` hay que
-  ponerlo **a mano** en marketplaces de terceros: el default sale de una
-  allowlist de nombres oficiales hardcodeada en el binario. Cualquier otro
-  nombre arranca en `false`, en silencio. Excepción: los plugins que corren
-  código propio con tus permisos y no se re-auditan solos (`watch`) van con
-  `false` explícito; `plugin-updates.sh` avisa cuando tienen versión nueva.
+- **`"autoUpdate": false`** va explícito en cada marketplace de terceros de
+  `extraKnownMarketplaces`: `plugin-updates.sh` solo avisa de los que lo tienen,
+  y `librarian` revisa la versión nueva antes de actualizar. Sin la clave, el
+  default sale de una allowlist de nombres oficiales del binario: los oficiales
+  se actualizan solos, también sus plugins de terceros (`mattpocock-skills`).
 - `claude plugin marketplace update [nombre]` refresca el índice;
   `claude plugin update <plugin> --scope user` actualiza el código, de a uno: no
   existe un "update all" de plugins. Sin `--scope`, desde un proyecto que también

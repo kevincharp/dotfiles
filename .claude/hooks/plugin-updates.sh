@@ -67,4 +67,4 @@ while IFS=$'\t' read -r id marketplace latest; do
 - $id: $current → $latest (claude plugin marketplace update $marketplace && claude plugin update $id --scope $(installed_field "$id" scope))"
 done < <(tail -n +2 "$cache" 2>/dev/null | tr -d '\r')
 [ -n "$notes" ] || exit 0
-jq -n --arg m "Plugins con actualización automática apagada que tienen versión nueva; revisá qué cambió antes de actualizar:$notes" '{systemMessage: $m}'
+jq -n --arg m "Plugins con actualización automática apagada que tienen versión nueva; pedile a /librarian que la revise antes de actualizar:$notes" '{systemMessage: $m}'

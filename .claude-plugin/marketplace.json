@@ -12,7 +12,8 @@
       "name": "cyber-neo",
       "source": {
         "source": "url",
-        "url": "https://github.com/Hainrixz/cyber-neo.git"
+        "url": "https://github.com/Hainrixz/cyber-neo.git",
+        "sha": "499b62e6912ac6a01c6c9a311350464de1eff7ed"
       },
       "description": "Auditor de seguridad read-only: escanea codigo, dependencias, secretos, configuracion e infraestructura contra OWASP 2025 Top 10 y CWE Top 25, y deja un reporte priorizado. Se invoca con /cyber-neo [ruta].",
       "keywords": ["security", "SAST", "SCA", "OWASP", "CWE", "audit"],
@@ -27,7 +28,8 @@
       "name": "security-audit-skill",
       "source": {
         "source": "url",
-        "url": "https://github.com/cloudflare/security-audit-skill.git"
+        "url": "https://github.com/cloudflare/security-audit-skill.git",
+        "sha": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f"
       },
       "description": "Auditoria de seguridad adversarial en 6 fases con sub-agentes aislados: reconocimiento, hunting guiado por cobertura, validacion adversarial de candidatos, salida estructurada (findings.json contra schema), re-verificacion independiente y reporte target-neutral. Requiere sandbox sin red externa para ejecutar builds/tests/fuzzers del target. Origen del harness de vulnerability-hunting interno de Cloudflare.",
       "keywords": ["security", "pentest", "vulnerability-hunting", "audit", "sub-agents"],
@@ -42,7 +44,8 @@
       "name": "all-deploy",
       "source": {
         "source": "url",
-        "url": "https://github.com/Hainrixz/all-deploy.git"
+        "url": "https://github.com/Hainrixz/all-deploy.git",
+        "sha": "5e592880f89519be21535773d6d68b0b89a26e8a"
       },
       "description": "Despliegue de apps web/API/agentes con auditoria de seguridad previa obligatoria y flujo preview -> health-check -> produccion con confirmacion. Targets: Vercel, Railway, Docker+VPS y tunel de cloudflared. Se invoca con /all-deploy.",
       "keywords": ["deploy", "vercel", "railway", "docker", "audit"],
@@ -56,7 +59,7 @@
     {
       "name": "librarian",
       "source": "./claude-skills/librarian",
-      "description": "Recomienda skills, plugins y repositorios con estrella para el proyecto actual, evalua cada candidato en el momento y los instala por proyecto tras confirmacion.",
+      "description": "Recomienda skills, plugins y repositorios con estrella para el proyecto actual, revisa su codigo sin ejecutarlo y los instala por proyecto tras confirmacion.",
       "keywords": ["harness", "plugins", "skills", "catalogo"],
       "category": "development"
     },

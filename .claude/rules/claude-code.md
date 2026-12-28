@@ -84,15 +84,14 @@ también llaman los otros adaptadores. Acá van solo las trampas.
   - el marketplace se registra con `source: github` + `repo`, nunca con una
     ruta local (guardaría una ruta absoluta de esta máquina);
   - se lee del remoto: un plugin nuevo pide commit, push y reiniciar Claude Code;
-  - nada se pinea a un sha, salvo los plugins que corren código con tus
-    permisos y cuya fuente está fuera de este repo (`blast-radius`): el sha se
-    mueve a mano después de leer el diff.
+  - los plugins con la fuente fuera de este repo van fijados a un `sha`, que se
+    mueve a mano después de revisar el cambio con `librarian`.
 - `docs/agent-skills-catalogo.md` documenta lo instalado y por qué; se
   actualiza en el mismo commit que `enabledPlugins` o el marketplace (el test
   comprueba que cada plugin habilitado figure). Lo evaluado y descartado no se
   documenta: lo evalúa `librarian` y va a la lista **Descartados**.
-- `"autoUpdate": true` se pone a mano en marketplaces de terceros, salvo los
-  plugins que corren código propio (`watch`, con `false`). Trampas de los
+- Marketplaces de terceros: `"autoUpdate": false`, para que una versión nueva no
+  entre sin revisar (`plugin-updates.sh` avisa cuando sale). Trampas de los
   updates: [`docs/notas-tecnicas.md`](../../docs/notas-tecnicas.md#updates-de-plugins-claude-update-actualiza-solo-el-cli).
 
 ## Archivos que no se versionan

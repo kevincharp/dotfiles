@@ -179,26 +179,28 @@
         "source": "github",
         "repo": "nextlevelbuilder/ui-ux-pro-max-skill"
       },
-      "autoUpdate": true
+      "autoUpdate": false
     },
     "diagram-design": {
       "source": {
         "source": "git",
         "url": "https://github.com/cathrynlavery/diagram-design.git"
-      }
+      },
+      "autoUpdate": false
     },
     "taste-skill": {
       "source": {
         "source": "git",
         "url": "https://github.com/Leonxlnx/taste-skill.git"
-      }
+      },
+      "autoUpdate": false
     },
     "cloudflare": {
       "source": {
         "source": "github",
         "repo": "cloudflare/skills"
       },
-      "autoUpdate": true
+      "autoUpdate": false
     },
     "claude-video": {
       "source": {

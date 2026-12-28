@@ -64,7 +64,7 @@ también llaman los otros adaptadores. Acá van solo las trampas.
 - Hooks y permisos solo rigen en Claude Code; en Codex las mismas reglas son
   texto, y opencode tiene los suyos en `opencode/` (un `deny` o `ask` nuevo
   en `settings.json` va también a sus `policies`: lo compara `test-bootstrap.sh`).
-  En Windows necesitan bash (sin verificar).
+  En Windows necesitan el bash de Git: probado con opencode (28/12), no con Claude Code.
 - `skillOverrides` apaga `/auto-mode-setup`: guarda su resultado en
   `~/.claude/settings.json`, que acá es este archivo versionado y público;
   `autoMode` no se lee de `settings.local.json` ni del `settings.json` del

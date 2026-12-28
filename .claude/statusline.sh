@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #   statusline.sh — linea de estado de Claude Code y de opencode
-#   Muestra: cuenta carpeta · rama git · proveedor · modelo · effort · fast · thinking ·
-#            contexto (% + tokens) · estilo · costo · caché · subagentes · id de sesion · +/-
+#   Muestra: cuenta carpeta · rama git · proveedor · modelo · effort · fast ·
+#            contexto (% + tokens) · costo · caché · id de sesion · +/-
+#   - Los mismos datos en las dos herramientas: lo que solo tiene una no se muestra.
 #   - Carpeta: el PROYECTO y, si /cd movio el cwd afuera, tambien el cwd.
-#   - Cuenta: la de inicio (claude-smg / opencode-smg = trabajo), con el usuario de
-#     ~/.config/statusline/accounts; el proveedor va aparte (opencode lo manda en provider).
+#   - Cuenta: la de inicio (claude-smg / opencode-smg = trabajo); el proveedor va aparte
+#     (opencode lo manda en provider).
 #   - opencode: opencode/plugins/statusline arma el mismo JSON y pinta la salida.
 #   - Colores: paleta Claude Code (256-color), espejo de LS_COLORS del bashrc; la cuenta, truecolor.
 #   - Iconos: emoji a color (Noto Color Emoji en Linux, Segoe UI Emoji en Windows).
@@ -27,29 +28,26 @@ SEP="${DIM} · ${RESET}"
 # Los emoji traen su propio color: no se les aplica SGR (lo ignoran las fuentes
 # COLRv1), el color queda solo en el texto que los sigue.
 I_DIR="📁"; I_DRIFT="⚠️"; I_BRANCH="🌿"; I_MODEL="🤖"
-I_ANTHROPIC="✨"; I_BEDROCK="☁️"; I_CTX="📊"; I_STYLE="🎨"
-I_FAST="🚀"; I_THINKING="🧠"; I_COST="💰"; I_SESSION="🔖"
+I_ANTHROPIC="✨"; I_BEDROCK="☁️"; I_CTX="📊"
+I_FAST="🚀"; I_COST="💰"; I_SESSION="🔖"
 
 # --- Lectura del JSON: jq si esta; si no (Git Bash), bash ---
 # Cada linea: variable, tipo (str|num|bool) y claves candidatas, por preferencia.
-# cache_pct y sub_cost solo los manda opencode: % de caché del último paso y costo de los
-# subagentes (ya incluido en cost).
 FIELDS="model str model.display_name model.id
 cwd str workspace.current_dir cwd
 project str workspace.project_dir
 effort str effort.level
-style str output_style.name
 ctx num context_window.used_percentage
 tok_in num context_window.total_input_tokens
 tok_out num context_window.total_output_tokens
 fast bool fast_mode
-thinking bool thinking.enabled
 cost num cost.total_cost_usd
 session_id str session_id
 lines_added num cost.total_lines_added
 lines_removed num cost.total_lines_removed
-cache_pct num context_window.cache_hit_percentage
-sub_cost num cost.subagents_usd
+use_in num context_window.current_usage.input_tokens
+use_write num context_window.current_usage.cache_creation_input_tokens
+use_read num context_window.current_usage.cache_read_input_tokens
 provider_id str provider.id
 provider_name str provider.name"
 
@@ -146,20 +144,12 @@ if [[ -e "$repo/.git" ]]; then
 fi
 
 # --- Cuenta de inicio: la elige el comando (claude-smg / opencode-smg = trabajo) ---
-# El usuario de cada cuenta vive en un archivo local sin versionar (work=… y personal=…).
 if [[ "${CLAUDE_CODE_USE_BEDROCK:-}" == "1" || "${OPENCODE_CONFIG:-}" == *opencode-smg[/\\]* ]]; then
-    kind=work; I_ACCOUNT="🏢"; ACCOUNT_RGB="228;0;43"; ACCOUNT_NAME="Work"
+    I_ACCOUNT="🏢"; ACCOUNT_RGB="228;0;43"; ACCOUNT_NAME="Work"
 else
-    kind=personal; I_ACCOUNT="🏠"; ACCOUNT_RGB="51;255;51"; ACCOUNT_NAME="Personal"
+    I_ACCOUNT="🏠"; ACCOUNT_RGB="51;255;51"; ACCOUNT_NAME="Personal"
 fi
-accounts_file="${XDG_CONFIG_HOME:-$HOME/.config}/statusline/accounts"
-account_user=""
-if [[ -r "$accounts_file" ]]; then
-    while IFS= read -r line || [[ -n "$line" ]]; do
-        [[ "$line" == "$kind="* ]] && { account_user="${line#*=}"; break; }
-    done < "$accounts_file"
-fi
-account="${I_ACCOUNT}"$'\033[38;2;'"${ACCOUNT_RGB}m${ACCOUNT_NAME}${account_user:+/${account_user}}${RESET}"
+account="${I_ACCOUNT}"$'\033[38;2;'"${ACCOUNT_RGB}m${ACCOUNT_NAME}${RESET}"
 
 # --- Proveedor del modelo activo: opencode lo manda en provider; Claude Code, por entorno ---
 if [[ "$provider_id" == "amazon-bedrock" || ( -z "$provider_id" && "${CLAUDE_CODE_USE_BEDROCK:-}" == "1" ) ]]; then
@@ -213,25 +203,18 @@ model_seg="${I_MODEL} ${CYAN}${model}${RESET}"
 # effort solo viene si el modelo lo soporta
 [[ -n "$effort" ]] && model_seg+="${DIM} ${effort}${RESET}"
 [[ "$fast" == "true" ]] && model_seg+=" ${I_FAST}"
-[[ "$thinking" == "true" ]] && model_seg+=" ${I_THINKING}"
 add_seg "$model_seg"
 [[ -n "$ctx_seg" ]] && add_seg "$ctx_seg"
-# output style: solo si no es el default
-if [[ -n "$style" && "${style,,}" != "default" ]]; then
-    add_seg "${I_STYLE} ${DIM}${style}${RESET}" 3
-fi
 # Costo: si esta disponible, mostrarlo en gris (siempre crece, no necesita color de alarma)
 if [[ "$cost" =~ ^[0-9] ]]; then
     LC_ALL=C printf -v cost_fmt '%.2f' "$cost" 2>/dev/null
     [[ -n "$cost_fmt" ]] && add_seg "${I_COST} ${DIM}\$${cost_fmt}${RESET}"
 fi
-if [[ "$cache_pct" =~ ^[0-9] ]]; then
-    LC_ALL=C printf -v REPLY '%.1f' "$cache_pct"
-    add_seg "${DIM}${REPLY}% cache${RESET}" 5
-fi
-if [[ "$sub_cost" =~ ^[0-9] ]]; then
-    LC_ALL=C printf -v REPLY '%.2f' "$sub_cost"
-    [[ "$REPLY" != "0.00" ]] && add_seg "${DIM}\$${REPLY} sub${RESET}" 6
+# Caché: parte del prompt del ultimo paso que salio de caché; sin lecturas no se muestra.
+if [[ "$use_read" =~ ^[1-9][0-9]*$ ]]; then
+    prompt=$(( ${use_in:-0} + ${use_write:-0} + use_read ))
+    permille=$(( (use_read * 1000 + prompt / 2) / prompt ))
+    add_seg "${DIM}$(( permille / 10 )).$(( permille % 10 ))% cache${RESET}" 5
 fi
 # Id de la sesion (8 caracteres): sirve para `claude --resume <id>` y para ubicar el .jsonl
 [[ -n "$session_id" ]] && add_seg "${I_SESSION} ${DIM}${session_id:0:8}${RESET}" 2

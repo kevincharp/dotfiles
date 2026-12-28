@@ -606,15 +606,10 @@ _sl="$_repo_root/.claude/statusline.sh"
 # puede tardar medio segundo). "$BASH" va con ruta absoluta porque 'PATH=... bash' lo buscaria ahi.
 _sl_nojq="$(mktemp -d)"
 
-# La cuenta sale del entorno y de un archivo local: se corre sin las variables de la sesion
-# y con un XDG_CONFIG_HOME vacio, salvo lo que pida el caso.
-_sl_xdg="$(mktemp -d)"
-_sl_acc="$(mktemp -d)"
-mkdir -p "$_sl_acc/statusline"
-printf 'work=usuario-t\npersonal=persona-t\n' > "$_sl_acc/statusline/accounts"
+# La cuenta sale del entorno: se corre sin las variables de la sesion, salvo lo que pida el caso.
 _sl_run() {  # $1 = json, $2 = jq|nojq, $3 = VAR=valor extras (con espacios) → la linea sin ANSI
     local out
-    local -a base=(env -u CLAUDE_CODE_USE_BEDROCK -u OPENCODE_CONFIG "XDG_CONFIG_HOME=$_sl_xdg") extra=()
+    local -a base=(env -u CLAUDE_CODE_USE_BEDROCK -u OPENCODE_CONFIG) extra=()
     read -ra extra <<< "${3:-}"
     base+=("${extra[@]}")
     if [[ "$2" == "nojq" ]]; then
@@ -638,26 +633,22 @@ _sl_cases=(
     # En el texto JSON los paths de Windows llegan con \\ (jq los devuelve con uno
     # solo, el fallback grep con los dos): las dos formas tienen que dar dot/nvim.
     "paths de Windows sin barras dobles|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"C:\\\\Users\\\\k\\\\dot\\\\nvim\",\"workspace\":{\"current_dir\":\"C:\\\\Users\\\\k\\\\dot\\\\nvim\",\"project_dir\":\"C:\\\\Users\\\\k\\\\dot\"}}|dot/nvim|//"
-    "output_style custom (name tambien esta en agent)|{\"model\":{\"display_name\":\"M\"},\"agent\":{\"name\":\"Explorador\"},\"output_style\":{\"name\":\"Explanatory\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"}}|Explanatory|Explorador"
-    "output_style default se omite|{\"model\":{\"display_name\":\"M\"},\"output_style\":{\"name\":\"default\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"}}|no-existe-proy|default"
-    # fast_mode/thinking.enabled llegan como true/false SIN comillas (no son
+    # fast_mode llega como true/false SIN comillas (no son
     # strings): protege contra que el fallback sin jq los trate como si lo fueran.
     "fast_mode true (booleano sin comillas)|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"fast_mode\":true,\"thinking\":{\"enabled\":false}}|🚀|🧠"
-    "thinking.enabled true (booleano sin comillas)|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"fast_mode\":false,\"thinking\":{\"enabled\":true}}|🧠|🚀"
     "cost.total_cost_usd redondeado a 2 decimales|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"cost\":{\"total_cost_usd\":3.14159}}|\$3.14|\$3.14159"
     # total_*_tokens formateados compacto (k/M), nunca el numero crudo.
     "tokens de contexto en formato k|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"context_window\":{\"used_percentage\":58,\"total_input_tokens\":577328,\"total_output_tokens\":289}}|58% (577.6K)|577328"
     "tokens de contexto en formato M|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"workspace\":{\"current_dir\":\"/tmp/no-existe-proy\",\"project_dir\":\"/tmp/no-existe-proy\"},\"context_window\":{\"used_percentage\":99,\"total_input_tokens\":1234567,\"total_output_tokens\":0}}|99% (1.2M)|1234567"
     # Cuenta de inicio (la elige el comando) y proveedor del modelo, por separado.
-    "cuenta personal sin archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏠Personal 📁 no-existe-proy|🏢|"
+    "cuenta personal|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏠Personal 📁 no-existe-proy|🏢|"
     "cuenta de trabajo con claude-smg|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢Work 📁|🏠|CLAUDE_CODE_USE_BEDROCK=1"
     "cuenta de trabajo con opencode-smg|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"provider\":{\"id\":\"amazon-bedrock\",\"name\":\"Amazon Bedrock\"}}|☁️ Bedrock|🏠|OPENCODE_CONFIG=/x/opencode-smg/opencode.json"
     "proveedor de opencode que no es Bedrock|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"provider\":{\"id\":\"opencode\",\"name\":\"OpenCode\"}}|✨OpenCode|Bedrock|"
-    "usuario de trabajo del archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢Work/usuario-t 📁|🏠|XDG_CONFIG_HOME=$_sl_acc CLAUDE_CODE_USE_BEDROCK=1"
-    "caché y subagentes, sin repetir el costo|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"cost\":{\"total_cost_usd\":5.86,\"subagents_usd\":0.63},\"context_window\":{\"used_percentage\":26,\"total_input_tokens\":102812,\"cache_hit_percentage\":99.12}}|26% (102.8K) · 💰 \$5.86 · 99.1% cache · \$0.63 sub|\$6.49|COLUMNS=200"
-    "sin lugar, se sacan caché y subagentes antes de partir la línea|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"cost\":{\"total_cost_usd\":5.86,\"subagents_usd\":0.63},\"context_window\":{\"used_percentage\":26,\"total_input_tokens\":102812,\"cache_hit_percentage\":99.12}}|💰 \$5.86|cache|COLUMNS=75"
+    "caché del último paso|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"cost\":{\"total_cost_usd\":5.86},\"context_window\":{\"used_percentage\":26,\"total_input_tokens\":102812,\"current_usage\":{\"input_tokens\":800,\"cache_creation_input_tokens\":100,\"cache_read_input_tokens\":101912}}}|26% (102.8K) · 💰 \$5.86 · 99.1% cache||COLUMNS=200"
+    "sin lugar, se saca la caché antes de partir la línea|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"cost\":{\"total_cost_usd\":5.86},\"context_window\":{\"used_percentage\":26,\"total_input_tokens\":102812,\"current_usage\":{\"input_tokens\":800,\"cache_creation_input_tokens\":100,\"cache_read_input_tokens\":101912}}}|💰 \$5.86|cache|COLUMNS=75"
+    "lo que solo tiene Claude Code no se muestra|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"output_style\":{\"name\":\"Concise\"},\"thinking\":{\"enabled\":true}}|🤖 M|Concise|"
     "cuenta de trabajo con opencode-smg en Windows|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢Work|🏠|OPENCODE_CONFIG=C:\\Users\\x\\.config\\opencode-smg\\opencode.json"
-    "usuario personal del archivo local|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏠Personal/persona-t 📁|🏢|XDG_CONFIG_HOME=$_sl_acc"
 )
 
 if [[ ! -f "$_sl" ]]; then
@@ -695,8 +686,8 @@ else
     unset _mode _case _desc _json _want _deny _env _out _r
 fi
 
-rm -rf "$_sl_nojq" "$_sl_xdg" "$_sl_acc"
-unset _sl _sl_nojq _sl_xdg _sl_acc _sl_cases _sl_ctx
+rm -rf "$_sl_nojq"
+unset _sl _sl_nojq _sl_cases _sl_ctx
 unset -f _sl_run
 
 # ==============================================================================

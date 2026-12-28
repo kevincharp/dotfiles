@@ -96,13 +96,7 @@ export default Plugin.define({
       const selectedModel = models.find((item) => item.providerID === selected?.providerID && item.id === selected?.modelID)
       const provider = (context.data.location.provider.list(location) ?? []).find((item) => item.id === selected?.providerID)
 
-      // Caché: parte del prompt del último paso que salió de caché; sin lecturas no se muestra.
-      const cache = last?.tokens.cache
-      const prompt = last?.tokens ? last.tokens.input + last.tokens.cache.read + last.tokens.cache.write : 0
-      const cacheHit = cache && cache.read > 0 && prompt > 0 ? (cache.read / prompt) * 100 : undefined
-      // El costo total ya incluye a los subagentes; el aparte solo informa cuánto fue de ellos.
       const total = sessionID ? context.data.session.cost(sessionID) : 0
-      const subagents = session && !session.parentID ? Math.max(0, total - (session.cost ?? 0)) : 0
 
       const lines = { added: 0, removed: 0 }
       for (const message of assistants)
@@ -118,11 +112,15 @@ export default Plugin.define({
           ? {
               used_percentage: usedModel?.limit.context ? (tokens / usedModel.limit.context) * 100 : undefined,
               total_input_tokens: tokens,
-              cache_hit_percentage: cacheHit,
+              current_usage: {
+                input_tokens: last?.tokens?.input,
+                cache_creation_input_tokens: last?.tokens?.cache.write,
+                cache_read_input_tokens: last?.tokens?.cache.read,
+              },
             }
           : undefined,
         cost: sessionID
-          ? { total_cost_usd: total, subagents_usd: subagents, total_lines_added: lines.added, total_lines_removed: lines.removed }
+          ? { total_cost_usd: total, total_lines_added: lines.added, total_lines_removed: lines.removed }
           : undefined,
         // Los ids empiezan con prefijo y hora (ses_<hex>…), iguales entre sesiones cercanas: va el final.
         session_id: sessionID?.slice(-8),

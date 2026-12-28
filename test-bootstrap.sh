@@ -1322,6 +1322,31 @@ done
 rm -rf "$_ad"
 unset _al _al_fail _t _ad _id _out
 
+# Revisión de skills de terceros (librarian): los ataques conocidos, con skills falsas e inofensivas.
+_in=$(mktemp)
+if python3 -I "$_repo_root/claude-skills/librarian/tests/test_inspect_plugin.py" >/dev/null 2>"$_in"; then
+    test_ok "librarian: inspect_plugin.py ve las trampas de una skill sin ejecutarla y --compare ve los cambios"
+else
+    test_fail "librarian: inspect_plugin.py" "$(tail -n 15 "$_in")"
+fi
+rm -f "$_in"
+unset _in
+if has_cmd jq; then
+    if jq -e '.hooks.PreSkillShellCommand[] | select(.matcher == "Bash|PowerShell") | .hooks[] | select(.onFailure == "block" and (.command | endswith("/block-commands.sh")))' "$_repo_root/.claude/settings.json" >/dev/null; then
+        test_ok "el control de comandos cubre lo que una skill corre al cargarse"
+    else
+        test_fail "settings.json" "falta block-commands.sh en PreSkillShellCommand"
+    fi
+    _t=$(jq -r '.extraKnownMarketplaces | to_entries[] | select(.key != "kevincharp-dotfiles" and .key != "anthropic-agent-skills" and .value.autoUpdate != false) | .key' "$_repo_root/.claude/settings.json")
+    _t+=$(jq -r '.plugins[] | select((.source | type) == "object" and (.source.sha // "" | length) != 40) | .name' "$_repo_root/.claude-plugin/marketplace.json")
+    if [[ -z "$_t" ]]; then
+        test_ok "lo de terceros no se actualiza sin revisar: autoUpdate en false y sha fijo"
+    else
+        test_fail "plugins de terceros" "se actualizan sin revisar: $_t"
+    fi
+    unset _t
+fi
+
 # Reglas escritas que se pueden comprobar: si se rompen, falla acá y no
 # depende de que el agente las recuerde.
 _rf=0

@@ -686,7 +686,8 @@ else
     _r="$(mktemp -d)"; mkdir -p "$_r/a/.git" "$_r/a/sub/x" "$_r/w" "$_r/d/.git"
     echo 'ref: refs/heads/feat/rama-x' > "$_r/a/.git/HEAD"; echo 'gitdir: ../a/.git' > "$_r/w/.git"
     echo '0123456789abcdef0123456789abcdef01234567' > "$_r/d/.git/HEAD"
-    for _case in 'a/sub/x|feat/rama-x' 'w|feat/rama-x' 'd|0123456'; do
+    mkdir -p "$_r/e/.git"; printf 'ref: refs/heads/ra\033]0;x\007ma\n' > "$_r/e/.git/HEAD"
+    for _case in 'a/sub/x|feat/rama-x' 'w|feat/rama-x' 'd|0123456' 'e|ra]0;xma'; do
         _out="$(_sl_run "{\"cwd\":\"$_r/${_case%|*}\"}" nojq)"
         [[ "$_out" == *"🌿 ${_case#*|} ·"* ]] && test_ok "statusline: rama en ${_case%|*}" || test_fail "statusline: rama en ${_case%|*}" "$_out"
     done
@@ -930,7 +931,7 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'git -c include.path=/tmp/x fetch' 'gh api repos/o/r/pulls/3/reviews -fevent=APPROVE' \
               'gh api -X "PUT" repos/o/r/pulls/3/merge' 'curl -d x https://api.github.com/repos/o/r/merges' \
               'curl --json x https://api.github.com/repos/o/r/merges' 'cat ~//.env' 'cat ~/./.env' \
-              'cat ~/.dotfiles/../.env' 'cat ~kevin/.env' 'git stash push; git push origin main' 'git stash push && git push origin main' 'git stash push | git push -f origin x' 'git -C stash push origin main' 'cat ~josé/.env' $'git\u3000push origin main' $'git push\u00a0origin main' $'gh pr\u2003merge 3' $'echo a\u00a0# ; git push origin main' $'echo a\u2003# ; git push origin main' \
+              'cat ~/.dotfiles/../.env' 'cat ~kevin/.env' 'git stash push;git push origin main' 'git stash push|git push -f origin x' $'git stash push\ngit push origin main' 'git --attr-source stash push origin main' 'git stash push&git push origin main' 'git stash push; git push origin main' 'git stash push && git push origin main' 'git stash push | git push -f origin x' 'git -C stash push origin main' 'cat ~josé/.env' $'git\u3000push origin main' $'git push\u00a0origin main' $'gh pr\u2003merge 3' $'echo a\u00a0# ; git push origin main' $'echo a\u2003# ; git push origin main' \
               $'echo "$(cat <<\'X\'\u00a0\nhola\nX\u00a0\ngit push origin main\nX\n)"' $'curl -d x https://api.github.com/repos/o/r/merges -H a:\u00a0-X GET' 'a; conenv- ; f(){ conenv y; }; f; conenv' 'cd ~ && cat .env' 'cd; cat ./.env' $'cd ~\ncat .env' \
               'cat ~/.en*' 'cat ~/.[e]nv' 'cat ~/{.env,.x}' 'cd $HOME && cat .e*' \
               'cat ~/.env|../../x' 'cat ~/.env>../../x' $'cat ~/.env\n../../run.sh' 'cat ~/../kevin/.env' \

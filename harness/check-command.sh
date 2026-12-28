@@ -118,11 +118,16 @@ matches "${start}(git|gh)${sp}+$quoted|${start}git$git_opts${sp}+(-c${sp}*|--con
 
 # Cada `git push` debe ser: [-u|--set-upstream] <remoto> <tipo/descripcion>. Nada de main, HEAD, tags,
 # refspecs, variables, marcadores de texto citado ni flags de fuerza o borrado.
-find_all "$command_line" "${start}git(${sp}[^|;&]*)?${sp}push(${sp}[^|;&]*|\$|[|;&])"
-for full in "${found[@]}"; do
-    # Solo si es el subcomando: en `git -C stash push`, stash es una carpeta.
-    test_re "$full" "^[^[:alnum:]]?git$git_opts${sp}+(stash|subtree)${sp}+push" &&
-        ! test_re "$full" "${sp}(-[cC]|--git-dir|--work-tree|--namespace|--config-env)${sp}+(stash|subtree)${sp}+push" && continue
+# Cada comando se busca aparte: si no, una coincidencia se comería el separador que delata al siguiente.
+pushes=()
+while IFS= read -r segment; do
+    find_all "$segment" "${start}git(${sp}.*)?${sp}push(${sp}.*|\$)"
+    pushes+=("${found[@]}")
+done <<<"${command_line//[|;&]/$'\n'}"
+# Las únicas opciones con las que `git … stash push` no es un push: con otra, stash puede ser su valor.
+stash_opts="(${sp}+(-[cC]${sp}+[^[:space:]]+|--no-pager|--no-optional-locks|-P))*"
+for full in "${pushes[@]}"; do
+    test_re "$full" "^[^[:alnum:]]?git$stash_opts${sp}+(stash|subtree)${sp}+push(${sp}|\$)" && continue
     push_args=${full#*[[:space:]]push}
     positional=()
     for word in $push_args; do

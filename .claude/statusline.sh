@@ -140,8 +140,9 @@ if [[ -e "$repo/.git" ]]; then
     fi
     head=""
     [[ -r "$git_dir/HEAD" ]] && IFS= read -r head < "$git_dir/HEAD"
-    if [[ "$head" == "ref: refs/heads/"* ]]; then branch="${head#ref: refs/heads/}"
-    else branch="${head:0:7}"; fi
+    # Un repo ajeno podria traer ahi secuencias que manejan la terminal.
+    if [[ "$head" == "ref: refs/heads/"* ]]; then branch="${head#ref: refs/heads/}"; branch="${branch//[[:cntrl:]]/}"
+    elif [[ "$head" =~ ^[0-9a-f]{40,64} ]]; then branch="${head:0:7}"; fi
 fi
 
 # --- Cuenta de inicio: la elige el comando (claude-smg / opencode-smg = trabajo) ---

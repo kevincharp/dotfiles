@@ -1196,15 +1196,22 @@ conenv() {
 # --- [tools] opencode-smg: lanza opencode con la cuenta Bedrock del trabajo | uso: opencode-smg [args] ---
 opencode-smg() {
     # Modelos, perfil y región salen de la config local del trabajo (fuera del repo: datos de la empresa).
-    local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/opencode-smg/opencode.json" profile
+    local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/opencode-smg/opencode.json" profile region
     [[ -f "$cfg" ]] || { echo "Falta $cfg (docs/harness-portable.md)." >&2; return 1; }
     profile=$(jq -r '.providers["amazon-bedrock"].settings.profile // empty' "$cfg")
+    region=$(jq -r '.providers["amazon-bedrock"].settings.region // "us-east-1"' "$cfg")
     if [[ -n "$profile" ]] && ! aws sts get-caller-identity --profile "$profile" >/dev/null 2>&1; then
         echo "Sesion SSO caducada o ausente, ejecutando: aws sso login --profile $profile"
         aws sso login --profile "$profile" || { echo "Fallo el login SSO, abortando." >&2; return 1; }
     fi
     # Servidor propio: el de fondo es compartido y se queda con la cuenta de quien lo arrancó.
-    OPENCODE_CONFIG="$cfg" opencode --standalone "$@"
+    # Un `claude` que se lance adentro (docs/sesiones.md) usa la cuenta del trabajo, no la personal.
+    (
+        export OPENCODE_CONFIG="$cfg" CLAUDE_CODE_USE_BEDROCK=1 AWS_REGION="$region"
+        export ANTHROPIC_MODEL=us.anthropic.claude-haiku-5-5 ANTHROPIC_DEFAULT_HAIKU_MODEL=us.anthropic.claude-haiku-5-5
+        [[ -z "$profile" ]] || export AWS_PROFILE="$profile"
+        opencode --standalone "$@"
+    )
 }
 
 # --- [tools] claude-smg: lanza Claude Code con el perfil Bedrock de SMG | uso: claude-smg ---

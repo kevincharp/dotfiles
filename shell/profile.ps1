@@ -2167,7 +2167,8 @@ function opencode-smg {
     # Modelos, perfil y region salen de la config local del trabajo (fuera del repo: datos de la empresa).
     $cfg = Join-Path $HOME '.config\opencode-smg\opencode.json'
     if (-not (Test-Path $cfg)) { Write-Error "Falta $cfg (docs/harness-portable.md)."; return }
-    $awsProfile = (Get-Content $cfg -Raw | ConvertFrom-Json).providers.'amazon-bedrock'.settings.profile
+    $bedrock = (Get-Content $cfg -Raw | ConvertFrom-Json).providers.'amazon-bedrock'.settings
+    $awsProfile = $bedrock.profile
     if ($awsProfile) {
         aws sts get-caller-identity --profile $awsProfile *> $null
         if ($LASTEXITCODE -ne 0) {
@@ -2176,10 +2177,23 @@ function opencode-smg {
             if ($LASTEXITCODE -ne 0) { Write-Error 'Fallo el login SSO, abortando.'; return }
         }
     }
-    $prevConfig = $env:OPENCODE_CONFIG
-    $env:OPENCODE_CONFIG = $cfg
+    # Un `claude` que se lance adentro (docs/sesiones.md) usa la cuenta del trabajo, no la personal.
+    $vars = @{
+        OPENCODE_CONFIG = $cfg
+        CLAUDE_CODE_USE_BEDROCK = '1'
+        AWS_REGION = if ($bedrock.region) { $bedrock.region } else { 'us-east-1' }
+        ANTHROPIC_MODEL = 'us.anthropic.claude-haiku-5-5'
+        ANTHROPIC_DEFAULT_HAIKU_MODEL = 'us.anthropic.claude-haiku-5-5'
+    }
+    if ($awsProfile) { $vars.AWS_PROFILE = $awsProfile }
+    $prev = @{}
+    foreach ($n in $vars.Keys) {
+        $prev[$n] = [Environment]::GetEnvironmentVariable($n, 'Process')
+        [Environment]::SetEnvironmentVariable($n, $vars[$n], 'Process')
+    }
     # Servidor propio: el de fondo es compartido y se queda con la cuenta de quien lo arranco.
-    try { opencode --standalone @args } finally { $env:OPENCODE_CONFIG = $prevConfig }
+    try { opencode --standalone @args }
+    finally { foreach ($n in $prev.Keys) { [Environment]::SetEnvironmentVariable($n, $prev[$n], 'Process') } }
 }
 
 <#

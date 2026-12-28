@@ -80,7 +80,7 @@ mensaje, sin resumirlo, y devolvé solo el resultado: <mensaje>'
   usuario el pedido listo para pegar.
 - `claude` entra con la cuenta con la que se abrió opencode: `opencode-smg` le deja
   puesta la del trabajo, con Haiku.
-- Probado en Linux; en Windows, sin verificar.
+- Probado en Linux y en Windows (28/12).
 
 ## Sesión `orchestrator`
 

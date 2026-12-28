@@ -212,7 +212,10 @@ if [[ "$cost" =~ ^[0-9] ]]; then
 fi
 # Caché: parte del prompt del ultimo paso que salio de caché; sin lecturas no se muestra.
 if [[ "$use_read" =~ ^[1-9][0-9]*$ ]]; then
-    prompt=$(( ${use_in:-0} + ${use_write:-0} + use_read ))
+    # bash ejecuta lo que haya en un texto usado como numero.
+    [[ "$use_in" =~ ^(0|[1-9][0-9]*)$ ]] || use_in=0
+    [[ "$use_write" =~ ^(0|[1-9][0-9]*)$ ]] || use_write=0
+    prompt=$(( use_in + use_write + use_read ))
     permille=$(( (use_read * 1000 + prompt / 2) / prompt ))
     add_seg "${DIM}$(( permille / 10 )).$(( permille % 10 ))% cache${RESET}" 5
 fi

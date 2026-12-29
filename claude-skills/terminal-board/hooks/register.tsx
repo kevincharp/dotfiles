@@ -9,6 +9,7 @@ import { MAX_RAW, readOutput, readPrompt, requestOf } from './command'
 const PANE = 'terminal-board'
 const MAX_ENTRIES = 20
 const MAX_HISTORY = 100
+const MAX_ROWS = 8
 const INITIAL: Terminal = { root: '', cwd: '', prompt: [], entries: [], history: [], draft: '', isWindows: false }
 
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
@@ -320,6 +321,8 @@ export const register: Register = on => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)
     const t = await read($, terminal)
     const isRunning = t.entries.at(-1)?.isRunning ?? false
+    // Con una sola fila, el campo junta en un comando las líneas pegadas.
+    const rows = Math.min(MAX_ROWS, Math.max(2, t.draft.split('\n').length))
     const line = (spans: Span[]) => spans.map(x => <Text color={x.color}>{x.text}</Text>)
     const above = (prompt: Span[][]) => prompt.slice(0, -1).map(spans => <Text>{line(spans)}</Text>)
     return (
@@ -327,7 +330,7 @@ export const register: Register = on => {
       <Box flexDirection="column-reverse" justifyContent="flex-end" paddingX={1}>
         <Box flexDirection="row-reverse" justifyContent="flex-end">
           <Box flexGrow={1}>
-            <Input key="command" value={t.draft} submitLabel="" autoFocus onInput={value => edit($, value)} onSubmit={value => submit($, value)} />
+            <Input key="command" value={t.draft} rows={rows} submitLabel="" autoFocus onInput={value => edit($, value)} onSubmit={value => submit($, value)} />
           </Box>
           {!isRunning && t.prompt.length > 0 && <Text>{line(t.prompt.at(-1)!)}</Text>}
         </Box>

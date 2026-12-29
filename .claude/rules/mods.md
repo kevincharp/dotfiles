@@ -40,6 +40,7 @@ paths:
 - **Foco en un panel con campo de texto:** va por posición en el árbol, no por `key`.
   Si aparece un botón antes del campo, le saca el foco y lo que se escribe va al
   chat. El campo va primero (`column-reverse` lo deja abajo), como en `terminal-board`.
+- **Un `Input` de una fila junta con espacios las líneas pegadas:** si importan, `rows` de 2 o más.
   Ctrl+C no llega al panel (se lo queda Claude Code): ahí se corta con `alt+c`.
 - **Textos de los paneles en inglés** (secciones, botones, KPI, avisos),
   aunque el usuario hable español, para que los paneles sean coherentes.

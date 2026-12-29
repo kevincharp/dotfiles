@@ -128,6 +128,19 @@ test('corre el comando, muestra la salida y sigue en la carpeta donde quedó', a
   await ui.unmount()
 })
 
+test('varias líneas pegadas corren como líneas separadas', async ($, on) => {
+  const world = setup(on, [EXIT_OK])
+  await $.session.start(start)
+  const ui = await $.ui.mount(PANE)
+  expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ rows: 2 })
+  await ui.input({ key: 'command', text: 'echo a\necho b\necho c\n', kind: 'change' })
+  expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ rows: 4 })
+  await ui.input({ key: 'command', text: 'echo a\necho b\necho c\n', kind: 'submit' })
+  await world.clock.advance(1)
+  expect(world.opened).toEqual([{ command: 'echo a\necho b\necho c', cwd: '/home/u/p' }])
+  await ui.unmount()
+})
+
 test('si cambió el proyecto o se borró la carpeta, no corre y lo dice', async ($, on) => {
   const world = setup(on, [EXIT_OK])
   await $.session.start(start)

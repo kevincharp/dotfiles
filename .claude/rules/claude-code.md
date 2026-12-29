@@ -82,8 +82,8 @@ también llaman los otros adaptadores. Acá van solo las trampas.
 
 ## Plugins y marketplace
 
-- **Mods de terceros** (ni propios ni de `claude-plugins-official`): un plugin con
-  `"modules"` corre sin sandbox y puede aprobar lo que frena `block-commands.sh`. No
+- **Mods de terceros** (ni propios ni escritos por Anthropic; casi todo
+  `claude-plugins-official` es de otros autores): un plugin con `"modules"` corre sin sandbox y puede aprobar lo que frena `block-commands.sh`. No
   se instala sin la revisión de `/librarian`, y entra fijado a un `sha` en nuestro
   marketplace. `test-bootstrap.sh` avisa si alguno instalado trae uno.
 - **Los plugins viajan solos:** `/plugin marketplace add` y `/plugin install`

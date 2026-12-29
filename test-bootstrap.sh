@@ -1367,10 +1367,12 @@ for _t in 'dos: dos copias' 'dos: SKILL.md cita' 'una: git ignora .claude' 'rota
     [[ "$_out" == *"$_t"* ]] || { test_fail "alinear-proyecto" "skills: no avisó \"$_t\""; _al_fail=1; }
 done
 # Un mod corre sin sandbox y puede aprobar lo que frena block-commands.sh. Uno de terceros puede llegar en una
-# actualización: se mira todo lo instalado, también por proyecto, salvo lo propio y lo oficial de Anthropic.
-unreviewed_mods() { # <installed_plugins.json>
+# actualización: se mira todo lo instalado, también por proyecto, salvo lo propio y lo que escribe
+# Anthropic (en su marketplace, la fuente es una carpeta de ese repo; los de otros autores apuntan afuera).
+unreviewed_mods() { # <installed_plugins.json> <marketplace oficial>
     local _plugin _dir _json
-    jq -r '.plugins | to_entries[] | select(.key | test("@(kevincharp-dotfiles|claude-plugins-official)$") | not)
+    jq -r --slurpfile m "$2" '($m[0].plugins | map(select(.source | type == "string") | .name + "@claude-plugins-official")) as $own
+        | .plugins | to_entries[] | select((.key | endswith("@kevincharp-dotfiles") | not) and (.key | IN($own[]) | not))
         | .key as $k | .value[].installPath | "\($k)\t\(.)"' "$1" | tr -d '\r' |
         while IFS=$'\t' read -r _plugin _dir; do
             while IFS= read -r _json; do
@@ -1383,15 +1385,22 @@ if has_cmd jq; then
     printf '{ "modules":\n  ["./x.js"] }' >"$_ad/mods/con/hooks.json"
     echo '{ "modules": false }' >"$_ad/mods/sin/babel.json"
     jq -n --arg d "$_ad/mods" '{plugins: {"con@otro": [{installPath: "\($d)/con"}], "sin@otro": [{installPath: "\($d)/sin"}],
-        "oficial@claude-plugins-official": [{installPath: "\($d)/con"}], "propio@kevincharp-dotfiles": [{installPath: "\($d)/con"}]}}' >"$_ad/mods/installed.json"
-    _t=$(unreviewed_mods "$_ad/mods/installed.json" || true)
-    if [[ "$_t" == "con@otro" ]]; then
-        test_ok "aviso de mods: ve los de terceros, y no los propios ni los oficiales"
+        "suyo@claude-plugins-official": [{installPath: "\($d)/con"}], "ajeno@claude-plugins-official": [{installPath: "\($d)/con"}], "propio@kevincharp-dotfiles": [{installPath: "\($d)/con"}]}}' >"$_ad/mods/installed.json"
+    echo '{"plugins":[{"name":"suyo","source":"./plugins/suyo"},{"name":"ajeno","source":{"source":"url","url":"x"}}]}' >"$_ad/mods/official.json"
+    _t=$(unreviewed_mods "$_ad/mods/installed.json" "$_ad/mods/official.json" || true)
+    if [[ "$_t" == $'ajeno@claude-plugins-official\ncon@otro' ]]; then
+        test_ok "aviso de mods: ve los de terceros, y no los propios ni los que escribe Anthropic"
     else
-        test_fail "aviso de mods" "esperaba con@otro, dio [$_t]"
+        test_fail "aviso de mods" "esperaba ajeno@claude-plugins-official y con@otro, dio [$_t]"
     fi
     if ! $REPO_ONLY && [[ -f "$HOME/.claude/plugins/installed_plugins.json" ]]; then
-        _t=$(unreviewed_mods "$HOME/.claude/plugins/installed_plugins.json" || true)
+        _t="$HOME/.claude/plugins/marketplaces/claude-plugins-official/.claude-plugin/marketplace.json"
+        if jq -e .plugins "$HOME/.claude/plugins/installed_plugins.json" "$_t" >/dev/null 2>&1; then
+            _t=$(unreviewed_mods "$HOME/.claude/plugins/installed_plugins.json" "$_t" || true)
+        else
+            test_warn "mods de terceros" "sin comprobar: no se pudo leer la lista de plugins instalados o la del marketplace oficial"
+            _t=""
+        fi
         [[ -z "$_t" ]] || test_warn "mods de terceros" "${_t//$'\n'/, }: revisar con /librarian y fijarlo por sha en nuestro marketplace, o desinstalarlo"
     fi
 fi

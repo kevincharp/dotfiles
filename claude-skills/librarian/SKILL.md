@@ -152,7 +152,7 @@ marketplace `kevincharp-dotfiles`):
    intercepta y qué usa; si falla, no se instala. Es un reparo serio que apruebe
    permisos por el usuario (`tool.check`, `tool.call`) o cambie los prompts
    (`prompt.submit`, `prompt.compose`). Salvo que lo escriba Anthropic (en
-   `claude-plugins-official`, `source` es una carpeta `./…`), no se instala desde su
+   `claude-plugins-official`, `source` empieza con `./plugins/`), no se instala desde su
    marketplace: se le propone a la sesión de los dotfiles sumarlo al
    nuestro, fijado al `sha` revisado.
 4. Mostrarle al usuario, en palabras simples y con `archivo:línea`:

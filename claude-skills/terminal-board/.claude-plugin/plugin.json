@@ -1,0 +1,5 @@
+{
+  "name": "terminal-board",
+  "description": "Panel de terminal (/terminal-board o alt+x): corre comandos cortos en la carpeta del proyecto, fuera de la conversación, y en Linux abre una terminal completa.",
+  "types": "./types/index.d.ts"
+}

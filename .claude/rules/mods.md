@@ -20,6 +20,8 @@ paths:
   en el vocabulario del árbol se suma a `register.tsx` y a `board-ui.tsx`, y va
   en todas las copias de `core/tree.ts` (son iguales: lo comprueba
   `test-bootstrap.sh`).
+- **Excepción:** `terminal-board` es solo de Claude Code y no lleva `core/`: opencode
+  trae su propia terminal.
 - **Pestañas de opencode** (Subagents, Status, Files y la ×): las dibuja
   `board-ui.tsx`, no el árbol; en Claude Code son nativas. Un panel nuevo se suma
   a `TABS` y su comando se llama `<panel>.toggle`.
@@ -33,10 +35,13 @@ paths:
   sin llamar a `$`. Por qué:
   [`docs/notas-tecnicas.md`](../../docs/notas-tecnicas.md#atajos-de-los-mods-el-límite-de-50-ms-de-uikey).
 - `alt+f`, `alt+b` y `alt+t` son de Claude Code (lo comprueba
-  `test-bootstrap.sh`); los de los mods (`alt+s`, `alt+a`, `alt+e`) se prueban
+  `test-bootstrap.sh`); los de los mods (`alt+s`, `alt+a`, `alt+e`, `alt+x`) se prueban
   en Linux y Windows.
+- **Foco en un panel con campo de texto:** va por posición en el árbol, no por `key`.
+  Si aparece un botón antes del campo, le saca el foco y lo que se escribe va al
+  chat. El campo va primero (`column-reverse` lo deja abajo), como en `terminal-board`.
 - **Textos de los paneles en inglés** (secciones, botones, KPI, avisos),
-  aunque el usuario hable español, para que los tres paneles sean coherentes.
+  aunque el usuario hable español, para que los paneles sean coherentes.
   Siguen en español lo que el mod lee de archivos del usuario (encabezados de
   `STATUS.local.md`) y los prompts que envía al agente.
 - **Mods en varios archivos** (como `file-board/hooks/git.tsx`): el validador

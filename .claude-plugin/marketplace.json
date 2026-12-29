@@ -99,6 +99,13 @@
       "category": "productivity"
     },
     {
+      "name": "terminal-board",
+      "source": "./claude-skills/terminal-board",
+      "description": "Mod: panel de terminal (/terminal-board o alt+x) para correr comandos cortos en la carpeta del proyecto, fuera de la conversacion.",
+      "keywords": ["mod", "terminal", "panel"],
+      "category": "productivity"
+    },
+    {
       "name": "blast-radius",
       "source": {
         "source": "git-subdir",

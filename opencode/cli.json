@@ -3,5 +3,8 @@
   "plugins": ["*", "-opencode.prompt.footer"],
   "session": {
     "sidebar": "hide"
+  },
+  "terminal": {
+    "copy": "both"
   }
 }

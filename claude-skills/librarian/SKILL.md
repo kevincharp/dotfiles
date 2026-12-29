@@ -148,6 +148,12 @@ marketplace `kevincharp-dotfiles`):
 3. Leer en esa copia, completos, los archivos de "Corre solo" y "Al cargar", los
    `SKILL.md` y los scripts que usan; de un enlace, el archivo al que lleva; de lo
    demás, cada señal en su contexto. No ejecutar nada de la copia.
+   Si trae mods (`"modules"`), `claude plugin validate <copia>` lista qué eventos
+   intercepta y qué usa; si falla, no se instala. Es un reparo serio que apruebe
+   permisos por el usuario (`tool.check`, `tool.call`) o cambie los prompts
+   (`prompt.submit`, `prompt.compose`). Salvo que sea de `claude-plugins-official`, no se
+   instala desde su marketplace: se le propone a la sesión de los dotfiles sumarlo al
+   nuestro, fijado al `sha` revisado.
 4. Mostrarle al usuario, en palabras simples y con `archivo:línea`:
 
    | Qué | Respuesta |

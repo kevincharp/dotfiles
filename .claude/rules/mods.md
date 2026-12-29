@@ -29,7 +29,7 @@ paths:
   (`board-ui.tsx` ya lo hace), sin espacios de más en `core/`. En `opencode/lib/`,
   lo que importa `solid-js` va en `.tsx`: en un `.ts` opencode no lo resuelve.
 - **Atajos (`ui.key`): 50 ms en total por pulsación**, llamadas a la API
-  incluidas. El handler abre o cierra el panel y nada más: cargar archivos o
+  incluidas. El handler abre o cierra el panel, o cambia un atom, y nada más: cargar archivos o
   correr `git` va después, sin esperarlo. Un `ui.key` sin matcher corre en
   cada tecla (también en el prompt): sin trabajo pendiente vuelve `next(e)`
   sin llamar a `$`. Por qué:
@@ -40,6 +40,7 @@ paths:
 - **Foco en un panel con campo de texto:** va por posición en el árbol, no por `key`.
   Si aparece un botón antes del campo, le saca el foco y lo que se escribe va al
   chat. El campo va primero (`column-reverse` lo deja abajo), como en `terminal-board`.
+  Ctrl+C no llega al panel (se lo queda Claude Code): ahí se corta con `alt+c`.
 - **Textos de los paneles en inglés** (secciones, botones, KPI, avisos),
   aunque el usuario hable español, para que los paneles sean coherentes.
   Siguen en español lo que el mod lee de archivos del usuario (encabezados de

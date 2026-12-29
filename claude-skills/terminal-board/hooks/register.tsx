@@ -1,17 +1,18 @@
 import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
-import type { Entry, Terminal } from '../types'
-import { MAX_RAW, duration, readOutput, requestOf, shortPath } from './command'
+import type { Entry, Span, Terminal } from '../types'
+import { MAX_RAW, readOutput, readPrompt, requestOf } from './command'
 
 // Solo Claude Code: opencode trae su propio panel de terminal (ctrl+x t).
 
 const PANE = 'terminal-board'
 const MAX_ENTRIES = 20
-const INITIAL: Terminal = { root: '', cwd: '', entries: [], draft: '', isWindows: false }
+const MAX_HISTORY = 100
+const INITIAL: Terminal = { root: '', cwd: '', prompt: [], entries: [], history: [], draft: '', isWindows: false }
 
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
-const terminal = atom({ plugin: 'terminal-board', key: 'terminal' } as const, INITIAL, { shape: 'terminal-1' })
+const terminal = atom({ plugin: 'terminal-board', key: 'terminal' } as const, INITIAL, { shape: 'terminal-2' })
 
 // El comando en curso; mientras corre, lo que se escribe en el campo va a su entrada.
 // `early`: lo que se le escribió antes de que terminara de arrancar.
@@ -20,10 +21,14 @@ let current: Run | undefined
 // Con qué comando en curso se empezó a escribir lo que hay en el campo (undefined: con ninguno).
 let draftRun: Run | undefined
 let isDraftEmpty = true
+// Cuántos comandos atrás se fue con ↑, y lo que había escrito antes.
+let back = 0
+let typed = ''
 
 function forgetDraft() {
   draftRun = undefined
   isDraftEmpty = true
+  back = 0
 }
 
 const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
@@ -39,7 +44,7 @@ async function togglePane($: EngineInterface) {
   }
   await $.ui.open({ id: PANE, title: 'Terminal', focus: true })
   // Sin esperarlo: el atajo tiene poco margen por pulsación.
-  void placeOf($)
+  void placeOf($).then(() => drawPrompt($))
   return true
 }
 
@@ -48,13 +53,54 @@ async function isThere($: EngineInterface, path: string) {
   return $.fs.exists(path).catch(() => true)
 }
 
-// La carpeta que muestra el campo. Si el proyecto cambió (/cd, worktree) o la carpeta ya no está,
+// Se ve al instante, mientras oh-my-posh responde o si no está.
+const plainPrompt = (cwd: string): Span[][] => [[{ text: cwd }], [{ text: '❯ ' }]]
+
+// Con un tema que no existe, oh-my-posh dibuja otro sin la carpeta y sale con 0: se comprueba antes.
+async function themeOf($: EngineInterface, isWindows: boolean) {
+  const file = 'claude-code.omp.json'
+  const places = isWindows
+    ? // La copia que arma profile.ps1 no intenta actualizar oh-my-posh.
+      [`${await $.env.get('LOCALAPPDATA')}\\pwsh-init-cache\\${file}`, `${await $.env.get('POSH_THEMES_PATH')}\\${file}`]
+    : [`${(await $.env.get('XDG_CONFIG_HOME')) || `${await $.env.get('HOME')}/.config`}/oh-my-posh/themes/${file}`]
+  for (const path of places) if (await $.fs.exists(path)) return path
+  return undefined
+}
+
+// El prompt de la persona, dibujado por oh-my-posh con su tema: el mismo de su terminal.
+async function promptOf($: EngineInterface, cwd: string, status: number, isWindows: boolean): Promise<Span[][]> {
+  try {
+    const theme = await themeOf($, isWindows)
+    if (!theme) return plainPrompt(cwd)
+    const { exitCode, stdout } = await $.process.run(['oh-my-posh', 'print', 'primary', '--config', theme, '--shell', 'uni', '--pwd', cwd, '--status', String(status)], {
+      cwd: isWindows ? 'C:\\Windows' : cwd,
+      timeoutMs: 5_000,
+    })
+    return exitCode === 0 && stdout ? readPrompt(stdout) : plainPrompt(cwd)
+  } catch {
+    return plainPrompt(cwd)
+  }
+}
+
+let drawings = 0
+
+async function drawPrompt($: EngineInterface, status = 0) {
+  const drawing = ++drawings
+  const { cwd, isWindows } = await read($, terminal)
+  const prompt = await promptOf($, cwd, status, isWindows)
+  // Uno más nuevo ya está en camino.
+  if (drawing !== drawings) return
+  await update($, terminal, t => (t.cwd === cwd ? { ...t, prompt } : t))
+  await scrollToEnd($)
+}
+
+// La carpeta que muestra el prompt. Si el proyecto cambió (/cd, worktree) o la carpeta ya no está,
 // la corrige y devuelve el motivo: lo que se iba a hacer no se hace en un lugar que no se veía.
 async function placeOf($: EngineInterface): Promise<{ cwd: string; moved?: string }> {
   const [root, t] = await Promise.all([$.session.root(), read($, terminal)])
   const moved = t.root !== root ? 'The project folder changed' : (await isThere($, t.cwd)) ? undefined : 'The folder no longer exists'
   if (!moved) return { cwd: t.cwd }
-  await update($, terminal, x => ({ ...x, root, cwd: root }))
+  await update($, terminal, x => ({ ...x, root, cwd: root, prompt: plainPrompt(root) }))
   return { cwd: root, moved }
 }
 
@@ -76,25 +122,33 @@ async function openChild($: EngineInterface, command: string, cwd: string, mark:
   }
 }
 
-// `again` es la carpeta de la fila que se repite; sin ella corre en la del campo.
-async function runCommand($: EngineInterface, command: string, again?: string) {
+async function runCommand($: EngineInterface, command: string) {
   if (current) return
   const run: Run = { id: 0, early: '', isStopping: false }
   current = run
+  let status = 0
   try {
-    const startedAt = await $.clock.now()
-    const place: { cwd: string; moved?: string } = again === undefined ? await placeOf($) : { cwd: again, moved: (await isThere($, again)) ? undefined : 'The folder no longer exists' }
-    forgetDraft()
+    const { prompt } = await read($, terminal)
+    const { cwd, moved } = await placeOf($)
     await update($, terminal, t => {
       run.id = (t.entries.at(-1)?.id ?? 0) + 1
-      const base = { id: run.id, command, cwd: place.cwd, startedAt }
-      const entry: Entry = place.moved ? { ...base, output: `${place.moved}, so this did not run.${again === undefined ? ` Press ↻ to run it in ${shortPath(place.cwd)}.` : ''}`, state: 'failed' } : { ...base, output: '', state: 'running' }
-      return { ...t, draft: '', entries: [...t.entries, entry].slice(-MAX_ENTRIES) }
+      const entry: Entry = { id: run.id, prompt: prompt.length ? prompt : plainPrompt(cwd), command, output: moved ? `${moved}, so this did not run. Press Enter to run it in ${cwd}` : '', isRunning: !moved }
+      return {
+        ...t,
+        draft: moved ? command : '',
+        history: [...t.history.filter(x => x !== command), command].slice(-MAX_HISTORY),
+        entries: [...t.entries, entry].slice(-MAX_ENTRIES),
+      }
     })
-    if (place.moved) return
+    if (moved) {
+      draftRun = undefined
+      isDraftEmpty = false
+      return
+    }
+    await scrollToEnd($)
     const mark = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)
     if (run.isStopping) throw new Error('stopped')
-    const token = await openChild($, command, place.cwd, mark)
+    const token = await openChild($, command, cwd, mark)
     run.token = token
     if (run.isStopping) {
       run.isStopping = false
@@ -108,13 +162,9 @@ async function runCommand($: EngineInterface, command: string, again?: string) {
       if ('exit' in piece) {
         // Antes de dibujar el final: lo que se envíe desde acá ya es otro comando.
         current = undefined
-        const { output, cwd } = readOutput(raw, mark)
-        const { code } = piece.exit
-        const endedAt = await $.clock.now()
-        await update($, terminal, t => ({
-          ...withEntry(t, run.id, { output, state: code === null ? 'stopped' : 'done', exit: code ?? undefined, endedAt }),
-          ...(cwd && again === undefined && { cwd }),
-        }))
+        const { output, cwd: endedIn } = readOutput(raw, mark)
+        status = piece.exit.code ?? 1
+        await update($, terminal, t => ({ ...withEntry(t, run.id, { output, isRunning: false }), cwd: endedIn ?? t.cwd, prompt: [] }))
         return
       }
       if (!('text' in piece)) continue
@@ -126,11 +176,16 @@ async function runCommand($: EngineInterface, command: string, again?: string) {
   } catch (err) {
     // `stop` cierra el hijo y la lectura en curso falla: no es un error del comando.
     if (run.token && !run.isStopping) await $.process.close({ token: run.token }).catch(() => undefined)
-    const endedAt = await $.clock.now()
-    await update($, terminal, t => withEntry(t, run.id, run.isStopping ? { state: 'stopped', endedAt } : { state: 'failed', endedAt, output: reasonOf(err) }))
+    status = run.isStopping ? 130 : 1
+    const last = run.isStopping ? '^C' : reasonOf(err)
+    await update($, terminal, t => ({
+      ...t,
+      prompt: [],
+      entries: t.entries.map(e => (e.id === run.id ? { ...e, isRunning: false, output: e.output ? `${e.output}\n${last}` : last } : e)),
+    }))
   } finally {
     if (current === run) current = undefined
-    await scrollToEnd($)
+    await drawPrompt($, status)
   }
 }
 
@@ -152,6 +207,7 @@ async function stop($: EngineInterface) {
 async function edit($: EngineInterface, value: string) {
   if (isDraftEmpty) draftRun = current
   isDraftEmpty = value === ''
+  back = 0
   await update($, terminal, t => ({ ...t, draft: value }))
 }
 
@@ -176,6 +232,7 @@ async function submit($: EngineInterface, value: string) {
   const command = value.trim()
   if (!command) return
   if (command === 'clear' || command === 'cls') {
+    await update($, terminal, t => ({ ...t, draft: '' }))
     await clear($)
     return
   }
@@ -184,21 +241,32 @@ async function submit($: EngineInterface, value: string) {
 }
 
 async function clear($: EngineInterface) {
-  forgetDraft()
-  await update($, terminal, t => ({ ...t, draft: '', entries: [] }))
+  await update($, terminal, t => ({ ...t, entries: [] }))
 }
 
 // Le presta la pantalla entera a un shell interactivo, para vim, lazygit o algo que pida una clave.
 async function openShell($: EngineInterface) {
   const { cwd, moved } = await placeOf($)
   if (moved) {
-    await $.ui.toast(`${moved}: now in ${shortPath(cwd)}. Press again to open the shell there`)
+    void drawPrompt($)
+    await $.ui.toast(`${moved}: now in ${cwd}. Press again to open the shell there`)
     return
   }
   await $.process.run(['sh', '-c', 'exec "${SHELL:-sh}" -i'], { cwd, terminal: true }).catch(err => $.ui.toast(`Could not open the shell: ${reasonOf(err)}`))
 }
 
-const MARKS = { running: ['⏳', 'yellow'], done: ['✔', 'green'], stopped: ['⏹', 'yellow'], failed: ['✖', 'red'] } as const
+// ↑ y ↓ recorren los comandos anteriores, como en el shell.
+async function recall($: EngineInterface, step: 1 | -1) {
+  const t = await read($, terminal)
+  const next = Math.min(t.history.length, Math.max(0, back + step))
+  if (next === back) return
+  if (back === 0) typed = t.draft
+  back = next
+  const draft = back === 0 ? typed : t.history.at(-back)!
+  draftRun = undefined
+  isDraftEmpty = draft === ''
+  await update($, terminal, t => ({ ...t, draft }))
+}
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -209,15 +277,36 @@ export const register: Register = on => {
     await update($, terminal, t => ({
       ...t,
       draft: '',
-      ...(t.root === root ? {} : { root, cwd: root }),
+      ...(t.root === root ? {} : { root, cwd: root, prompt: plainPrompt(root) }),
       isWindows: platform === 'windows',
-      entries: t.entries.map(x => (x.state === 'running' ? { ...x, state: 'stopped' as const } : x)),
+      entries: t.entries.map(x => ({ ...x, isRunning: false })),
     }))
+    if (await isPaneOpen($)) void drawPrompt($)
     return next(e)
   })
 
   on('ui.key', { key: 'x', meta: true }, async $ => {
     await togglePane($)
+    return {}
+  })
+  // Con un comando en curso no hacen nada: si siguieran de largo, le sacarían el foco al campo.
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async $ => {
+    if (!current) await recall($, 1)
+    return {}
+  })
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async $ => {
+    if (!current) await recall($, -1)
+    return {}
+  })
+  // Ctrl+C no llega: se lo queda Claude Code.
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'c', meta: true }, async ($, e, next) => {
+    if (!current) return next(e)
+    void stop($)
+    return {}
+  })
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'l', ctrl: true }, async ($, e, next) => {
+    if (current) return next(e)
+    void clear($)
     return {}
   })
 
@@ -229,44 +318,33 @@ export const register: Register = on => {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)
     const t = await read($, terminal)
-    const isRunning = t.entries.at(-1)?.state === 'running'
+    const isRunning = t.entries.at(-1)?.isRunning ?? false
+    const line = (spans: Span[]) => spans.map(x => <Text color={x.color}>{x.text}</Text>)
+    const above = (prompt: Span[][]) => prompt.slice(0, -1).map(spans => <Text>{line(spans)}</Text>)
     return (
       // El foco va por posición: con el campo primero, un botón nuevo no se lo lleva (lo escrito iría al chat).
       <Box flexDirection="column-reverse" justifyContent="flex-end" paddingX={1}>
-        <Input
-          key="command"
-          label={isRunning ? '⏳' : shortPath(t.cwd)}
-          placeholder={isRunning ? 'Input for the running command' : 'Command'}
-          value={t.draft}
-          submitLabel={isRunning ? 'send' : 'run'}
-          autoFocus
-          onInput={value => edit($, value)}
-          onSubmit={value => submit($, value)}
-        />
-        <Box flexDirection="column" overflowY="scroll">
-          {t.entries.length === 0 && <Text dimColor>Commands run here, outside the conversation.</Text>}
-          {t.entries.map(x => {
-            const [mark, color] = x.state === 'done' && x.exit ? MARKS.failed : MARKS[x.state]
-            const detail = [x.exit ? `exit ${x.exit}` : '', x.endedAt ? duration(x.endedAt - x.startedAt) : '', shortPath(x.cwd)].filter(Boolean).join(' · ')
-            return (
-              <Box key={`entry-${x.id}`} flexDirection="column" marginTop={1}>
-                <Box flexDirection="row" columnGap={1}>
-                  <Text color={color}>{mark}</Text>
-                  <Box flexGrow={1}>
-                    <Text bold>{x.command}</Text>
-                  </Box>
-                  {!isRunning && <Button key={`again-${x.id}`} label="↻" plain onPress={() => void runCommand($, x.command, x.cwd)} />}
-                </Box>
-                <Text dimColor>{detail}</Text>
-                {x.output && <Text>{x.output}</Text>}
-              </Box>
-            )
-          })}
+        <Box flexDirection="row-reverse" justifyContent="flex-end">
+          <Box flexGrow={1}>
+            <Input key="command" value={t.draft} submitLabel="" autoFocus onInput={value => edit($, value)} onSubmit={value => submit($, value)} />
+          </Box>
+          {!isRunning && t.prompt.length > 0 && <Text>{line(t.prompt.at(-1)!)}</Text>}
         </Box>
-        <Box flexDirection="row" columnGap={2} flexWrap="wrap">
-          {isRunning && <Button key="stop" label="⏹ Stop" onPress={() => stop($)} />}
-          {!isRunning && t.entries.length > 0 && <Button key="clear" label="🧹 Clear" onPress={() => clear($)} />}
-          {!isRunning && !t.isWindows && <Button key="shell" label="🖥️ Full shell" onPress={() => openShell($)} />}
+        {!isRunning && <Box flexDirection="column">{above(t.prompt)}</Box>}
+        {t.entries.toReversed().map(x => (
+          <Box key={`entry-${x.id}`} flexDirection="column">
+            {above(x.prompt)}
+            <Text>
+              {line(x.prompt.at(-1) ?? [])}
+              {x.command}
+            </Text>
+            {x.output && <Text>{x.output}</Text>}
+          </Box>
+        ))}
+        <Box flexDirection="row" columnGap={2}>
+          {isRunning && <Button key="stop" label="Stop (alt+c)" plain onPress={() => stop($)} />}
+          {!isRunning && t.entries.length > 0 && <Button key="clear" label="Clear (ctrl+l)" plain onPress={() => clear($)} />}
+          {!isRunning && !t.isWindows && <Button key="shell" label="Full shell" plain onPress={() => openShell($)} />}
         </Box>
       </Box>
     )

@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { duration, readOutput, requestOf, shortPath } from './command'
+import { readOutput, readPrompt, requestOf } from './command'
 
 const PANE = {
   plugin: 'terminal-board',
@@ -45,11 +45,11 @@ test('el comando va como un solo argumento, sin rearmar un texto de shell', () =
   expect(requestOf('ls', 'D:\\p', 'm1', true, 'powershell').argv[0]).toBe('powershell')
 })
 
-test('la carpeta y la duración se muestran cortas', () => {
-  expect(shortPath('/home/u/p')).toBe('~/p')
-  expect(shortPath('C:\\Users\\u\\p')).toBe('~\\p')
-  expect(shortPath('/srv/home/u')).toBe('/srv/home/u')
-  expect([duration(1234), duration(12_000), duration(125_000)]).toEqual(['1.2s', '12s', '2m05s'])
+test('el prompt de oh-my-posh conserva sus líneas y colores', () => {
+  expect(readPrompt('\x1b[38;2;212;135;78mu \x1b[0m\x1b[38;2;232;224;212min\x1b[49m p\x1b[0m\n\x1b[38;2;255;122;122m❯\x1b[0m ')).toEqual([
+    [{ text: 'u ', color: '#d4874e' }, { text: 'in', color: '#e8e0d4' }, { text: ' p', color: '#e8e0d4' }],
+    [{ text: '❯', color: '#ff7a7a' }, { text: ' ', color: undefined }],
+  ])
 })
 
 type On = Parameters<Register>[0]
@@ -57,7 +57,7 @@ type Piece = { stream: 'stdout' | 'stderr'; text: string } | { exit: { code: num
 
 // Un hijo simulado: entrega las piezas y, sin más piezas, queda esperando. `MARK` se cambia por la marca del comando.
 function setup(on: On, pieces: Piece[], platform: 'linux' | 'windows' = 'linux') {
-  const world = { clock: mock.clock(on), root: '/home/u/p', gone: '', opened: [] as { command: string; cwd?: string }[], sent: [] as string[], closed: 0, toasts: [] as string[], opening: undefined as Promise<void> | undefined }
+  const world = { clock: mock.clock(on), root: '/home/u/p', gone: '', opened: [] as { command: string; cwd?: string }[], sent: [] as string[], closed: 0, toasts: [] as string[], prompts: [] as string[], opening: undefined as Promise<void> | undefined }
   let mark = ''
   let fail: ((err: Error) => void) | undefined
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -70,6 +70,14 @@ function setup(on: On, pieces: Piece[], platform: 'linux' | 'windows' = 'linux')
     return { value: e.path !== world.gone }
   })
   on('ui.scroll', () => ({}))
+  on('env.get', () => ({ value: '/cfg' }))
+  on('ui.panes', () => ({ value: [] }))
+  // oh-my-posh: el prompt lleva la carpeta y el código del último comando.
+  on('process.run', (_, e) => {
+    const at = (flag: string) => e.argv[e.argv.indexOf(flag) + 1]
+    world.prompts.push(`${at('--pwd')} ${at('--status')}`)
+    return { value: { exitCode: 0, stdout: `en ${at('--pwd')}\n❯ `, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
   on('ui.toast', (_, e) => {
     world.toasts.push(JSON.stringify(e))
     return { value: undefined } as never
@@ -111,14 +119,12 @@ test('corre el comando, muestra la salida y sigue en la carpeta donde quedó', a
   await world.clock.advance(1)
   expect(world.opened).toEqual([{ command: 'cd src && echo hola', cwd: '/home/u/p' }])
   expect((await ui.find({ type: 'Text', text: /^hola$/ }))?.text).toBe('hola')
-  expect(JSON.stringify(await ui.find({ key: 'command' }))).toContain('~/p/src')
+  // El prompt siguiente ya es el de la carpeta nueva.
+  expect(world.prompts.at(-1)).toBe('/home/u/p/src 0')
+  expect(await ui.find({ type: 'Text', text: /^en \/home\/u\/p\/src$/ })).toBeDefined()
   // Si un botón queda antes que el campo, le saca el foco y el comando siguiente se le escribe a Claude.
   const [first] = (await ui.findAll({})).filter(x => x.type === 'Input' || x.type === 'Button')
   expect(first?.type).toBe('Input')
-  // ↻ corre en la carpeta que muestra su fila, no en la del campo.
-  await ui.press({ key: 'again-1' })
-  await world.clock.advance(1)
-  expect(world.opened[1]?.cwd).toBe('/home/u/p')
   await ui.unmount()
 })
 
@@ -130,8 +136,12 @@ test('si cambió el proyecto o se borró la carpeta, no corre y lo dice', async 
   await ui.input({ key: 'command', text: 'rm -rf dist', kind: 'submit' })
   await world.clock.advance(1)
   expect(world.opened).toEqual([])
-  expect(await ui.find({ type: 'Text', text: /project folder changed/ })).toBeDefined()
-  expect(JSON.stringify(await ui.find({ key: 'command' }))).toContain('~/otro')
+  expect(await ui.find({ type: 'Text', text: /project folder changed.*in \/home\/u\/otro$/ })).toBeDefined()
+  // Queda en el campo, para correrlo a propósito en la carpeta nueva.
+  expect(world.prompts.at(-1)).toContain('/home/u/otro')
+  await ui.input({ key: 'command', text: 'rm -rf dist', kind: 'submit' })
+  await world.clock.advance(1)
+  expect(world.opened).toEqual([{ command: 'rm -rf dist', cwd: '/home/u/otro' }])
   world.root = '/home/u/p'
   await ui.press({ key: 'shell' })
   await world.clock.advance(1)
@@ -167,7 +177,8 @@ test('con un comando en curso lo escrito va a su entrada, y Stop lo termina', as
   await ui.press({ key: 'stop' })
   await world.clock.advance(1)
   expect(world.closed).toBe(1)
-  expect(await ui.find({ type: 'Text', text: /⏹/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /\^C/ })).toBeDefined()
+  expect(world.prompts.at(-1)).toBe('/home/u/p 130')
   await ui.input({ key: 'command', text: 'clave', kind: 'submit' })
   await world.clock.advance(1)
   expect(world.opened).toHaveLength(1)
@@ -183,38 +194,15 @@ test('en Windows no ofrece la terminal completa', async ($, on) => {
   await ui.unmount()
 })
 
-test('↻ no corre en una carpeta borrada, y una de red no traba el panel', async ($, on) => {
+test('una carpeta de red no traba el panel', async ($, on) => {
   const world = setup(on, [{ stream: 'stdout', text: '\x1eMARK:/red\x1e' }, EXIT_OK, EXIT_OK])
   await $.session.start(start)
   const ui = await $.ui.mount(PANE)
-  await ui.input({ key: 'command', text: 'cd red', kind: 'submit' })
-  await world.clock.advance(1)
-  await ui.input({ key: 'command', text: 'ls', kind: 'submit' })
-  await world.clock.advance(1)
+  for (const text of ['cd red', 'ls']) {
+    await ui.input({ key: 'command', text, kind: 'submit' })
+    await world.clock.advance(1)
+  }
   expect(world.opened.map(x => x.cwd)).toEqual(['/home/u/p', '/red'])
-  world.gone = '/home/u/p'
-  await ui.press({ key: 'again-1' })
-  await world.clock.advance(1)
-  expect(world.opened).toHaveLength(2)
-  expect(await ui.find({ type: 'Text', text: /no longer exists/ })).toBeDefined()
-  await ui.unmount()
-})
-
-test('un borrador viejo no deja pasar una respuesta tardía como comando', async ($, on) => {
-  const world = setup(on, [EXIT_OK])
-  await $.session.start(start)
-  const ui = await $.ui.mount(PANE)
-  await ui.input({ key: 'command', text: 'login', kind: 'submit' })
-  await world.clock.advance(1)
-  await ui.input({ key: 'command', text: 'git sta', kind: 'change' })
-  await ui.press({ key: 'again-1' })
-  await world.clock.advance(1)
-  await ui.input({ key: 'command', text: 'clave', kind: 'change' })
-  await ui.press({ key: 'stop' })
-  await world.clock.advance(1)
-  await ui.input({ key: 'command', text: 'clave', kind: 'submit' })
-  await world.clock.advance(1)
-  expect(world.opened.map(x => x.command)).toEqual(['login', 'login'])
   await ui.unmount()
 })
 
@@ -237,11 +225,24 @@ test('lo escrito y Stop valen aunque el comando todavía no haya arrancado', asy
   world.opening = new Promise(resolve => {
     arrive = resolve
   })
-  await ui.press({ key: 'again-1' })
+  await ui.input({ key: 'command', text: 'npm init', kind: 'submit' })
   await world.clock.advance(1)
   await ui.press({ key: 'stop' })
   arrive()
   await world.clock.advance(1)
   expect(world.closed).toBe(2)
+  await ui.unmount()
+})
+
+test('sin el tema, el prompt simple dice la carpeta entera', async ($, on) => {
+  const world = setup(on, [EXIT_OK])
+  world.gone = '/cfg/oh-my-posh/themes/claude-code.omp.json'
+  await $.session.start(start)
+  const ui = await $.ui.mount(PANE)
+  await ui.input({ key: 'command', text: 'ls', kind: 'submit' })
+  await world.clock.advance(1)
+  expect(world.prompts).toEqual([])
+  // El de la fila y el siguiente; cada línea es un texto dentro de otro.
+  expect(await ui.findAll({ type: 'Text', text: /^\/home\/u\/p$/ })).toHaveLength(4)
   await ui.unmount()
 })

@@ -1,3 +1,5 @@
+import type { Span } from '../types'
+
 // Cómo se arma el comando y cómo se limpia lo que escribe. Sin `$`.
 
 const MAX_LINES = 200
@@ -48,9 +50,21 @@ export function readOutput(raw: string, mark: string): { output: string; cwd?: s
   return { output: lines.slice(-MAX_LINES).join('\n').slice(-MAX_CHARS), cwd }
 }
 
-export const shortPath = (path: string) => path.replace(/^(\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)(?=[\\/]|$)/, '~')
-
-export function duration(ms: number) {
-  const s = Math.max(0, ms) / 1000
-  return s < 10 ? `${s.toFixed(1)}s` : s < 60 ? `${Math.round(s)}s` : `${Math.floor(s / 60)}m${String(Math.floor(s % 60)).padStart(2, '0')}s`
+// El prompt de oh-my-posh en líneas y colores. Su tema usa colores RGB; el resto de los códigos se ignora.
+export function readPrompt(raw: string): Span[][] {
+  let color: string | undefined
+  return raw
+    .replace(/\r/g, '')
+    .split('\n')
+    .map(line => {
+      const spans: Span[] = []
+      for (const [, codes, text] of `\x1b[m${line}`.matchAll(/\x1b\[([\d;]*)m([^\x1b]*)/g)) {
+        const rgb = codes!.match(/^38;2;(\d+);(\d+);(\d+)$/)
+        if (rgb) color = `#${rgb.slice(1).map(n => Number(n).toString(16).padStart(2, '0')).join('')}`
+        else if (codes === '0' || codes === '39') color = undefined
+        const shown = text!.replace(HIDDEN, '')
+        if (shown) spans.push({ text: shown, color })
+      }
+      return spans
+    })
 }

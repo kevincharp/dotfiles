@@ -1,19 +1,22 @@
+export type Span = { text: string; color?: string }
+
 export type Entry = {
   id: number
+  // El prompt que se veía al enviarlo, por líneas.
+  prompt: Span[][]
   command: string
-  cwd: string
   output: string
-  state: 'running' | 'done' | 'stopped' | 'failed'
-  exit?: number
-  startedAt: number
-  endedAt?: number
+  isRunning: boolean
 }
 
 export type Terminal = {
   // Carpeta de la sesión; si cambia (/cd), la terminal arranca de nuevo ahí.
   root: string
   cwd: string
+  // Vacío mientras se calcula: el campo no muestra una carpeta que ya no es.
+  prompt: Span[][]
   entries: Entry[]
+  history: string[]
   draft: string
   isWindows: boolean
 }

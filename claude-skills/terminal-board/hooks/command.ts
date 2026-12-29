@@ -68,3 +68,111 @@ export function readPrompt(raw: string): Span[][] {
       return spans
     })
 }
+
+// La misma paleta que zshrc y profile.ps1.
+const COLOR = { command: '#C79BFF', option: '#7AB8FF', string: '#86E89A', variable: '#FFDF61', operator: '#56B6C2', comment: '#6B5448', path: '#D4874E', text: '#E8E0D4' }
+const TOKEN = /(\s+)|(#[^\n]*)|('[^']*'?|"(?:\\[\s\S]|[^"\\])*"?)|([|&;<>()]+)|((?:\\[\s\S]|[^\s'"|&;<>()\\])+|\\)/g
+// Lo que sigue a estas palabras también es un comando.
+const BEFORE_COMMAND = /^(sudo|env|exec|time|nohup|command|if|then|else|elif|while|until|do|!|\{)$/
+
+// Cada color es un nodo del panel, que tiene un tope: un pegado enorme va sin colores.
+const MAX_TOKENS = 120
+
+// El comando en líneas y colores. Sin consultar si existe: no hay rojo para uno mal escrito.
+export function paintCommand(command: string): Span[][] {
+  const lines: Span[][] = [[]]
+  let isCommand = true
+  let before = ''
+  let tokens = 0
+  for (const [token, space, comment, string, operator, word] of command.matchAll(TOKEN)) {
+    if (++tokens > MAX_TOKENS) return [[{ text: command }]]
+    let color: string | undefined
+    if (space) isCommand ||= space.includes('\n')
+    else if (comment && !/\S$/.test(before)) color = COLOR.comment
+    else if (string) color = COLOR.string
+    else if (operator) {
+      color = COLOR.operator
+      isCommand = !/[<>]/.test(operator)
+    } else if (word && isCommand && /^\w+=/.test(word)) color = COLOR.variable
+    else if (word && isCommand) {
+      color = COLOR.command
+      isCommand = BEFORE_COMMAND.test(word)
+    } else if (word?.startsWith('-')) color = COLOR.option
+    else if (word?.startsWith('$')) color = COLOR.variable
+    else if (word && /^(~|\.{1,2}($|[\\/])|[\\/]|[A-Za-z]:\\)/.test(word)) color = COLOR.path
+    else color = COLOR.text
+    before = token
+    token.split('\n').forEach((text, i) => {
+      if (i) lines.push([])
+      if (text) lines.at(-1)!.push({ text, color })
+    })
+  }
+  return lines
+}
+
+// Solo letras de una columna: con otras, lo dibujado no caería sobre lo escrito.
+export const isDrawable = (text: string) => !hasHidden(text) && /^[\n -~\u00a1-\u024f\u2010-\u2027]*$/.test(text)
+
+// Cuántas filas ocupa en el campo, que corta por palabras y deja lugar para el cursor.
+export function rowsOf(text: string, width: number): number {
+  let rows = 0
+  for (const line of text.split('\n')) {
+    rows++
+    let column = 0
+    line.split(' ').forEach((word, i) => {
+      if (i) {
+        if (column >= width) {
+          rows++
+          column = 0
+        }
+        column++
+      }
+      const isLong = word.length > width
+      const isCut = isLong ? Math.floor((word.length - 1) / width) <= Math.floor((word.length - (width - column) - 1) / width) : column + word.length > width
+      if (isCut && column) {
+        rows++
+        column = 0
+      }
+      const end = column + word.length
+      if (isLong) rows += Math.ceil(end / width) - 1
+      column = isLong ? ((end - 1) % width) + 1 : end
+    })
+    if (column >= width) rows++
+  }
+  return rows
+}
+
+const hasHidden = (text: string) => text.replace(/\n/g, '').search(HIDDEN) >= 0
+
+export type Shell = 'zsh' | 'bash' | 'powershell'
+
+// zsh guarda algunos bytes como 0x83 y el byte con el bit 5 cambiado (una `á`, por ejemplo).
+export function decodeHistory(base64: string, shell: Shell): string {
+  const bytes = Uint8Array.from(atob(base64), x => x.charCodeAt(0))
+  if (shell !== 'zsh') return new TextDecoder().decode(bytes)
+  const plain: number[] = []
+  for (let i = 0; i < bytes.length; i++) plain.push(bytes[i] === 0x83 && i + 1 < bytes.length ? bytes[++i]! ^ 32 : bytes[i]!)
+  return new TextDecoder().decode(new Uint8Array(plain))
+}
+
+// El historial del shell, del más viejo al más nuevo. Lo que no se podría dibujar tal cual queda afuera.
+export function readHistory(raw: string, shell: Shell): string[] {
+  // Una línea que termina en `\` (en PowerShell, en `) sigue en la otra.
+  const commands = raw
+    .replace(/\r/g, '')
+    .replace(shell === 'powershell' ? /`\n/g : shell === 'zsh' ? /\\\n/g : /$^/g, '\0')
+    .split('\n')
+    .filter(x => shell !== 'bash' || !/^#\d+$/.test(x))
+    .map(x => (shell === 'zsh' ? x.replace(/^: \d+:\d+;/, '') : x).replace(/\0/g, '\n'))
+  return commands.map(x => x.trim()).filter(x => x && !hasHidden(x) && !x.includes('\ufffd'))
+}
+
+// Lo que falta para completar el último comando que empieza igual.
+export function suggestionFor(draft: string, ...histories: string[][]): string {
+  if (!draft.trim() || draft.includes('\n')) return ''
+  for (const history of histories) {
+    const found = history.findLast(x => x.length > draft.length && x.startsWith(draft) && !x.includes('\n'))
+    if (found) return found.slice(draft.length)
+  }
+  return ''
+}

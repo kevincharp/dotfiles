@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { readOutput, readPrompt, requestOf } from './command'
+import { decodeHistory, isDrawable, paintCommand, readHistory, readOutput, readPrompt, requestOf, rowsOf, suggestionFor } from './command'
 
 const PANE = {
   plugin: 'terminal-board',
@@ -52,6 +52,52 @@ test('el prompt de oh-my-posh conserva sus líneas y colores', () => {
   ])
 })
 
+test('el comando se pinta como en la terminal', () => {
+  const kinds = (command: string) => paintCommand(command).map(line => line.filter(x => x.text.trim()).map(x => `${x.text} ${x.color}`))
+  expect(kinds(`A=1 sudo rsync -a ~/x "a b" | cat # fin\n./run $HOME`)).toEqual([
+    ['A=1 #FFDF61', 'sudo #C79BFF', 'rsync #C79BFF', '-a #7AB8FF', '~/x #D4874E', '"a b" #86E89A', '| #56B6C2', 'cat #C79BFF', '# fin #6B5448'],
+    ['./run #C79BFF', '$HOME #FFDF61'],
+  ])
+  // Nada se pierde ni se repite, aunque esté a medio escribir.
+  for (const command of ['echo "sin cerrar', "a'b\\", 'x\\\ny', 'echo a#b', 'C:\\x\\', '2>&1 >f', '  \n\n']) {
+    expect(paintCommand(command).map(line => line.map(x => x.text).join('')).join('\n')).toBe(command)
+  }
+})
+
+test('cuenta las filas como el campo, y no dibuja encima de lo que no puede medir', () => {
+  const word = 'a'.repeat(26)
+  expect(rowsOf(`echo ${word} ${word} ${word} ${word}`, 45)).toBe(4)
+  expect([rowsOf('', 10), rowsOf('a'.repeat(9), 10), rowsOf('a'.repeat(10), 10), rowsOf('a'.repeat(25), 10), rowsOf('a\n\nb', 10)]).toEqual([1, 1, 2, 3, 3])
+  expect([isDrawable('echo ñandú “x”'), isDrawable('echo ✅'), isDrawable('echo 日本'), isDrawable('a\u202eb')]).toEqual([true, false, false, false])
+  // Un pegado enorme no pasa el tope de nodos del panel.
+  expect(paintCommand('a b\n'.repeat(10_000))).toHaveLength(1)
+})
+
+test('lee el historial de cada shell y sugiere el último que empieza igual', () => {
+  expect(readHistory(': 1700000000:0;npm test\n: 1700000001:0;echo a\\\necho b\n: 1700000002:0;npm run dev\n', 'zsh')).toEqual(['npm test', 'echo a\necho b', 'npm run dev'])
+  expect(readHistory('#1700000000\nls\n\n', 'bash')).toEqual(['ls'])
+  expect(readHistory('ls\r\necho a`\r\necho b\r\n', 'powershell')).toEqual(['ls', 'echo a\necho b'])
+  // Sin fecha, y una `á` como la guarda zsh.
+  expect(readHistory(decodeHistory(btoa('ls\necho est\xc3\x83\x81\n'), 'zsh'), 'zsh')).toEqual(['ls', 'echo está'])
+  const shell = ['npm test', 'npm run dev', 'npm run build']
+  expect(suggestionFor('npm ru', ['npm run lint'], shell)).toBe('n lint')
+  expect(suggestionFor('npm te', ['npm run lint'], shell)).toBe('st')
+  expect([suggestionFor('', shell), suggestionFor('npm run build', shell), suggestionFor('npm\n', shell)]).toEqual(['', '', ''])
+})
+
+test('sugiere lo que ya se usó en la terminal de siempre', async ($, on) => {
+  const world = setup(on, [])
+  await $.session.start(start)
+  await $.command.run({ command: 'terminal-board', args: '' } as never)
+  await world.clock.advance(1)
+  const ui = await $.ui.mount(PANE)
+  await ui.input({ key: 'command', text: 'npm r', kind: 'change' })
+  expect(await ui.find({ type: 'Text', text: /^un dev$/ })).toBeDefined()
+  await ui.input({ key: 'command', text: 'otro', kind: 'change' })
+  expect(await ui.find({ type: 'Text', text: /^un dev$/ })).toBe(undefined)
+  await ui.unmount()
+})
+
 type On = Parameters<Register>[0]
 type Piece = { stream: 'stdout' | 'stderr'; text: string } | { exit: { code: number | null; signal: string | null } }
 
@@ -70,6 +116,8 @@ function setup(on: On, pieces: Piece[], platform: 'linux' | 'windows' = 'linux')
     return { value: e.path !== world.gone }
   })
   on('ui.scroll', () => ({}))
+  on('ui.open', () => ({ value: { isPlaced: true } }) as never)
+  on('fs.read', () => ({ value: { base64: btoa(': 1700000000:0;npm run dev\n') } }) as never)
   on('env.get', () => ({ value: '/cfg' }))
   on('ui.panes', () => ({ value: [] }))
   // oh-my-posh: el prompt lleva la carpeta y el código del último comando.

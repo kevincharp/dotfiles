@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Child, EngineInterface, Register } from 'claude-code'
 
 import type { Entry, Span, Terminal } from '../types'
-import { MAX_RAW, readOutput, readPrompt, requestOf } from './command'
+import { MAX_RAW, decodeHistory, isDrawable, paintCommand, readHistory, readOutput, readPrompt, requestOf, rowsOf, suggestionFor } from './command'
 
 // Solo Claude Code: opencode trae su propio panel de terminal (ctrl+x t).
 
@@ -10,6 +10,8 @@ const PANE = 'terminal-board'
 const MAX_ENTRIES = 20
 const MAX_HISTORY = 100
 const MAX_ROWS = 8
+// Lo que Claude Code reserva al lado del campo para su ayuda (`⏎ · \⏎ new line`): ahí corta la línea.
+const HINT = 18
 const INITIAL: Terminal = { root: '', cwd: '', prompt: [], entries: [], history: [], draft: '', isWindows: false }
 
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
@@ -22,14 +24,22 @@ let current: Run | undefined
 // Con qué comando en curso se empezó a escribir lo que hay en el campo (undefined: con ninguno).
 let draftRun: Run | undefined
 let isDraftEmpty = true
-// Cuántos comandos atrás se fue con ↑, y lo que había escrito antes.
-let back = 0
+// La lista que abre ↑ (vacía: cerrada), cuál está elegido y lo que había escrito antes.
+let matches: string[] = []
+let selected = 0
 let typed: { text: string; run?: Run } = { text: '' }
+// A cuántos caracteres del final está el cursor: → completa la sugerencia solo desde el final.
+let fromEnd = 0
+// El historial de su terminal. Acá y no en `$.state`, que se guarda: puede tener claves.
+let shellHistory: string[] = []
+// La sugerencia que se ve: es la única que se puede aceptar.
+let offered = { draft: '', text: '' }
 
 function forgetDraft() {
   draftRun = undefined
   isDraftEmpty = true
-  back = 0
+  matches = []
+  fromEnd = 0
 }
 
 const reasonOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
@@ -45,7 +55,7 @@ async function togglePane($: EngineInterface) {
   }
   await $.ui.open({ id: PANE, title: 'Terminal', focus: true })
   // Sin esperarlo: el atajo tiene poco margen por pulsación.
-  void placeOf($).then(() => drawPrompt($))
+  void loadHistory($).then(() => placeOf($)).then(() => drawPrompt($))
   return true
 }
 
@@ -80,6 +90,20 @@ async function promptOf($: EngineInterface, cwd: string, status: number, isWindo
     return exitCode === 0 && stdout ? readPrompt(stdout) : plainPrompt(cwd)
   } catch {
     return plainPrompt(cwd)
+  }
+}
+
+async function loadHistory($: EngineInterface) {
+  try {
+    const { isWindows } = await read($, terminal)
+    const shell = isWindows ? 'powershell' : (await $.env.get('SHELL'))?.endsWith('bash') ? 'bash' : 'zsh'
+    const path = isWindows
+      ? `${await $.env.get('APPDATA')}\\Microsoft\\Windows\\PowerShell\\PSReadLine\\ConsoleHost_history.txt`
+      : `${await $.env.get('HOME')}/.${shell}_history`
+    shellHistory = readHistory(decodeHistory((await $.fs.read(path, { as: 'bytes' })).base64, shell), shell)
+  } catch {
+    // Sin ese archivo quedan los comandos del panel.
+    shellHistory = []
   }
 }
 
@@ -208,7 +232,8 @@ async function stop($: EngineInterface) {
 async function edit($: EngineInterface, value: string) {
   if (isDraftEmpty) draftRun = current
   isDraftEmpty = value === ''
-  back = 0
+  matches = []
+  fromEnd = Math.min(fromEnd, value.length)
   await update($, terminal, t => ({ ...t, draft: value }))
 }
 
@@ -256,18 +281,51 @@ async function openShell($: EngineInterface) {
   await $.process.run(['sh', '-c', 'exec "${SHELL:-sh}" -i'], { cwd, terminal: true }).catch(err => $.ui.toast(`Could not open the shell: ${reasonOf(err)}`))
 }
 
-// ↑ y ↓ recorren los comandos anteriores, como en el shell.
+// Como en su terminal: ↑ abre la lista con lo que empieza igual, lo más nuevo primero. Con ↑ desde el primero se cierra.
 async function recall($: EngineInterface, step: 1 | -1) {
   const t = await read($, terminal)
-  const next = Math.min(t.history.length, Math.max(0, back + step))
-  if (next === back) return
-  // Con su origen: la respuesta a un comando que ya terminó sigue sin poder ejecutarse.
-  if (back === 0) typed = { text: t.draft, run: draftRun }
-  back = next
-  const draft = back === 0 ? typed.text : t.history.at(-back)!
-  draftRun = back === 0 ? typed.run : undefined
+  if (!matches.length) {
+    if (step === 1) return
+    // Con su origen: la respuesta a un comando que ya terminó sigue sin poder ejecutarse.
+    typed = { text: t.draft, run: draftRun }
+    matches = [...new Set([...t.history.toReversed(), ...shellHistory.toReversed()])].filter(x => x.startsWith(t.draft))
+    selected = 0
+    if (!matches.length) return
+  } else if (selected + step < 0) matches = []
+  else selected = Math.min(matches.length - 1, selected + step)
+  const draft = matches[selected] ?? typed.text
+  draftRun = matches.length ? undefined : typed.run
   isDraftEmpty = draft === ''
+  fromEnd = 0
   await update($, terminal, t => ({ ...t, draft }))
+  await scrollToEnd($)
+}
+
+// → al final del texto completa la sugerencia. Devuelve si lo hizo; si no, la tecla sigue su camino.
+async function moveCursor($: EngineInterface, key: string, isPlain: boolean) {
+  const t = await read($, terminal)
+  const suggestion = !current && fromEnd === 0 && (key === 'right' || key === 'end') && offered.draft === t.draft ? offered.text : ''
+  if (suggestion) {
+    // Ctrl+→ acepta una palabra.
+    const value = t.draft + (isPlain ? suggestion : suggestion.match(/^\s*\S+/)![0])
+    // El campo también procesa la tecla y deja el cursor donde estaba, salvo que antes se vacíe.
+    // Sin pasar por `edit`: lo que se empezó a escribir para otro comando sigue sin poder ejecutarse.
+    const startedWith = draftRun
+    await update($, terminal, t => ({ ...t, draft: '' }))
+    void $.clock.sleep(40).then(() => {
+      draftRun = startedWith
+      isDraftEmpty = false
+      // Lo que se haya escrito mientras tanto, antes o después de vaciarlo, va al final.
+      return update($, terminal, x => ({ ...x, draft: value + (x.draft.startsWith(t.draft) ? x.draft.slice(t.draft.length) : x.draft) }))
+    })
+    return true
+  }
+  if (key === 'end' || key === 'e') fromEnd = 0
+  else if (isPlain && key === 'left') fromEnd = Math.min(t.draft.length, fromEnd + 1)
+  else if (isPlain && key === 'right') fromEnd = Math.max(0, fromEnd - 1)
+  // Al principio, o de a palabras: alcanza con saber que no está al final.
+  else fromEnd = t.draft.length
+  return false
 }
 
 export const register: Register = on => {
@@ -283,7 +341,7 @@ export const register: Register = on => {
       isWindows: platform === 'windows',
       entries: t.entries.map(x => ({ ...x, isRunning: false })),
     }))
-    if (await isPaneOpen($)) void drawPrompt($)
+    if (await isPaneOpen($)) void loadHistory($).then(() => drawPrompt($))
     return next(e)
   })
 
@@ -293,13 +351,19 @@ export const register: Register = on => {
   })
   // Con un comando en curso no hacen nada: si siguieran de largo, le sacarían el foco al campo.
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'up' }, async $ => {
-    if (!current) await recall($, 1)
-    return {}
-  })
-  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async $ => {
     if (!current) await recall($, -1)
     return {}
   })
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'down' }, async $ => {
+    if (!current) await recall($, 1)
+    return {}
+  })
+  for (const key of ['left', 'right', 'home', 'end', 'a', 'e', 'b']) {
+    on('ui.key', { component: 'Pane', requestId: PANE, key }, async ($, e, next) => {
+      if (key.length === 1 && !e.ctrl && !e.meta) return next(e)
+      return (await moveCursor($, key, !e.ctrl && !e.meta)) ? {} : next(e)
+    })
+  }
   // Ctrl+C no llega: se lo queda Claude Code.
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'c', meta: true }, async ($, e, next) => {
     if (!current) return next(e)
@@ -322,17 +386,60 @@ export const register: Register = on => {
     const t = await read($, terminal)
     const isRunning = t.entries.at(-1)?.isRunning ?? false
     // Con una sola fila, el campo junta en un comando las líneas pegadas.
-    const rows = Math.min(MAX_ROWS, Math.max(2, t.draft.split('\n').length))
+    const last = isRunning ? [] : (t.prompt.at(-1) ?? [])
+    const columns = Math.max(1, e.props.bodyColumns - 2 - last.reduce((sum, x) => sum + x.text.length, 0))
+    const width = Math.max(1, columns - HINT)
+    const needed = rowsOf(t.draft, width)
+    const rows = Math.min(MAX_ROWS, Math.max(2, needed))
+    // Lo que se le escribe a un programa no es un comando.
+    const paint = (text: string): Span[][] => (isRunning ? text.split('\n').map(x => [{ text: x }]) : paintCommand(text))
+    // Con más filas el campo se desplaza, y con caracteres invisibles o anchos no coincidiría: se ve el campo solo.
+    const isPainted = needed <= MAX_ROWS && isDrawable(t.draft)
+    const from = Math.max(0, Math.min(selected - MAX_ROWS / 2, matches.length - MAX_ROWS))
+    const suggestion = !isRunning && isPainted && !matches.length && t.draft.length < width ? suggestionFor(t.draft, t.history, shellHistory) : ''
+    offered = { draft: t.draft, text: suggestion }
     const line = (spans: Span[]) => spans.map(x => <Text color={x.color}>{x.text}</Text>)
     const above = (prompt: Span[][]) => prompt.slice(0, -1).map(spans => <Text>{line(spans)}</Text>)
     return (
       // El foco va por posición: con el campo primero, un botón nuevo no se lo lleva (lo escrito iría al chat).
       <Box flexDirection="column-reverse" justifyContent="flex-end" paddingX={1}>
-        <Box flexDirection="row-reverse" justifyContent="flex-end">
-          <Box flexGrow={1}>
-            <Input key="command" value={t.draft} rows={rows} submitLabel="" autoFocus onInput={value => edit($, value)} onSubmit={value => submit($, value)} />
+        {!isRunning && matches.length > 0 && (
+          <Box flexDirection="column">
+            {matches.slice(from, from + MAX_ROWS).map((x, i) => (
+              <Box backgroundColor={from + i === selected ? '#3A2E2A' : undefined}>
+                <Text wrap="truncate-end">
+                  <Text color="#D4874E">{from + i === selected ? '▌ ' : '  '}</Text>
+                  {line(paintCommand(x.replace(/\n/g, ' ⏎ '))[0]!)}
+                </Text>
+              </Box>
+            ))}
           </Box>
-          {!isRunning && t.prompt.length > 0 && <Text>{line(t.prompt.at(-1)!)}</Text>}
+        )}
+        <Box flexDirection="row-reverse" justifyContent="flex-end">
+          <Box width={columns} height={rows} overflow="hidden">
+            <Input key="command" value={t.draft} rows={rows} submitLabel="" autoFocus onInput={value => edit($, value)} onSubmit={value => submit($, value)} />
+            {/* `Input` no tiene colores: se dibujan encima, y tapan la ayuda. El cursor es el de la terminal y se ve igual. */}
+            {isPainted && (
+              <Box position="absolute" top={0} left={0} width={columns} flexDirection="column">
+                {Array.from({ length: rows }, () => (
+                  <Text>{' '.repeat(columns)}</Text>
+                ))}
+              </Box>
+            )}
+            {isPainted && (
+              <Box position="absolute" top={0} left={0} width={width} flexDirection="column">
+                {paint(t.draft).map(spans => (
+                  <Text>{spans.length ? line(spans) : ' '}</Text>
+                ))}
+              </Box>
+            )}
+            {suggestion !== '' && (
+              <Box position="absolute" top={0} left={t.draft.length} width={columns - t.draft.length} height={1}>
+                <Text color="#6B5448" wrap="truncate-end">{suggestion}</Text>
+              </Box>
+            )}
+          </Box>
+          {last.length > 0 && <Text>{line(last)}</Text>}
         </Box>
         {!isRunning && <Box flexDirection="column">{above(t.prompt)}</Box>}
         {t.entries.toReversed().map(x => (
@@ -340,8 +447,11 @@ export const register: Register = on => {
             {above(x.prompt)}
             <Text>
               {line(x.prompt.at(-1) ?? [])}
-              {x.command}
+              {line(paintCommand(x.command)[0]!)}
             </Text>
+            {paintCommand(x.command).slice(1).map(spans => (
+              <Text>{spans.length ? line(spans) : ' '}</Text>
+            ))}
             {x.output && <Text>{x.output}</Text>}
           </Box>
         ))}

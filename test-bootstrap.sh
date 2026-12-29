@@ -1366,6 +1366,35 @@ _out=$(cd "$_ad" && DOTFILES="$_repo_root" bash "$_al" || true)
 for _t in 'dos: dos copias' 'dos: SKILL.md cita' 'una: git ignora .claude' 'rota: no está en .claude'; do
     [[ "$_out" == *"$_t"* ]] || { test_fail "alinear-proyecto" "skills: no avisó \"$_t\""; _al_fail=1; }
 done
+# Un mod corre sin sandbox y puede aprobar lo que frena block-commands.sh. Uno de terceros puede llegar en una
+# actualización: se mira todo lo instalado, también por proyecto, salvo lo propio y lo oficial de Anthropic.
+unreviewed_mods() { # <installed_plugins.json>
+    local _plugin _dir _json
+    jq -r '.plugins | to_entries[] | select(.key | test("@(kevincharp-dotfiles|claude-plugins-official)$") | not)
+        | .key as $k | .value[].installPath | "\($k)\t\(.)"' "$1" | tr -d '\r' |
+        while IFS=$'\t' read -r _plugin _dir; do
+            while IFS= read -r _json; do
+                jq -e 'any(.. | objects | .modules; type == "array")' "$_json" >/dev/null 2>&1 && echo "$_plugin"
+            done < <(grep -rls --include='*.json' --exclude-dir=node_modules '"modules"' "$_dir")
+        done | sort -u
+}
+if has_cmd jq; then
+    mkdir -p "$_ad/mods/con" "$_ad/mods/sin"
+    printf '{ "modules":\n  ["./x.js"] }' >"$_ad/mods/con/hooks.json"
+    echo '{ "modules": false }' >"$_ad/mods/sin/babel.json"
+    jq -n --arg d "$_ad/mods" '{plugins: {"con@otro": [{installPath: "\($d)/con"}], "sin@otro": [{installPath: "\($d)/sin"}],
+        "oficial@claude-plugins-official": [{installPath: "\($d)/con"}], "propio@kevincharp-dotfiles": [{installPath: "\($d)/con"}]}}' >"$_ad/mods/installed.json"
+    _t=$(unreviewed_mods "$_ad/mods/installed.json" || true)
+    if [[ "$_t" == "con@otro" ]]; then
+        test_ok "aviso de mods: ve los de terceros, y no los propios ni los oficiales"
+    else
+        test_fail "aviso de mods" "esperaba con@otro, dio [$_t]"
+    fi
+    if ! $REPO_ONLY && [[ -f "$HOME/.claude/plugins/installed_plugins.json" ]]; then
+        _t=$(unreviewed_mods "$HOME/.claude/plugins/installed_plugins.json" || true)
+        [[ -z "$_t" ]] || test_warn "mods de terceros" "${_t//$'\n'/, }: revisar con /librarian y fijarlo por sha en nuestro marketplace, o desinstalarlo"
+    fi
+fi
 [[ $_al_fail -eq 0 ]] && test_ok "alinear-proyecto: plantillas cubiertas, --apply alinea lo mecánico, opencode no pisa lo global y las skills son una sola copia"
 rm -rf "$_ad"
 unset _al _al_fail _t _ad _id _out

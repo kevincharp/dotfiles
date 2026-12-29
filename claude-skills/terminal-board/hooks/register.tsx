@@ -23,7 +23,7 @@ let draftRun: Run | undefined
 let isDraftEmpty = true
 // Cuántos comandos atrás se fue con ↑, y lo que había escrito antes.
 let back = 0
-let typed = ''
+let typed: { text: string; run?: Run } = { text: '' }
 
 function forgetDraft() {
   draftRun = undefined
@@ -260,10 +260,11 @@ async function recall($: EngineInterface, step: 1 | -1) {
   const t = await read($, terminal)
   const next = Math.min(t.history.length, Math.max(0, back + step))
   if (next === back) return
-  if (back === 0) typed = t.draft
+  // Con su origen: la respuesta a un comando que ya terminó sigue sin poder ejecutarse.
+  if (back === 0) typed = { text: t.draft, run: draftRun }
   back = next
-  const draft = back === 0 ? typed : t.history.at(-back)!
-  draftRun = undefined
+  const draft = back === 0 ? typed.text : t.history.at(-back)!
+  draftRun = back === 0 ? typed.run : undefined
   isDraftEmpty = draft === ''
   await update($, terminal, t => ({ ...t, draft }))
 }

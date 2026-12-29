@@ -195,6 +195,8 @@ raw_matches "(^|[;|&])${sp}*[\"']([^\"']*[/\\\\])?glab([.]exe)?[\"']" &&
 if matches "${start}glab${sp}"; then
     glab="${start}glab${sp}([^|;&]*${sp})?"
     glab_first="${start}glab$group_opts${sp}+"
+    # `$'\x6d'` es una letra que ninguna lectura decodifica.
+    raw_matches "[$]'[^']*[\\]" && block "no uses \$'…' con escapes en un comando de glab: escribí el texto directo."
     # Un verbo puede terminar pegado a `|`, `&`, `>` o `)`.
     end='([^[:alnum:]_-]|$)'
     matches "${glab}mr$group_opts${sp}+(merge|accept|approve|revoke|unapprove|delete|del)$end|${glab}mr${sp}[^|;&]*--auto-merge" &&
@@ -206,26 +208,29 @@ if matches "${start}glab${sp}"; then
     for full in "${found[@]}"; do
         { raw_matches "${sp}[\"'](--push|--fill|--auto-merge|-[yw]*f)" ||
             test_re "${full//--push=false/}" "${sp}--push$end" ||
-            { test_re "$full" "${sp}(--fill|-[yw]*f[yw]*)$end" && ! test_re "$full" "${sp}--push=false$end"; }; } &&
+            { test_re "$full" "${sp}(--fill$end|-[yw]*f)" && ! test_re "$full" "${sp}--push=false$end"; }; } &&
             block "pusheá la rama con git push -u origin <tipo/rama> y creá el MR sin --push; con --fill, sumá --push=false."
     done
     matches "${glab_first}((repo|project)$group_opts${sp}+(update|delete|transfer|members|mirror|publish|remote)|release$group_opts${sp}+(create|delete|upload)|(token|securefile|ssh-key|gpg-key|deploy-key|deploy-token|service-account|alias|runner|runner-controller|cluster)${sp}([^|;&]*${sp})?(create|new|add|set|update|import|download|assign|unassign|delete|del|remove|rm|revoke|rotate|get-token))$end" &&
         block "ese cambio en GitLab lo hace el usuario."
     { matches "${glab_first}(variable|var)$end" ||
-        { matches "${glab}api${sp}" && unquoted_matches_i '((projects|groups)/[^/[:space:]]+|/ci)/variables|civariables'; }; } &&
+        { matches "${glab}api${sp}" && unquoted_matches_i '(projects|groups|admin|ci)/([^[:space:]?]*/)?variables|civariables'; }; } &&
         block "las variables de CI traen secretos: las ve y las cambia el usuario."
+    # GitLab decodifica la ruta: `%6Derge` es `merge`.
+    matches "${glab}api${sp}" && unquoted_matches_i '(projects|groups|admin|ci)/[^[:space:]]*%(3[0-9]|[46][1-9a-f]|[57][0-9a])' &&
+        block "escribí la ruta de glab api sin letras codificadas con %."
     # Para escribir pasan solo estas rutas: una lista de prohibidas nunca estaría completa.
     if writes "glab${sp}([^|;&]*${sp})?api" '-[^-[:space:]]*[fF]|--field|--raw-field|--form|--input'; then
         rest='(/[^[:space:]?#]*)?'
         writable="^/?((projects/[^/?#]+/(issues|labels|milestones|boards|uploads)|groups/[^/?#]+/(labels|milestones|boards|epics))$rest|projects/[^/?#]+/merge_requests(/[^/?#]+(/(notes|discussions|award_emoji|todo|subscribe|unsubscribe|time_estimate|add_spent_time)$rest)?)?|graphql)([?].*)?\$"
         find_all "$unquoted" "${start}glab([.]exe)?$group_opts${sp}+api(${sp}+(-X|--method)[[:space:]=]*[[:alpha:]]+)*${sp}+[^[:space:];|&]*"
         [ "${#found[@]}" -gt 0 ] || block "escribí la ruta justo después de glab api (o de su -X)."
-        graphql=
+        graphql= rest_calls=$unquoted
         for full in "${found[@]}"; do
             endpoint=${full##*[[:space:]]}
             { test_re "$endpoint" "$writable" && [[ "$endpoint" != *'$('* && "$endpoint" != *'`'* ]]; } ||
                 block "con glab api solo se escriben issues, etiquetas, milestones, boards, comentarios y MR, con la ruta justo después de api (o de su -X), sin \$(…) y en un comando aparte de las lecturas; lo demás lo hace el usuario."
-            # GitLab decodifica la ruta: `%6Derge` es `merge`.
+            rest_calls=${rest_calls/"$full"/ }
             test_re_i "$endpoint" '%(3[0-9]|[46][1-9a-f]|[57][0-9a])' &&
                 block "escribí la ruta de glab api sin letras codificadas con %."
             [[ "$endpoint" != *graphql* ]] || graphql=1
@@ -234,12 +239,14 @@ if matches "${start}glab${sp}"; then
         done
         unquoted_matches_i '(/|%2f)([.]|%2e)([.]|%2e)(/|%2f|[?#[:space:]]|$)' &&
             block "no uses .. en un comando de glab api que escribe: GitLab lo resuelve a otra ruta."
+        test_re "$rest_calls" "${start}glab([.]exe)?${sp}([^|;]*${sp})?api${sp}" &&
+            block "escribí cada glab api en un comando aparte, con la ruta justo después de api (o de su -X)."
         unquoted_matches '--placeholder' && block "escribí la ruta de glab api completa, sin --placeholder."
-        [ -n "$graphql" ] && test_re_i "$raw_command" 'mutation' && block "las mutaciones de GraphQL en GitLab las hace el usuario: usá la API REST."
+        [ -n "$graphql" ] && test_re_i "$raw_command $unquoted" 'mutation' && block "las mutaciones de GraphQL en GitLab las hace el usuario: usá la API REST."
     fi
     # Una línea `/merge` en una nota o descripción es una orden para GitLab, sin distinguir mayúsculas.
     matches "${glab}(mr|api)${sp}" &&
-        test_re_i "$raw_command" '(^|[^[:alnum:]_./:-]|\\n|%0a)(/|%2f)(merge|approve|unapprove|rebase|submit_review)([^[:alnum:]_./-]|$)' &&
+        test_re_i "$raw_command $unquoted" '(^|[^[:alnum:]_./:-]|\\n|%0a)(/|%2f)(merge|approve|unapprove|rebase|submit_review)([^[:alnum:]_./-]|$)' &&
         block "el texto trae /merge, /approve, /rebase o /submit_review, que GitLab ejecuta: escribilo sin la barra."
 fi
 unquoted_matches_i 'gitlab[^[:space:]]*/api/|/api/v4/' &&

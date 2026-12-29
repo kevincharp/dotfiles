@@ -1016,6 +1016,10 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               "X=1 'glab' api -X PUT projects/1/merge_requests/3/merge" "if true; then 'glab' mr merge 3; fi" "glab api graphql -f query='{project(fullPath:1){ciVariables{nodes{value}}}}'" \
               "glab api -X POST 'projects/1/merge_requests/3/notes?body=/m%65rge'" "glab api -X DELETE 'projects/1/merge_requests/3?a=b/c'" $'ls\n"glab" mr merge 3' \
               "('glab' repo delete o/r)" "echo \$('glab' variable get X)" "('glab' mr rebase 3)" "env 'glab' ssh-key add k.pub" "('glab' -R o/r repo delete x)" \
+              "glab api projects/1/%76ariables" "glab api projects/1/pipelines/2/variables" "glab api admin/ci/variables" \
+              "glab mr create -fd x" "glab mr create -yfb main" "glab api projects/1/issues; glab >/tmp/o api -X PUT projects/1/merge_requests/3/merge" \
+              "glab mr note 3 -m /mer\\\\ge" "glab api graphql -f query=muta\\\\tion{x}" \
+              $'glab mr note 3 -m $\'/\\x6derge\'' $'glab api -X $\'\\x44ELETE\' projects/1/merge_requests/3' \
               $'glab mr note 3 -m "listo\n/merge"' 'echo "a'; do
         [[ "$(_guard_rc "$_c")" == 2 ]] || { test_fail "hook de push" "debía bloquear: $_c"; _guard_fail=1; }
     done

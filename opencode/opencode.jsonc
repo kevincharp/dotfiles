@@ -103,6 +103,11 @@
     { "action": "tool.use", "resource": "shell:gh pr merge*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:gh repo delete*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:gh repo edit*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:glab mr merge*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:glab mr accept*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:glab mr approve *", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:glab repo delete*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:glab repo update*", "effect": "deny" },
     { "action": "tool.use", "resource": "shell:git remote set-url*", "effect": "deny" },
     // Un comando que nombra un archivo de estas carpetas (cat, cp…) o busca en ellas; ls o git -C sobre la carpeta se permiten.
     { "action": "tool.use", "resource": "shell:*/.ssh/*", "effect": "deny" },

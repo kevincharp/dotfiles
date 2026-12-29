@@ -57,7 +57,7 @@ function normalize(s,    out) {
         s = substr(s, RSTART + RLENGTH)
     }
     s = out s; out = ""
-    while (match(s, /([Gg][Ii][Tt]|[Gg][Hh])[.][Ee][Xx][Ee]/)) {
+    while (match(s, /([Gg][Ii][Tt]|[Gg][Hh]|[Gg][Ll][Aa][Bb])[.][Ee][Xx][Ee]/)) {
         out = out substr(s, 1, RSTART + RLENGTH - 5)
         s = substr(s, RSTART + RLENGTH)
     }

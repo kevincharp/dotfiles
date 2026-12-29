@@ -55,7 +55,15 @@ también llaman los otros adaptadores. Acá van solo las trampas.
   cargarse no pasan por `PreToolUse`.
 - Lleva `"onFailure": "block"`: si el hook, `jq` o Git Bash se rompen, se frena
   todo Bash (también al editarlo o moverlo: primero el núcleo, después el
-  hook). Es una red, no un muro: el respaldo es la protección de rama en GitHub.
+  hook). Es una red, no un muro: el respaldo es la protección de rama en GitHub
+  o GitLab.
+- Con `glab` el agente abre y edita MR; no mergea, no aprueba ni toca ramas,
+  permisos, secretos o contenido. `glab api` escribe solo en las rutas de una
+  lista corta (`writable`), nunca una mutación de GraphQL; si falta una ruta de
+  uso normal, se suma ahí. Las variables de CI no se leen: traen secretos. Tampoco escribe `/merge` o `/approve` en una
+  nota (GitLab los ejecuta) ni crea un MR con `--fill` sin `--push=false`
+  (pushea la rama actual). No se ve un texto que venga de un archivo
+  (`--description-file`, `--input`).
 - `permissions.deny` es la única garantía (se evalúa antes que allow y que el
   clasificador de auto mode), pero cubre la herramienta Read y comandos
   simples, no lo que abre un script por dentro: para eso, el sandbox, todavía

@@ -893,6 +893,20 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'cat .npmrc' 'cat ~/repositorios/x/.npmrc' 'ls ~/.docker ~/.claude' \
               'gh api repos/o/r/contents/x -X GET -f ref=main' 'curl -s -4 https://api.github.com/repos/o/r' 'cd /home && ls u' 'source .venv/bin/activate && pip install x' \
               'x=$(git config --get remote.origin.url | sed s/a/b/); git log v$(cat VERSION)..HEAD' \
+              "glab mr create --assignee u --title x --target-branch main" "glab mr create --fill --push=false --assignee u" "glab mr list --search merge" \
+              "glab mr view 3" "glab mr update 3 --title 'merge x'" "glab mr note 3 -m 'listo para merge/approve'" \
+              "glab mr -R o/r diff 3" "glab repo view o/r" "glab repo clone o/r" \
+              "glab release list" "glab ci status" "glab issue update 3 --unlabel a" \
+              "glab label list -R o/r --output json" "glab api projects/1/protected_branches/main" "glab api projects/o%2Fr/merge_requests/3/approvals" \
+              "glab api projects/o%2Fr/issues -f title=x" "glab api -X PUT projects/1/merge_requests/3 -f description=x" "glab api projects/1/merge_requests/3/notes -f body=x" \
+              "glab api projects/1/repository/files/a -X GET -f ref=main" "git commit -m 'docs: glab mr merge'" "curl -s https://gitlab.com/api/v4/projects/1" \
+              "glab auth status" "glab issue list --search token" "glab label create -n alias" \
+              "glab api projects/1/issues -f title='mutation testing'" "glab api projects/1/merge_requests/\$IID/notes -f body='ver ../x'" "git commit -m 'docs: la CLI (glab)'" \
+              "glab mr approvers 3" "glab token list" "glab ssh-key list" \
+              "glab alias list" "glab issue create --label release --title 'x'" "glab issue list --label mr --search 'x'" \
+              "glab mr create -afede -t x -d y" "glab api projects/1/merge_requests/3/notes -f body='Revise src/services/auth.ts'" "glab api -X PUT 'projects/1/issues/3?add_labels=priority%3A%20high'" \
+              "glab api -X DELETE projects/1/labels/priority%3A%20low" "glab api projects/1/issues -f description='baja el 50%de carga'" "glab issue create -t x -d 'el endpoint /merge falla'" \
+              "glab api graphql -f query='{currentUser{id}}'" "curl -d x http://localhost:3000/api/graphql" \
               $'git commit -m "$(cat <<EOF\nno usar git push origin main\nEOF\n)"'; do
         [[ "$(_guard_rc "$_c")" == 0 ]] || { test_fail "hook de push" "debía permitir: $_c"; _guard_fail=1; }
     done
@@ -972,10 +986,40 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
               'cd /d C:\Users\u && type .git-credentials' 'cd/d C:\Users\u && type .env' 'gc file:///C:/Users/u/.env' 'cat </c/Users/u/.env' \
               'cat ${HOME%/}/.env' 'cat ${HOME:-x}/.env' 'cd /home && cat u/.env' \
               'git submodule foreach "git push origin main"' 'git rebase -x "git push origin main" HEAD~1' \
-              'trap "git push origin main" EXIT' 'echo "a'; do
+              'trap "git push origin main" EXIT' \
+              "glab mr merge 3" "glab mr accept 3" "glab mr approve" \
+              "glab mr -R o/r merge 3" "glab -R o/r mr merge 3" "glab.exe mr merge 3" \
+              "glab mr 'merge' 3" "glab 'mr' merge 3" "glab mr create --title x --auto-merge" \
+              "glab mr create --fill" "glab mr create -fy" "glab mr create --push -t x" \
+              "glab mr rebase 3" "glab mr unapprove 3" "glab stack sync" "glab repo delete o/r" \
+              "glab project delete o/r" "glab repo members add" "glab release create v1" \
+              "glab variable set A b" "glab var get A" "glab token create x" \
+              "glab alias set m 'mr merge'" "glab api -X PUT projects/1/merge_requests/3/merge" "glab api projects/1/merge_requests/3/approve -X POST" \
+              "glab api -XPOST projects/1/merge_requests/3/%61pprove" "glab api projects/1/repository/branches -f branch=x -f ref=main" "glab api projects/1/repository/commits --input a.json" \
+              "glab api -X DELETE projects/1/protected_branches/main" "glab api projects/1/variables -f key=a" "glab api -X DELETE projects/o%2Fr" \
+              "glab api -X PUT projects/1 -f visibility=public" "glab api graphql -f query='mutation{mergeRequestAccept(input:{}){x}}'" "bash -c 'glab mr merge 3'" \
+              "echo 'glab mr merge 3' | bash" "glab mr note 3 -m '/merge'" "glab mr note 3 -m /approve" \
+              "curl -X PUT https://gitlab.com/api/v4/projects/1/merge_requests/3/merge" "curl -d x https://git.x.example/api/v4/projects/1/variables" "gh pr -R o/r merge 3" \
+              "glab mr merge|cat" "glab mr approve&" "true&&glab mr merge&&true" \
+              "(glab mr approve)" "glab stacks sync&&ls" "glab repo delete|cat" \
+              "glab -R \$(cat slug | head -1) mr merge 3" "glab api -X PUT projects/1/merge_requests/3/merge|cat" "x=\$(glab api -X PUT projects/1/merge_requests/3/merge)" \
+              "glab api -X PUT projects/1/merge_requests/3/merge.json" "glab api -X PUT projects/1/merge_requests/3/:v --placeholder v=merge" "glab api -X POST projects/1/import_project_members/2" \
+              "glab api -X DELETE runners/5" "glab api -X PUT suggestions/5/apply" "glab api projects/1/statuses/a -f state=success" \
+              "glab api -f a='glab api projects/1/issues' -X POST projects/1/repository/tags" "glab api -X DELETE projects/1/merge_requests/3" "glab api projects/1/variables" \
+              "glab api graphql -f query='mutation{runnerDelete(input:{}){x}}'" "glab mr note 3 -m '/MERGE'" "glab mr note 3 -m '/submit_review approve'" \
+              "glab api -X POST 'projects/1/merge_requests/3/notes?body=%2Fmerge'" "glab mr create '--fill'" "glab mr create -t x '--auto-merge'" \
+              "glab mr create --push=false --push -t x" "'glab' mr merge 3" "glab -R o/r 'mr' merge 3" \
+              "glab -R o/r 'api' -X PUT projects/1/merge_requests/3/merge" "glab ssh-key add k.pub" "glab runner delete 5" \
+              "glab cluster agent get-token 3" "curl.exe -X PUT https://gitlab.com/api/v4/projects/1/merge_requests/3/merge" "curl -d x https://git.x.example/api/v4/user/keys" \
+              "glab api -X PUT projects/1/issues/%2e%2e/merge_requests/3/merge" "glab api -X PUT 'projects/1/issues;/../merge_requests/3/merge'" "glab api -X DELETE projects/1/issues/%2e%2e" \
+              "glab api projects/1/merge_requests/\$(cat iid)/approval_rules -f approvals_required=0" "glab api -X POST projects/1/merge_requests/\`cat iid\`/reset_approvals" "env 'glab' mr merge 3" \
+              "X=1 'glab' api -X PUT projects/1/merge_requests/3/merge" "if true; then 'glab' mr merge 3; fi" "glab api graphql -f query='{project(fullPath:1){ciVariables{nodes{value}}}}'" \
+              "glab api -X POST 'projects/1/merge_requests/3/notes?body=/m%65rge'" "glab api -X DELETE 'projects/1/merge_requests/3?a=b/c'" $'ls\n"glab" mr merge 3' \
+              "('glab' repo delete o/r)" "echo \$('glab' variable get X)" "('glab' mr rebase 3)" "env 'glab' ssh-key add k.pub" "('glab' -R o/r repo delete x)" \
+              $'glab mr note 3 -m "listo\n/merge"' 'echo "a'; do
         [[ "$(_guard_rc "$_c")" == 2 ]] || { test_fail "hook de push" "debía bloquear: $_c"; _guard_fail=1; }
     done
-    [[ $_guard_fail -eq 0 ]] && test_ok "hook de push: solo pasa la rama del ticket; frena main, fuerza y gh pr merge"
+    [[ $_guard_fail -eq 0 ]] && test_ok "hook de push: solo pasa la rama del ticket; frena main, fuerza, y el merge con gh o glab"
     unset -f _guard_rc
     unset _guard_fail _c
 else

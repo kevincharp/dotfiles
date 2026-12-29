@@ -2,10 +2,11 @@
 # Uso: check-command.sh [--raw] < comando. Sale con 2 y el motivo en stderr si el comando está
 # prohibido; con 0 si pasa. No depende de ninguna herramienta: cada adaptador le pasa el comando.
 # Frena todo `git push` salvo `git push [-u] <remoto> <tipo/rama-del-ticket>`, el merge y la edición
-# de PR/repos con `gh`, y las librerías instaladas fuera del proyecto (npm/pnpm -g, pip fuera de un
-# entorno virtual), `conenv`/`dotenv-get` fuera de posición de comando y `~/.env` nombrado
+# de PR/MR y repos con `gh` y `glab`, y las librerías instaladas fuera del proyecto (npm/pnpm -g, pip
+# fuera de un entorno virtual), `conenv`/`dotenv-get` fuera de posición de comando y `~/.env` nombrado
 # en los argumentos. Es una red de seguridad: no ve variables, alias ni
-# scripts propios; el respaldo real es la protección de rama en GitHub.
+# scripts propios ni el texto que un comando toma de un archivo; el respaldo real es la protección de
+# rama en GitHub o GitLab.
 set -f
 # Un byte es un carácter, también para awk: la misma lectura en todas las máquinas, y mucho más rápida.
 export LC_ALL=C
@@ -112,9 +113,11 @@ branch_re='^(feat|fix|docs|chore|refactor|test|perf|build|ci|style|revert)/[A-Za
 
 # Opciones de git antes del subcomando, incluidas las que llevan el valor separado.
 git_opts="(${sp}+(-[cC]|--git-dir|--work-tree|--namespace|--config-env)${sp}+[^[:space:];|&]+|${sp}+-[^[:space:];|&]+)*"
-# Un verbo de git o gh entre comillas, o una palabra armada con comillas, esconde lo que se ejecuta.
-matches "${start}(git|gh)${sp}+$quoted|${start}git$git_opts${sp}+(-c${sp}*|--config-env[=[:space:]]+)$quoted|${start}gh${sp}+(pr|repo|release|secret|ruleset|alias|extension)${sp}+$quoted|${start}(git|gh)${sp}[^|;&]*([[:alnum:]]$quoted|${quoted}[[:alnum:]])|${quoted}${sp}+(push|pr${sp}+merge)" &&
-    block "no escribas el comando de git o gh entre comillas ni partido con comillas: escribilo directo."
+# Opciones entre un grupo de gh o glab y su verbo: `gh pr -R o/r merge`.
+group_opts="(${sp}+-[^[:space:];|&]+(${sp}+[^-[:space:];|&][^[:space:];|&]*)?)*"
+# Un verbo de git, gh o glab entre comillas, o una palabra armada con comillas, esconde lo que se ejecuta.
+matches "${start}(git|gh|glab)${sp}+$quoted|${start}git$git_opts${sp}+(-c${sp}*|--config-env[=[:space:]]+)$quoted|${start}gh${sp}+(pr|repo|release|secret|ruleset|alias|extension)${sp}+$quoted|${start}glab$group_opts${sp}+((mr|repo|project|release|stacks?)$group_opts${sp}+)?$quoted|${start}(git|gh|glab)${sp}[^|;&]*([[:alnum:]]$quoted|${quoted}[[:alnum:]])|${quoted}$group_opts${sp}+(push|pr${sp}+merge|mr$group_opts${sp}+[a-z]|api${sp}|(repo|project|release|stacks?|variable|var|token|securefile|ssh-key|gpg-key|deploy-key|deploy-token|service-account|alias|runner|runner-controller|cluster)$group_opts${sp}+[a-z])" &&
+    block "no escribas el comando de git, gh o glab entre comillas ni partido con comillas: escribilo directo."
 
 # Cada `git push` debe ser: [-u|--set-upstream] <remoto> <tipo/descripcion>. Nada de main, HEAD, tags,
 # refspecs, variables, marcadores de texto citado ni flags de fuerza o borrado.
@@ -167,7 +170,7 @@ matches_i "${start}git$git_opts${sp}+(-c${sp}*|--config-env[=[:space:]]+)(alias|
     block "no pases configuración de alias, remotos o push por -c ni por variables de git."
 
 # gh: el agente abre PRs, pero no los mergea ni los aprueba ni toca el repo.
-matches "${start}gh${sp}([^|;&]*${sp})?pr${sp}+(merge|review)" &&
+matches "${start}gh${sp}([^|;&]*${sp})?pr$group_opts${sp}+(merge|review)" &&
     block "el merge y la aprobación de un PR los hace el usuario desde GitHub."
 matches "${start}gh${sp}([^|;&]*${sp})?(repo${sp}+(edit|delete|rename|archive)|release${sp}+(create|delete|edit)|secret|ruleset|alias|extension)" &&
     block "ese cambio en GitHub lo hace el usuario."
@@ -183,12 +186,69 @@ if matches "${start}gh${sp}([^|;&]*${sp})?api${sp}"; then
         block "modificar o borrar el repo con gh api lo hace el usuario."
 fi
 unquoted_matches_i 'api[.]github[.]com' &&
-    writes '(curl|wget)' '-[^-[:space:]]*[dFT]|--(data|json|form|upload-file|post-|body-)' &&
+    writes '(curl|wget)([.]exe)?' '-[^-[:space:]]*[dFT]|--(data|json|form|upload-file|post-|body-)' &&
     block "no llames a la API de GitHub con curl para escribir."
+
+# glab: lo mismo en GitLab. El agente abre y edita MR; aprobar, mergear y tocar el repo, no.
+raw_matches "(^|[;|&])${sp}*[\"']([^\"']*[/\\\\])?glab([.]exe)?[\"']" &&
+    block "escribí glab sin comillas."
+if matches "${start}glab${sp}"; then
+    glab="${start}glab${sp}([^|;&]*${sp})?"
+    glab_first="${start}glab$group_opts${sp}+"
+    # Un verbo puede terminar pegado a `|`, `&`, `>` o `)`.
+    end='([^[:alnum:]_-]|$)'
+    matches "${glab}mr$group_opts${sp}+(merge|accept|approve|revoke|unapprove|delete|del)$end|${glab}mr${sp}[^|;&]*--auto-merge" &&
+        block "el merge y la aprobación de un MR los hace el usuario desde GitLab."
+    matches "${glab}mr$group_opts${sp}+rebase$end|${glab}stacks?$group_opts${sp}+(sync|reorder)$end" &&
+        block "reescribir o pushear ramas con glab lo hace el usuario."
+    # --fill pushea la rama actual, sea cual sea. Las opciones cortas que no llevan valor son -y y -w.
+    find_all "$command_line" "${glab}mr$group_opts${sp}+(create|new|for)(${sp}[^|;&]*|\$)"
+    for full in "${found[@]}"; do
+        { raw_matches "${sp}[\"'](--push|--fill|--auto-merge|-[yw]*f)" ||
+            test_re "${full//--push=false/}" "${sp}--push$end" ||
+            { test_re "$full" "${sp}(--fill|-[yw]*f[yw]*)$end" && ! test_re "$full" "${sp}--push=false$end"; }; } &&
+            block "pusheá la rama con git push -u origin <tipo/rama> y creá el MR sin --push; con --fill, sumá --push=false."
+    done
+    matches "${glab_first}((repo|project)$group_opts${sp}+(update|delete|transfer|members|mirror|publish|remote)|release$group_opts${sp}+(create|delete|upload)|(token|securefile|ssh-key|gpg-key|deploy-key|deploy-token|service-account|alias|runner|runner-controller|cluster)${sp}([^|;&]*${sp})?(create|new|add|set|update|import|download|assign|unassign|delete|del|remove|rm|revoke|rotate|get-token))$end" &&
+        block "ese cambio en GitLab lo hace el usuario."
+    { matches "${glab_first}(variable|var)$end" ||
+        { matches "${glab}api${sp}" && unquoted_matches_i '((projects|groups)/[^/[:space:]]+|/ci)/variables|civariables'; }; } &&
+        block "las variables de CI traen secretos: las ve y las cambia el usuario."
+    # Para escribir pasan solo estas rutas: una lista de prohibidas nunca estaría completa.
+    if writes "glab${sp}([^|;&]*${sp})?api" '-[^-[:space:]]*[fF]|--field|--raw-field|--form|--input'; then
+        rest='(/[^[:space:]?#]*)?'
+        writable="^/?((projects/[^/?#]+/(issues|labels|milestones|boards|uploads)|groups/[^/?#]+/(labels|milestones|boards|epics))$rest|projects/[^/?#]+/merge_requests(/[^/?#]+(/(notes|discussions|award_emoji|todo|subscribe|unsubscribe|time_estimate|add_spent_time)$rest)?)?|graphql)([?].*)?\$"
+        find_all "$unquoted" "${start}glab([.]exe)?$group_opts${sp}+api(${sp}+(-X|--method)[[:space:]=]*[[:alpha:]]+)*${sp}+[^[:space:];|&]*"
+        [ "${#found[@]}" -gt 0 ] || block "escribí la ruta justo después de glab api (o de su -X)."
+        graphql=
+        for full in "${found[@]}"; do
+            endpoint=${full##*[[:space:]]}
+            { test_re "$endpoint" "$writable" && [[ "$endpoint" != *'$('* && "$endpoint" != *'`'* ]]; } ||
+                block "con glab api solo se escriben issues, etiquetas, milestones, boards, comentarios y MR, con la ruta justo después de api (o de su -X), sin \$(…) y en un comando aparte de las lecturas; lo demás lo hace el usuario."
+            # GitLab decodifica la ruta: `%6Derge` es `merge`.
+            test_re_i "$endpoint" '%(3[0-9]|[46][1-9a-f]|[57][0-9a])' &&
+                block "escribí la ruta de glab api sin letras codificadas con %."
+            [[ "$endpoint" != *graphql* ]] || graphql=1
+            test_re "$endpoint" 'merge_requests/[^/?]+([?].*)?$' && unquoted_matches_i '(-[[:alpha:]]*X|--method)[[:space:]=]*DELETE' &&
+                block "borrar un MR lo hace el usuario."
+        done
+        unquoted_matches_i '(/|%2f)([.]|%2e)([.]|%2e)(/|%2f|[?#[:space:]]|$)' &&
+            block "no uses .. en un comando de glab api que escribe: GitLab lo resuelve a otra ruta."
+        unquoted_matches '--placeholder' && block "escribí la ruta de glab api completa, sin --placeholder."
+        [ -n "$graphql" ] && test_re_i "$raw_command" 'mutation' && block "las mutaciones de GraphQL en GitLab las hace el usuario: usá la API REST."
+    fi
+    # Una línea `/merge` en una nota o descripción es una orden para GitLab, sin distinguir mayúsculas.
+    matches "${glab}(mr|api)${sp}" &&
+        test_re_i "$raw_command" '(^|[^[:alnum:]_./:-]|\\n|%0a)(/|%2f)(merge|approve|unapprove|rebase|submit_review)([^[:alnum:]_./-]|$)' &&
+        block "el texto trae /merge, /approve, /rebase o /submit_review, que GitLab ejecuta: escribilo sin la barra."
+fi
+unquoted_matches_i 'gitlab[^[:space:]]*/api/|/api/v4/' &&
+    writes '(curl|wget)([.]exe)?' '-[^-[:space:]]*[dFT]|--(data|json|form|upload-file|post-|body-)' &&
+    block "no llames a la API de GitLab con curl para escribir."
 
 # Envolver el comando en sh -c, eval o xargs esconde el texto: se pide escribirlo directo.
 if raw_matches "$wrapper" &&
-    raw_matches "(^|[^[:alnum:]_])(git${sp}([^|;&]*${sp})?push|gh${sp}([^|;&]*${sp})?pr${sp}+merge)"; then
+    raw_matches "(^|[^[:alnum:]_])(git${sp}([^|;&]*${sp})?push|gh${sp}([^|;&]*${sp})?pr${sp}+merge|glab${sp}([^|;&]*${sp})?mr${sp}+(merge|accept|approve))"; then
     block "no envuelvas un push ni un merge en sh -c, eval o xargs: escribilo directo."
 fi
 # Los tokens de ~/.env piden confirmación (`ask` en los permisos), que solo ve el comando escrito

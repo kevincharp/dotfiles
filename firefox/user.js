@@ -40,8 +40,9 @@ user_pref("sidebar.backupState", "{\"command\":\"\",\"panelOpen\":false,\"launch
 // --- Otros ajustes que estaban solo en Personal (espejo) ---
 user_pref("privacy.trackingprotection.allow_list.convenience.enabled", false);   // sin lista de "conveniencia" en ETP estricto
 user_pref("general.autoScroll", true);
-// Ctrl+T abre la pestaña al lado de la actual: dentro de un grupo, queda en ese grupo.
-user_pref("browser.tabs.insertAfterCurrent", true);
+// Ctrl+T abre la pestaña al final, fuera de los grupos; un enlace con el clic del medio sigue quedando en el
+// grupo de su pestaña. Es el valor de fábrica, pero va explícito: los perfiles tenían guardado true.
+user_pref("browser.tabs.insertAfterCurrent", false);
 
 // --- Contenido patrocinado ---
 user_pref("browser.newtabpage.activity-stream.showSponsored", false);

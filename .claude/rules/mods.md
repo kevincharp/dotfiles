@@ -44,7 +44,7 @@ paths:
 - **Un `Input` de una fila junta con espacios las líneas pegadas:** si importan, `rows` de 2 o más.
 - **Un `Input` no tiene colores ni deja sacar su ayuda** (`⏎ · \⏎ new line`): se dibuja encima con
   `position="absolute"`; el cursor es el de la terminal y se ve igual. La línea se corta 18
-  columnas antes del borde. Tras una tecla de cursor, un `value` nuevo no lo mueve al final:
+  columnas antes del borde, aunque su `Box` sea más ancho. Tras una tecla de cursor, un `value` nuevo no lo mueve al final:
   vaciar el campo y escribirlo de nuevo.
 - **Textos de los paneles en inglés** (secciones, botones, KPI, avisos),
   aunque el usuario hable español, para que los paneles sean coherentes.

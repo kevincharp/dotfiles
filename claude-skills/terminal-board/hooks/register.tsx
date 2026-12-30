@@ -10,8 +10,11 @@ const PANE = 'terminal-board'
 const MAX_ENTRIES = 20
 const MAX_HISTORY = 100
 const MAX_ROWS = 8
-// Lo que Claude Code reserva al lado del campo para su ayuda (`⏎ · \⏎ new line`): ahí corta la línea.
-const HINT = 18
+// Lo que Claude Code reserva al lado del campo para su ayuda (`⏎`; con varias filas, `⏎ · \⏎ new line`): ahí corta la línea.
+const hintOf = (text: string) => (text.includes('\n') ? 18 : 4)
+const lengthOf = (spans: Span[] = []) => spans.reduce((sum, x) => sum + x.text.length, 0)
+// Un campo de una fila deja `\r` entre las líneas pegadas.
+const withLines = (text: string) => text.replace(/\r\n?/g, '\n')
 const INITIAL: Terminal = { root: '', cwd: '', prompt: [], entries: [], history: [], draft: '', isWindows: false }
 
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
@@ -229,15 +232,19 @@ async function stop($: EngineInterface) {
   }
 }
 
-async function edit($: EngineInterface, value: string) {
+async function edit($: EngineInterface, input: string) {
+  const value = withLines(input)
   if (isDraftEmpty) draftRun = current
   isDraftEmpty = value === ''
   matches = []
   fromEnd = Math.min(fromEnd, value.length)
   await update($, terminal, t => ({ ...t, draft: value }))
+  // Un comando más alto que el panel: que se vea el final si se escribe ahí. Recién dibujado se sabe cuánto mide.
+  if (!fromEnd) void $.clock.sleep(40).then(() => scrollToEnd($)).catch(() => undefined)
 }
 
-async function submit($: EngineInterface, value: string) {
+async function submit($: EngineInterface, input: string) {
+  const value = withLines(input)
   const startedWith = draftRun
   forgetDraft()
   const run = current
@@ -301,23 +308,27 @@ async function recall($: EngineInterface, step: 1 | -1) {
   await scrollToEnd($)
 }
 
+// Agrega al final de lo escrito y deja ahí el cursor.
+async function append($: EngineInterface, draft: string, text: string) {
+  // El campo también procesa la tecla y deja el cursor donde estaba, salvo que antes se vacíe.
+  // Sin pasar por `edit`: lo que se empezó a escribir para otro comando sigue sin poder ejecutarse.
+  const startedWith = draftRun
+  await update($, terminal, t => ({ ...t, draft: '' }))
+  void $.clock.sleep(40).then(() => {
+    draftRun = startedWith
+    isDraftEmpty = false
+    // Lo que se haya escrito mientras tanto, antes o después de vaciarlo, va al final.
+    return update($, terminal, t => ({ ...t, draft: draft + text + (t.draft.startsWith(draft) ? t.draft.slice(draft.length) : t.draft) }))
+  }).then(() => $.clock.sleep(40)).then(() => scrollToEnd($)).catch(() => undefined)
+}
+
 // → al final del texto completa la sugerencia. Devuelve si lo hizo; si no, la tecla sigue su camino.
 async function moveCursor($: EngineInterface, key: string, isPlain: boolean) {
   const t = await read($, terminal)
   const suggestion = !current && fromEnd === 0 && (key === 'right' || key === 'end') && offered.draft === t.draft ? offered.text : ''
   if (suggestion) {
     // Ctrl+→ acepta una palabra.
-    const value = t.draft + (isPlain ? suggestion : suggestion.match(/^\s*\S+/)![0])
-    // El campo también procesa la tecla y deja el cursor donde estaba, salvo que antes se vacíe.
-    // Sin pasar por `edit`: lo que se empezó a escribir para otro comando sigue sin poder ejecutarse.
-    const startedWith = draftRun
-    await update($, terminal, t => ({ ...t, draft: '' }))
-    void $.clock.sleep(40).then(() => {
-      draftRun = startedWith
-      isDraftEmpty = false
-      // Lo que se haya escrito mientras tanto, antes o después de vaciarlo, va al final.
-      return update($, terminal, x => ({ ...x, draft: value + (x.draft.startsWith(t.draft) ? x.draft.slice(t.draft.length) : x.draft) }))
-    })
+    await append($, t.draft, isPlain ? suggestion : suggestion.match(/^\s*\S+/)![0])
     return true
   }
   if (key === 'end' || key === 'e') fromEnd = 0
@@ -364,6 +375,14 @@ export const register: Register = on => {
       return (await moveCursor($, key, !e.ctrl && !e.meta)) ? {} : next(e)
     })
   }
+  // Una `\` al final sigue en otra línea, como en el shell. Si lo hiciera el campo, la borraría: `rm -rf \⏎dist`
+  // serían dos comandos. En Windows no continúa la línea: queda como lo haga el campo.
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => {
+    const { draft, isWindows } = await read($, terminal)
+    if (current || isWindows || fromEnd || !/(^|[^\\])(\\\\)*\\$/.test(draft)) return next(e)
+    await append($, draft, '\n')
+    return {}
+  })
   // Ctrl+C no llega: se lo queda Claude Code.
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'c', meta: true }, async ($, e, next) => {
     if (!current) return next(e)
@@ -385,16 +404,17 @@ export const register: Register = on => {
     const { Box, Button, Input, Text } = $.ui.resolve(e)
     const t = await read($, terminal)
     const isRunning = t.entries.at(-1)?.isRunning ?? false
-    // Con una sola fila, el campo junta en un comando las líneas pegadas.
     const last = isRunning ? [] : (t.prompt.at(-1) ?? [])
-    const columns = Math.max(1, e.props.bodyColumns - 2 - last.reduce((sum, x) => sum + x.text.length, 0))
-    const width = Math.max(1, columns - HINT)
+    const columns = Math.max(1, e.props.bodyColumns - 2 - lengthOf(last))
+    const width = Math.max(1, columns - hintOf(t.draft))
     const needed = rowsOf(t.draft, width)
-    const rows = Math.min(MAX_ROWS, Math.max(2, needed))
+    const hasLines = t.draft.includes('\n')
+    const maxRows = Math.max(1, Math.min(MAX_ROWS, e.props.scroll.bodyRows))
+    const rows = Math.min(maxRows, needed)
     // Lo que se le escribe a un programa no es un comando.
     const paint = (text: string): Span[][] => (isRunning ? text.split('\n').map(x => [{ text: x }]) : paintCommand(text))
-    // Con más filas el campo se desplaza, y con caracteres invisibles o anchos no coincidiría: se ve el campo solo.
-    const isPainted = needed <= MAX_ROWS && isDrawable(t.draft)
+    // Con más filas el campo no se ve entero, y con caracteres invisibles o anchos no coincidiría: se ve el campo solo.
+    const isPainted = needed <= maxRows && isDrawable(t.draft)
     const from = Math.max(0, Math.min(selected - MAX_ROWS / 2, matches.length - MAX_ROWS))
     const suggestion = !isRunning && isPainted && !matches.length && t.draft.length < width ? suggestionFor(t.draft, t.history, shellHistory) : ''
     offered = { draft: t.draft, text: suggestion }
@@ -416,8 +436,8 @@ export const register: Register = on => {
           </Box>
         )}
         <Box flexDirection="row-reverse" justifyContent="flex-end">
-          <Box width={columns} height={rows} overflow="hidden">
-            <Input key="command" value={t.draft} rows={rows} submitLabel="" autoFocus onInput={value => edit($, value)} onSubmit={value => submit($, value)} />
+          <Box width={columns} height={isPainted ? rows : undefined} overflow="hidden">
+            <Input key="command" value={t.draft} rows={!hasLines ? 1 : isPainted ? rows : maxRows} submitLabel="" autoFocus onInput={value => edit($, value)} onSubmit={value => submit($, value)} />
             {/* `Input` no tiene colores: se dibujan encima, y tapan la ayuda. El cursor es el de la terminal y se ve igual. */}
             {isPainted && (
               <Box position="absolute" top={0} left={0} width={columns} flexDirection="column">
@@ -434,7 +454,7 @@ export const register: Register = on => {
               </Box>
             )}
             {suggestion !== '' && (
-              <Box position="absolute" top={0} left={t.draft.length} width={columns - t.draft.length} height={1}>
+              <Box position="absolute" top={0} left={t.draft.length} width={width - t.draft.length} height={1}>
                 <Text color="#6B5448" wrap="truncate-end">{suggestion}</Text>
               </Box>
             )}
@@ -445,13 +465,15 @@ export const register: Register = on => {
         {t.entries.toReversed().map(x => (
           <Box key={`entry-${x.id}`} flexDirection="column">
             {above(x.prompt)}
-            <Text>
-              {line(x.prompt.at(-1) ?? [])}
-              {line(paintCommand(x.command)[0]!)}
-            </Text>
-            {paintCommand(x.command).slice(1).map(spans => (
-              <Text>{spans.length ? line(spans) : ' '}</Text>
-            ))}
+            {/* Con el mismo corte que el campo: al dar Enter la línea no cambia de forma. */}
+            <Box flexDirection="row">
+              <Text>{line(x.prompt.at(-1) ?? [])}</Text>
+              <Box width={Math.max(1, e.props.bodyColumns - 2 - lengthOf(x.prompt.at(-1)) - hintOf(x.command))} flexDirection="column">
+                {paintCommand(x.command).map(spans => (
+                  <Text>{spans.length ? line(spans) : ' '}</Text>
+                ))}
+              </Box>
+            </Box>
             {x.output && <Text>{x.output}</Text>}
           </Box>
         ))}

@@ -41,11 +41,12 @@ paths:
   Si aparece un botón antes del campo, le saca el foco y lo que se escribe va al
   chat. El campo va primero (`column-reverse` lo deja abajo), como en `terminal-board`.
   Ctrl+C no llega al panel (se lo queda Claude Code): ahí se corta con `alt+c`.
-- **Un `Input` de una fila junta con espacios las líneas pegadas:** si importan, `rows` de 2 o más.
-- **Un `Input` no tiene colores ni deja sacar su ayuda** (`⏎ · \⏎ new line`): se dibuja encima con
-  `position="absolute"`; el cursor es el de la terminal y se ve igual. La línea se corta 18
-  columnas antes del borde, aunque su `Box` sea más ancho. Tras una tecla de cursor, un `value` nuevo no lo mueve al final:
-  vaciar el campo y escribirlo de nuevo.
+- **Líneas pegadas en un `Input` de una fila:** se ven juntas, pero el valor llega con `\r` entre ellas.
+  Pasarlas a `\n` y darle entonces `rows` de 2 o más.
+- **Un `Input` no tiene colores ni deja sacar su ayuda** (`⏎`): se dibuja encima con
+  `position="absolute"`; el cursor es el de la terminal y se ve igual. La línea se corta antes del
+  borde aunque su `Box` sea más ancho: 4 columnas con una fila, 18 con más (`⏎ · \⏎ new line`).
+  Tras una tecla de cursor, un `value` nuevo no lo mueve al final: vaciar el campo y escribirlo de nuevo.
 - **Textos de los paneles en inglés** (secciones, botones, KPI, avisos),
   aunque el usuario hable español, para que los paneles sean coherentes.
   Siguen en español lo que el mod lee de archivos del usuario (encabezados de

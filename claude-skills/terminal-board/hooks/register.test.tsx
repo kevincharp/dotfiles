@@ -184,12 +184,22 @@ test('varias líneas pegadas corren como líneas separadas', async ($, on) => {
   const world = setup(on, [EXIT_OK])
   await $.session.start(start)
   const ui = await $.ui.mount(PANE)
-  expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ rows: 2 })
-  await ui.input({ key: 'command', text: 'echo a\necho b\necho c\n', kind: 'change' })
-  expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ rows: 4 })
-  await ui.input({ key: 'command', text: 'echo a\necho b\necho c\n', kind: 'submit' })
+  // De una fila reserva menos lugar para su ayuda; lo pegado llega ahí con `\r` entre las líneas.
+  expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ rows: 1 })
+  await ui.input({ key: 'command', text: 'echo a\recho b\recho c\r', kind: 'change' })
+  expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ rows: 4, value: 'echo a\necho b\necho c\n' })
+  await ui.input({ key: 'command', text: 'echo a\recho b\necho c\n', kind: 'submit' })
   await world.clock.advance(1)
   expect(world.opened).toEqual([{ command: 'echo a\necho b\necho c', cwd: '/home/u/p' }])
+  await ui.unmount()
+})
+
+test('con varias líneas y letras anchas, el campo toma todo el alto', async ($, on) => {
+  setup(on, [])
+  await $.session.start(start)
+  const ui = await $.ui.mount(PANE)
+  await ui.input({ key: 'command', text: `echo ${'日'.repeat(80)}\nls`, kind: 'change' })
+  expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ rows: 8 })
   await ui.unmount()
 })
 

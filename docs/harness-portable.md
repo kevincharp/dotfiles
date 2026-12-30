@@ -140,15 +140,16 @@ Como `claude` y `claude-smg`, la cuenta se elige al abrir, sin importar la carpe
   de Bedrock, solo los modelos probados: el catálogo de opencode lista todos los
   que existen, no los que la cuenta tiene habilitados. Sin filtro por patrón, el
   resto lleva `disabled: true`; un modelo nuevo del catálogo aparece hasta volver
-  a generarlos (en `KEEP`, los que quedan):
+  a generarlos (en `KEEP`, los que quedan; lo configurado en ellos se conserva):
 
   ```bash
   C=~/.config/opencode-smg/opencode.json
   KEEP='^global\.(openai\.gpt-6\.3-astra|anthropic\.claude-(sonnet|haiku)-5-5)$'
   ids=$(OPENCODE_CONFIG=$C opencode models | sed -n 's#^amazon-bedrock/##p')
   jq --arg ids "$ids" --arg keep "$KEEP" '.providers["amazon-bedrock"].models =
-    ($ids | split("\n") | map(select(length > 0 and (test($keep) | not)))
-     | map({(.): {disabled: true}}) | add)' "$C" > "$C.tmp" && mv "$C.tmp" "$C"
+    ((.providers["amazon-bedrock"].models // {} | map_values(select(.disabled | not))) +
+     ($ids | split("\n") | map(select(length > 0 and (test($keep) | not)))
+      | map({(.): {disabled: true}}) | add))' "$C" > "$C.tmp" && mv "$C.tmp" "$C"
   ```
 - Las reglas, los agentes y las prohibiciones son los mismos en las dos cuentas.
 - Un modelo por defecto o por agente para la cuenta personal iría en otro archivo
@@ -173,6 +174,16 @@ Como `claude` y `claude-smg`, la cuenta se elige al abrir, sin importar la carpe
 
   Lo que va después de `#` es el nivel de razonamiento (`effort` en Claude Code).
 - El orquestador es la sesión principal, con el `model` de la cuenta.
+- **Respuestas cortas:** lo que en Claude Code es `outputStyle: Concise`, en opencode solo
+  existe para los modelos GPT (verbosidad `low`). En Bedrock va en el cuerpo del pedido, en
+  `providers.amazon-bedrock` de la config de la cuenta: `settings.textVerbosity` se ignora sin aviso (probado con la
+  v2.7.0). La statusline lo muestra como `🎨 Concise`.
+
+  ```json
+  "providers": { "amazon-bedrock": { "models": {
+    "<modelo-gpt>": { "body": { "additionalModelRequestFields": { "text": { "verbosity": "low" } } } }
+  } } }
+  ```
 
 ## Al sumar algo al harness
 

@@ -73,6 +73,13 @@ function render(payload: string, columns: number) {
   })
 }
 
+// opencode no tiene estilos de salida: el equivalente es la verbosidad del modelo (docs/harness-portable.md).
+// En "low" lleva el nombre que usa Claude Code.
+function outputStyle(model: unknown) {
+  const { body } = (model ?? {}) as { body?: { additionalModelRequestFields?: { text?: { verbosity?: unknown } } } }
+  return body?.additionalModelRequestFields?.text?.verbosity === "low" ? { name: "Concise" } : undefined
+}
+
 type Tokens = { input: number; output: number; reasoning: number; cache: { read: number; write: number } }
 const sum = (t: Tokens) => t.input + t.output + t.reasoning + t.cache.read + t.cache.write
 
@@ -108,6 +115,7 @@ export default Plugin.define({
         workspace: { current_dir: location.directory, project_dir: location.directory },
         effort: selected?.variant ? { level: selected.variant } : undefined,
         provider: selected ? { id: selected.providerID, name: provider?.name ?? selected.providerID } : undefined,
+        output_style: outputStyle(selectedModel),
         context_window: tokens > 0
           ? {
               used_percentage: usedModel?.limit.context ? (tokens / usedModel.limit.context) * 100 : undefined,

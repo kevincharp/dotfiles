@@ -2,7 +2,7 @@
 # ==============================================================================
 #   statusline.sh — linea de estado de Claude Code y de opencode
 #   Muestra: cuenta carpeta · rama git · proveedor · modelo · effort · fast ·
-#            contexto (% + tokens) · costo · caché · id de sesion · +/-
+#            contexto (% + tokens) · costo · caché · id de sesion · +/- · estilo de salida
 #   - Los mismos datos en las dos herramientas: lo que solo tiene una no se muestra.
 #   - Carpeta: el PROYECTO y, si /cd movio el cwd afuera, tambien el cwd.
 #   - Cuenta: la de inicio (claude-smg / opencode-smg = trabajo); el proveedor va aparte
@@ -29,7 +29,7 @@ SEP="${DIM} · ${RESET}"
 # COLRv1), el color queda solo en el texto que los sigue.
 I_DIR="📁"; I_DRIFT="⚠️"; I_BRANCH="🌿"; I_MODEL="🤖"
 I_ANTHROPIC="✨"; I_BEDROCK="☁️"; I_CTX="📊"
-I_FAST="🚀"; I_COST="💰"; I_SESSION="🔖"
+I_FAST="🚀"; I_COST="💰"; I_SESSION="🔖"; I_STYLE="🎨"
 
 # --- Lectura del JSON: jq si esta; si no (Git Bash), bash ---
 # Cada linea: variable, tipo (str|num|bool) y claves candidatas, por preferencia.
@@ -49,7 +49,8 @@ use_in num context_window.current_usage.input_tokens
 use_write num context_window.current_usage.cache_creation_input_tokens
 use_read num context_window.current_usage.cache_read_input_tokens
 provider_id str provider.id
-provider_name str provider.name"
+provider_name str provider.name
+style str output_style.name"
 
 # Sin jq se recorta el JSON en cada padre antes de buscar la hija, porque hay nombres repetidos
 # (name, used_percentage).
@@ -227,6 +228,8 @@ diff_seg=""
 [[ "$lines_added" =~ ^[0-9]+$ ]] && (( lines_added > 0 )) && diff_seg+="${GREEN}+${lines_added}${RESET}"
 [[ "$lines_removed" =~ ^[0-9]+$ ]] && (( lines_removed > 0 )) && diff_seg+="${diff_seg:+ }${RED}-${lines_removed}${RESET}"
 [[ -n "$diff_seg" ]] && add_seg "$diff_seg" 4
+# Estilo de salida: solo si no es el default
+[[ -n "$style" && "$style" != "default" ]] && add_seg "${I_STYLE} ${DIM}${style}${RESET}" 3
 
 # Ancho visible sin ANSI. Los emoji ocupan 2 columnas y bash cuenta 1: se suma uno por cada
 # emoji de 4 bytes (empiezan con 0xF0) y por ✨; ☁️ y ⚠️ ya cuentan 2 por el selector de variante.

@@ -46,7 +46,9 @@ paths:
 - **Un `Input` no tiene colores ni deja sacar su ayuda** (`⏎`): se dibuja encima con
   `position="absolute"`; el cursor es el de la terminal y se ve igual. La línea se corta antes del
   borde aunque su `Box` sea más ancho: 4 columnas con una fila, 18 con más (`⏎ · \⏎ new line`).
-  Tras una tecla de cursor, un `value` nuevo no lo mueve al final: vaciar el campo y escribirlo de nuevo.
+- **El `value` de un `Input`, solo para poner un texto:** devolverle lo que se escribe hace perder letras con
+  teclas rápidas. Solo toma uno distinto del último que se le dio, y deja el cursor donde estaba: vaciarlo y
+  escribirlo 40 ms después. Al recargar el mod, el campo conserva lo escrito.
 - **Textos de los paneles en inglés** (secciones, botones, KPI, avisos),
   aunque el usuario hable español, para que los paneles sean coherentes.
   Siguen en español lo que el mod lee de archivos del usuario (encabezados de

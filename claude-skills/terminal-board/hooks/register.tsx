@@ -15,10 +15,10 @@ const hintOf = (text: string) => (text.includes('\n') ? 18 : 4)
 const lengthOf = (spans: Span[] = []) => spans.reduce((sum, x) => sum + x.text.length, 0)
 // Un campo de una fila deja `\r` entre las líneas pegadas.
 const withLines = (text: string) => text.replace(/\r\n?/g, '\n')
-const INITIAL: Terminal = { root: '', cwd: '', prompt: [], entries: [], history: [], draft: '', isWindows: false }
+const INITIAL: Terminal = { root: '', cwd: '', prompt: [], entries: [], history: [], draft: '', sent: '', isWindows: false }
 
 // Cambiar la etiqueta si cambian los campos: descarta lo guardado por una versión anterior.
-const terminal = atom({ plugin: 'terminal-board', key: 'terminal' } as const, INITIAL, { shape: 'terminal-2' })
+const terminal = atom({ plugin: 'terminal-board', key: 'terminal' } as const, INITIAL, { shape: 'terminal-3' })
 
 // El comando en curso; mientras corre, lo que se escribe en el campo va a su entrada.
 // `early`: lo que se le escribió antes de que terminara de arrancar.
@@ -27,6 +27,8 @@ let current: Run | undefined
 // Con qué comando en curso se empezó a escribir lo que hay en el campo (undefined: con ninguno).
 let draftRun: Run | undefined
 let isDraftEmpty = true
+// Lo que se ve escrito. Enter solo ejecuta eso.
+let shown = ''
 // La lista que abre ↑ (vacía: cerrada), cuál está elegido y lo que había escrito antes.
 let matches: string[] = []
 let selected = 0
@@ -56,6 +58,9 @@ async function togglePane($: EngineInterface) {
     await $.ui.close({ id: PANE })
     return false
   }
+  // El campo se crea de nuevo, con lo que se estaba escribiendo y el cursor al final.
+  fromEnd = 0
+  await update($, terminal, t => ({ ...t, sent: t.draft }))
   await $.ui.open({ id: PANE, title: 'Terminal', focus: true })
   // Sin esperarlo: el atajo tiene poco margen por pulsación.
   void loadHistory($).then(() => placeOf($)).then(() => drawPrompt($))
@@ -163,14 +168,13 @@ async function runCommand($: EngineInterface, command: string) {
       const entry: Entry = { id: run.id, prompt: prompt.length ? prompt : plainPrompt(cwd), command, output: moved ? `${moved}, so this did not run. Press Enter to run it in ${cwd}` : '', isRunning: !moved }
       return {
         ...t,
-        draft: moved ? command : '',
         history: [...t.history.filter(x => x !== command), command].slice(-MAX_HISTORY),
         entries: [...t.entries, entry].slice(-MAX_ENTRIES),
       }
     })
     if (moved) {
       draftRun = undefined
-      isDraftEmpty = false
+      await put($, command)
       return
     }
     await scrollToEnd($)
@@ -234,17 +238,22 @@ async function stop($: EngineInterface) {
 
 async function edit($: EngineInterface, input: string) {
   const value = withLines(input)
+  shown = value
   if (isDraftEmpty) draftRun = current
   isDraftEmpty = value === ''
   matches = []
   fromEnd = Math.min(fromEnd, value.length)
-  await update($, terminal, t => ({ ...t, draft: value }))
+  // Al campo no se le devuelve lo que ya tiene: con teclas rápidas llegaría viejo y se perderían letras.
+  await update($, terminal, t => ({ ...t, draft: value, sent: value === input ? t.sent : value }))
   // Un comando más alto que el panel: que se vea el final si se escribe ahí. Recién dibujado se sabe cuánto mide.
   if (!fromEnd) void $.clock.sleep(40).then(() => scrollToEnd($)).catch(() => undefined)
 }
 
 async function submit($: EngineInterface, input: string) {
   const value = withLines(input)
+  // El campo tenía otra cosa (por ejemplo, Claude Code lo creó de nuevo): vuelve lo que se ve, sin ejecutar.
+  if (!current && value !== shown) return put($, shown)
+  shown = ''
   const startedWith = draftRun
   forgetDraft()
   const run = current
@@ -252,20 +261,21 @@ async function submit($: EngineInterface, input: string) {
     const text = `${value}\n`
     const { token } = run
     if (!token) run.early += text
-    await update($, terminal, t => ({ ...t, draft: '' }))
+    await update($, terminal, t => ({ ...t, draft: '', sent: '' }))
     if (token) await $.process.send({ token, text }).catch(() => undefined)
     return
   }
   // Era la respuesta a un comando que ya terminó (quizás una clave): no se ejecuta.
   if (startedWith) {
-    await update($, terminal, t => ({ ...t, draft: '' }))
+    await update($, terminal, t => ({ ...t, draft: '', sent: '' }))
     await $.ui.toast('That command had already ended: what you typed was not run')
     return
   }
+  // Antes de arrancar: lo que se escriba desde acá ya es para lo que sigue.
+  await update($, terminal, t => ({ ...t, draft: '', sent: '' }))
   const command = value.trim()
   if (!command) return
   if (command === 'clear' || command === 'cls') {
-    await update($, terminal, t => ({ ...t, draft: '' }))
     await clear($)
     return
   }
@@ -302,24 +312,38 @@ async function recall($: EngineInterface, step: 1 | -1) {
   else selected = Math.min(matches.length - 1, selected + step)
   const draft = matches[selected] ?? typed.text
   draftRun = matches.length ? undefined : typed.run
-  isDraftEmpty = draft === ''
-  fromEnd = 0
-  await update($, terminal, t => ({ ...t, draft }))
-  await scrollToEnd($)
+  await put($, draft)
 }
 
-// Agrega al final de lo escrito y deja ahí el cursor.
-async function append($: EngineInterface, draft: string, text: string) {
-  // El campo también procesa la tecla y deja el cursor donde estaba, salvo que antes se vacíe.
-  // Sin pasar por `edit`: lo que se empezó a escribir para otro comando sigue sin poder ejecutarse.
+let puts = 0
+
+// Pone un texto en el campo, con el cursor al final. El campo solo toma un valor distinto del último que se le
+// dio, y deja el cursor donde estaba salvo que antes se vacíe.
+// Sin pasar por `edit`: lo que se empezó a escribir para otro comando sigue sin poder ejecutarse.
+async function put($: EngineInterface, draft: string) {
+  const turn = ++puts
   const startedWith = draftRun
-  await update($, terminal, t => ({ ...t, draft: '' }))
-  void $.clock.sleep(40).then(() => {
-    draftRun = startedWith
-    isDraftEmpty = false
-    // Lo que se haya escrito mientras tanto, antes o después de vaciarlo, va al final.
-    return update($, terminal, t => ({ ...t, draft: draft + text + (t.draft.startsWith(draft) ? t.draft.slice(draft.length) : t.draft) }))
-  }).then(() => $.clock.sleep(40)).then(() => scrollToEnd($)).catch(() => undefined)
+  shown = draft
+  const { draft: before } = await read($, terminal)
+  fromEnd = 0
+  await update($, terminal, t => ({ ...t, draft, sent: t.sent || before }))
+  await update($, terminal, t => ({ ...t, sent: '' }))
+  void $.clock
+    .sleep(40)
+    .then(async () => {
+      if (turn !== puts) return
+      draftRun = startedWith
+      await update($, terminal, t => {
+        // Lo que se haya escrito mientras tanto, antes o después de vaciarlo, va al final.
+        const added = t.draft === draft ? '' : t.draft.startsWith(before) ? t.draft.slice(before.length) : t.draft
+        shown = draft + added
+        isDraftEmpty = shown === ''
+        return { ...t, draft: shown, sent: shown }
+      })
+      await $.clock.sleep(40)
+      await scrollToEnd($)
+    })
+    .catch(() => undefined)
 }
 
 // → al final del texto completa la sugerencia. Devuelve si lo hizo; si no, la tecla sigue su camino.
@@ -328,7 +352,7 @@ async function moveCursor($: EngineInterface, key: string, isPlain: boolean) {
   const suggestion = !current && fromEnd === 0 && (key === 'right' || key === 'end') && offered.draft === t.draft ? offered.text : ''
   if (suggestion) {
     // Ctrl+→ acepta una palabra.
-    await append($, t.draft, isPlain ? suggestion : suggestion.match(/^\s*\S+/)![0])
+    await put($, t.draft + (isPlain ? suggestion : suggestion.match(/^\s*\S+/)![0]))
     return true
   }
   if (key === 'end' || key === 'e') fromEnd = 0
@@ -344,10 +368,15 @@ export const register: Register = on => {
     await $.command.register({ name: 'terminal-board', description: 'Open or close the terminal panel (shortcut: alt+x)' })
     if (!e.isInteractive) return next(e)
     const [{ platform }, root] = await Promise.all([$.session.info(), $.session.root()])
-    // Una recarga del mod termina el comando que corría.
+    // Una recarga del mod termina el comando que corría, y el campo queda con lo que tenía: se sigue viendo,
+    // salvo que fuera la respuesta a ese comando.
+    const before = await read($, terminal)
+    shown = before.entries.some(x => x.isRunning) ? '' : before.draft
+    isDraftEmpty = shown === ''
     await update($, terminal, t => ({
       ...t,
-      draft: '',
+      draft: shown,
+      sent: shown,
       ...(t.root === root ? {} : { root, cwd: root, prompt: plainPrompt(root) }),
       isWindows: platform === 'windows',
       entries: t.entries.map(x => ({ ...x, isRunning: false })),
@@ -380,7 +409,7 @@ export const register: Register = on => {
   on('ui.key', { component: 'Pane', requestId: PANE, key: 'return' }, async ($, e, next) => {
     const { draft, isWindows } = await read($, terminal)
     if (current || isWindows || fromEnd || !/(^|[^\\])(\\\\)*\\$/.test(draft)) return next(e)
-    await append($, draft, '\n')
+    await put($, `${draft}\n`)
     return {}
   })
   // Ctrl+C no llega: se lo queda Claude Code.
@@ -437,7 +466,7 @@ export const register: Register = on => {
         )}
         <Box flexDirection="row-reverse" justifyContent="flex-end">
           <Box width={columns} height={isPainted ? rows : undefined} overflow="hidden">
-            <Input key="command" value={t.draft} rows={!hasLines ? 1 : isPainted ? rows : maxRows} submitLabel="" autoFocus onInput={value => edit($, value)} onSubmit={value => submit($, value)} />
+            <Input key="command" value={t.sent} rows={!hasLines ? 1 : isPainted ? rows : maxRows} submitLabel="" autoFocus onInput={value => edit($, value)} onSubmit={value => submit($, value)} />
             {/* `Input` no tiene colores: se dibujan encima, y tapan la ayuda. El cursor es el de la terminal y se ve igual. */}
             {isPainted && (
               <Box position="absolute" top={0} left={0} width={columns} flexDirection="column">

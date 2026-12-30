@@ -18,6 +18,8 @@ export type Terminal = {
   entries: Entry[]
   history: string[]
   draft: string
+  // Lo último que el panel puso en el campo; lo que se escribe queda solo en `draft`.
+  sent: string
   isWindows: boolean
 }
 

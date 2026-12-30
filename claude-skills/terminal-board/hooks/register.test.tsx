@@ -11,6 +11,12 @@ const PANE = {
   props: { title: 'Terminal', isFocused: true, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 30 }, view: {} },
 } as const
 
+// Como el campo: avisa lo escrito y después lo envía.
+async function send(ui: { input: (e: { key: string; text: string; kind: 'change' | 'submit' }) => Promise<unknown> }, text: string) {
+  await ui.input({ key: 'command', text, kind: 'change' })
+  await ui.input({ key: 'command', text, kind: 'submit' })
+}
+
 test('la salida queda sin colores, sin la marca de la carpeta y con lo último de cada línea', () => {
   expect(readOutput('\x1b[32mok\x1b[0m\r\n10%\r90%\rlisto\n\x1em1:/srv/app\x1eaviso\n', 'm1')).toEqual({ output: 'ok\nlisto\naviso', cwd: '/srv/app' })
   // La marca llegó por la mitad.
@@ -167,7 +173,7 @@ test('corre el comando, muestra la salida y sigue en la carpeta donde quedó', a
   const world = setup(on, [{ stream: 'stdout', text: 'hola\n' }, { stream: 'stdout', text: '\x1eMARK:/home/u/p/src\x1e' }, EXIT_OK, EXIT_OK])
   await $.session.start(start)
   const ui = await $.ui.mount(PANE)
-  await ui.input({ key: 'command', text: 'cd src && echo hola', kind: 'submit' })
+  await send(ui, 'cd src && echo hola')
   await world.clock.advance(1)
   expect(world.opened).toEqual([{ command: 'cd src && echo hola', cwd: '/home/u/p' }])
   expect((await ui.find({ type: 'Text', text: /^hola$/ }))?.text).toBe('hola')
@@ -188,9 +194,33 @@ test('varias líneas pegadas corren como líneas separadas', async ($, on) => {
   expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ rows: 1 })
   await ui.input({ key: 'command', text: 'echo a\recho b\recho c\r', kind: 'change' })
   expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ rows: 4, value: 'echo a\necho b\necho c\n' })
-  await ui.input({ key: 'command', text: 'echo a\recho b\necho c\n', kind: 'submit' })
+  await send(ui, 'echo a\recho b\necho c\n')
   await world.clock.advance(1)
   expect(world.opened).toEqual([{ command: 'echo a\necho b\necho c', cwd: '/home/u/p' }])
+  await ui.unmount()
+})
+
+test('al escribir no se le devuelve el texto al campo: con teclas rápidas se perderían letras', async ($, on) => {
+  setup(on, [])
+  await $.session.start(start)
+  const ui = await $.ui.mount(PANE)
+  await ui.input({ key: 'command', text: 'npm r', kind: 'change' })
+  expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ value: '' })
+  await ui.unmount()
+})
+
+test('Enter no ejecuta algo distinto de lo que se ve: lo repone en el campo', async ($, on) => {
+  const world = setup(on, [EXIT_OK])
+  await $.session.start(start)
+  const ui = await $.ui.mount(PANE)
+  await ui.input({ key: 'command', text: 'git status', kind: 'change' })
+  await ui.input({ key: 'command', text: 'git push', kind: 'submit' })
+  await world.clock.advance(100)
+  expect(world.opened).toEqual([])
+  expect((await ui.find({ key: 'command' }))?.props).toMatchObject({ value: 'git status' })
+  await ui.input({ key: 'command', text: 'git status', kind: 'submit' })
+  await world.clock.advance(1)
+  expect(world.opened).toHaveLength(1)
   await ui.unmount()
 })
 
@@ -208,13 +238,13 @@ test('si cambió el proyecto o se borró la carpeta, no corre y lo dice', async 
   await $.session.start(start)
   const ui = await $.ui.mount(PANE)
   world.root = '/home/u/otro'
-  await ui.input({ key: 'command', text: 'rm -rf dist', kind: 'submit' })
+  await send(ui, 'rm -rf dist')
   await world.clock.advance(1)
   expect(world.opened).toEqual([])
   expect(await ui.find({ type: 'Text', text: /project folder changed.*in \/home\/u\/otro$/ })).toBeDefined()
   // Queda en el campo, para correrlo a propósito en la carpeta nueva.
   expect(world.prompts.at(-1)).toContain('/home/u/otro')
-  await ui.input({ key: 'command', text: 'rm -rf dist', kind: 'submit' })
+  await send(ui, 'rm -rf dist')
   await world.clock.advance(1)
   expect(world.opened).toEqual([{ command: 'rm -rf dist', cwd: '/home/u/otro' }])
   world.root = '/home/u/p'
@@ -229,7 +259,7 @@ test('una carpeta borrada no deja trabado el panel', async ($, on) => {
   await $.session.start(start)
   const ui = await $.ui.mount(PANE)
   for (const text of ['cd build', 'ls', 'ls']) {
-    await ui.input({ key: 'command', text, kind: 'submit' })
+    await send(ui, text)
     await world.clock.advance(1)
     world.gone = '/home/u/p/build'
   }
@@ -241,9 +271,9 @@ test('con un comando en curso lo escrito va a su entrada, y Stop lo termina', as
   const world = setup(on, [{ stream: 'stdout', text: 'seguir? ' }])
   await $.session.start(start)
   const ui = await $.ui.mount(PANE)
-  await ui.input({ key: 'command', text: 'npm init', kind: 'submit' })
+  await send(ui, 'npm init')
   await world.clock.advance(1)
-  await ui.input({ key: 'command', text: 'y', kind: 'submit' })
+  await send(ui, 'y')
   await world.clock.advance(1)
   expect(world.sent).toEqual(['y\n'])
   expect(world.opened).toHaveLength(1)
@@ -254,7 +284,7 @@ test('con un comando en curso lo escrito va a su entrada, y Stop lo termina', as
   expect(world.closed).toBe(1)
   expect(await ui.find({ type: 'Text', text: /\^C/ })).toBeDefined()
   expect(world.prompts.at(-1)).toBe('/home/u/p 130')
-  await ui.input({ key: 'command', text: 'clave', kind: 'submit' })
+  await send(ui, 'clave')
   await world.clock.advance(1)
   expect(world.opened).toHaveLength(1)
   expect(world.toasts).toHaveLength(1)
@@ -274,7 +304,7 @@ test('una carpeta de red no traba el panel', async ($, on) => {
   await $.session.start(start)
   const ui = await $.ui.mount(PANE)
   for (const text of ['cd red', 'ls']) {
-    await ui.input({ key: 'command', text, kind: 'submit' })
+    await send(ui, text)
     await world.clock.advance(1)
   }
   expect(world.opened.map(x => x.cwd)).toEqual(['/home/u/p', '/red'])
@@ -289,9 +319,9 @@ test('lo escrito y Stop valen aunque el comando todavía no haya arrancado', asy
   })
   await $.session.start(start)
   const ui = await $.ui.mount(PANE)
-  await ui.input({ key: 'command', text: 'npm init', kind: 'submit' })
+  await send(ui, 'npm init')
   await world.clock.advance(1)
-  await ui.input({ key: 'command', text: 'y', kind: 'submit' })
+  await send(ui, 'y')
   arrive()
   await world.clock.advance(1)
   expect(world.sent).toEqual(['y\n'])
@@ -300,7 +330,7 @@ test('lo escrito y Stop valen aunque el comando todavía no haya arrancado', asy
   world.opening = new Promise(resolve => {
     arrive = resolve
   })
-  await ui.input({ key: 'command', text: 'npm init', kind: 'submit' })
+  await send(ui, 'npm init')
   await world.clock.advance(1)
   await ui.press({ key: 'stop' })
   arrive()
@@ -314,7 +344,7 @@ test('sin el tema, el prompt simple dice la carpeta entera', async ($, on) => {
   world.gone = '/cfg/oh-my-posh/themes/claude-code.omp.json'
   await $.session.start(start)
   const ui = await $.ui.mount(PANE)
-  await ui.input({ key: 'command', text: 'ls', kind: 'submit' })
+  await send(ui, 'ls')
   await world.clock.advance(1)
   expect(world.prompts).toEqual([])
   // El de la fila y el siguiente; cada línea es un texto dentro de otro.

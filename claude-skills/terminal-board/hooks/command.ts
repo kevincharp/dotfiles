@@ -12,13 +12,21 @@ const HIDDEN = /[\x00-\x1f\x7f-\x9f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u
 // Sin terminal real: que los programas no pinten colores, no abran un paginador ni pidan claves de git.
 const ENV = { TERM: 'dumb', NO_COLOR: '1', PAGER: 'cat', GIT_PAGER: 'cat', GIT_TERMINAL_PROMPT: '0' }
 
+// Interactivo, para que estén las funciones y los alias de la persona. Sin terminal, al arrancar escribe
+// avisos: stderr se abre recién para el comando. Con `eval` se ve también un error de sintaxis.
+// Un shell interactivo ignora SIGTERM: sin el `trap`, al cortar `a; b` seguiría con `b`.
+const LAUNCH = `case "\${SHELL##*/}" in
+zsh | bash) exec "$SHELL" -ic 'exec 2>&3 3>&-; trap "exit 143" TERM; eval "$1"' "$SHELL" "$1" 3>&2 2>/dev/null ;;
+*) exec "\${SHELL:-sh}" -c "$1" ;;
+esac`
+
 // Cada comando corre en su propio shell; al salir dice en qué carpeta quedó, y así un `cd` vale para
 // el siguiente. `mark` cambia en cada comando: con una fija, la salida podría elegir esa carpeta.
-// No se leen los alias: un shell interactivo sin terminal es lento y escribe avisos.
+// En Windows no se carga el perfil: no están sus funciones.
 export function requestOf(command: string, cwd: string, mark: string, isWindows: boolean, program = 'pwsh') {
   if (!isWindows) {
     const script = `trap 'printf "\\036${mark}:%s\\036" "$PWD"' EXIT\n${command}`
-    return { argv: ['sh', '-c', 'exec "${SHELL:-sh}" -c "$1"', 'sh', script], cwd, env: ENV }
+    return { argv: ['sh', '-c', LAUNCH, 'sh', script], cwd, env: ENV }
   }
   const script = [
     '[Console]::OutputEncoding = [Text.Encoding]::UTF8',

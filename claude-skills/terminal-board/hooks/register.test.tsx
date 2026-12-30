@@ -35,6 +35,10 @@ test('el comando va como un solo argumento, sin rearmar un texto de shell', () =
   const linux = requestOf(`echo "a'b" $(ls)`, '/p', 'm1', false)
   expect(linux.cwd).toBe('/p')
   expect(linux.argv.at(-1)).toContain(`\necho "a'b" $(ls)`)
+  // Interactivo: si no, faltan las funciones y los alias del zshrc.
+  expect(linux.argv[2]).toContain('exec "$SHELL" -ic')
+  // Y que cortar `a; b` no siga con `b`.
+  expect(linux.argv[2]).toContain('trap "exit 143" TERM')
   const windows = requestOf('ls', 'D:\\p', 'm1', true)
   expect(windows.argv[0]).toBe('pwsh')
   // La carpeta del proyecto no es la de arranque: ahí podría haber un pwsh.exe ajeno.

@@ -649,6 +649,7 @@ _sl_cases=(
     "un texto en lugar de un número no se ejecuta|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"context_window\":{\"current_usage\":{\"input_tokens\":\"x[\$(echo 7 >&2)]\",\"cache_read_input_tokens\":10}}}|100.0% cache||COLUMNS=200"
     "sin lugar, se saca la caché antes de partir la línea|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"cost\":{\"total_cost_usd\":5.86},\"context_window\":{\"used_percentage\":26,\"total_input_tokens\":102812,\"current_usage\":{\"input_tokens\":800,\"cache_creation_input_tokens\":100,\"cache_read_input_tokens\":101912}}}|💰 \$5.86|cache|COLUMNS=75"
     "estilo de salida|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"output_style\":{\"name\":\"Concise\"},\"thinking\":{\"enabled\":true}}|🎨 Concise|🧠|"
+    "el estilo no puede manejar la terminal|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"output_style\":{\"name\":\"a\\u001b]0;x\\u0007b\"}}||$(printf '\033')|"
     "el estilo por defecto no se muestra|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\",\"output_style\":{\"name\":\"default\"}}|🤖 M|🎨|"
     "cuenta de trabajo con opencode-smg en Windows|{\"model\":{\"display_name\":\"M\"},\"cwd\":\"/tmp/no-existe-proy\"}|🏢Work|🏠|OPENCODE_CONFIG=C:\\Users\\x\\.config\\opencode-smg\\opencode.json"
 )

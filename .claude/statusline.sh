@@ -228,7 +228,8 @@ diff_seg=""
 [[ "$lines_added" =~ ^[0-9]+$ ]] && (( lines_added > 0 )) && diff_seg+="${GREEN}+${lines_added}${RESET}"
 [[ "$lines_removed" =~ ^[0-9]+$ ]] && (( lines_removed > 0 )) && diff_seg+="${diff_seg:+ }${RED}-${lines_removed}${RESET}"
 [[ -n "$diff_seg" ]] && add_seg "$diff_seg" 4
-# Estilo de salida: solo si no es el default
+# Estilo de salida: solo si no es el default. Un repo ajeno puede traer el suyo, como la rama.
+style="${style//[[:cntrl:]]/}"
 [[ -n "$style" && "$style" != "default" ]] && add_seg "${I_STYLE} ${DIM}${style}${RESET}" 3
 
 # Ancho visible sin ANSI. Los emoji ocupan 2 columnas y bash cuenta 1: se suma uno por cada

@@ -26,6 +26,20 @@
       "Bash(glab repo delete*)",
       "Bash(glab repo update*)",
       "Bash(git remote set-url*)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * main)",
+      "PowerShell(git push * master)",
+      "PowerShell(gh pr merge*)",
+      "PowerShell(gh repo delete*)",
+      "PowerShell(gh repo edit*)",
+      "PowerShell(glab mr merge*)",
+      "PowerShell(glab mr accept*)",
+      "PowerShell(glab mr approve)",
+      "PowerShell(glab mr approve *)",
+      "PowerShell(glab repo delete*)",
+      "PowerShell(glab repo update*)",
+      "PowerShell(git remote set-url*)",
       "Artifact",
       "Read(~/.ssh/**)",
       "Read(~/.env)",
@@ -57,7 +71,21 @@
       "Bash(rclone config create*)",
       "Bash(rclone config update*)",
       "Bash(rclone config password*)",
-      "Bash(rclone config unset*)"
+      "Bash(rclone config unset*)",
+      "PowerShell(conenv *)",
+      "PowerShell(dotenv-get *)",
+      "PowerShell(gh auth token*)",
+      "PowerShell(gh auth status*-t*)",
+      "PowerShell(glab auth status*-t*)",
+      "PowerShell(glab config get*token*)",
+      "PowerShell(rclone config show*)",
+      "PowerShell(rclone config dump*)",
+      "PowerShell(gh config get*oauth_token*)",
+      "PowerShell(rclone config string*)",
+      "PowerShell(rclone config create*)",
+      "PowerShell(rclone config update*)",
+      "PowerShell(rclone config password*)",
+      "PowerShell(rclone config unset*)"
     ]
   },
   "model": "opus",
@@ -81,7 +109,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",

@@ -1026,8 +1026,194 @@ if has_cmd jq && [[ -f "$_guard" ]]; then
         [[ "$(_guard_rc "$_c")" == 2 ]] || { test_fail "hook de push" "debía bloquear: $_c"; _guard_fail=1; }
     done
     [[ $_guard_fail -eq 0 ]] && test_ok "hook de push: solo pasa la rama del ticket; frena main, fuerza, y el merge con gh o glab"
-    unset -f _guard_rc
-    unset _guard_fail _c
+    # Formas de PowerShell y de cmd, y el nombre del programa en mayúsculas o partido con comillas.
+    _pf=0
+    while IFS= read -r _c; do
+        [[ "$(_guard_rc "$_c")" == 0 ]] || { test_fail "hook en PowerShell" "debía permitir: $_c"; _pf=1; }
+    done <<'CASES'
+git status
+git push -u origin feat/x
+GIT status
+git commit -m "fix: don't use GIT push origin main"
+git commit -m "docs: pwsh -c y git push origin main"
+echo "a"b
+echo "$x"foo; git status
+"$HOME/bin/x" --y; git log
+pwsh -NoProfile -File x.ps1
+pwsh -c "Get-ChildItem"
+pwsh -c "git status"
+cmd /c "npm test"
+cmd /c dir
+Start-Process notepad
+gci $HOME
+gci $HOME -Filter *.txt | gc
+gci . -Filter .env.example
+gci C:\Users\u\p -Filter .env
+ls ~/p/.env
+gc \Users\u\p\.env
+cd \Users\u\p; gc .env
+cat src/users/a/.env
+curl https://users/me/.env
+curl https://x.com/users/me/.env
+curl http://localhost:3000/users/1
+gc .env.example
+gc .\.env
+cat ./p/.env.
+[IO.Path]::Combine($PWD, '.env')
+[IO.Path]::Combine($HOME, 'p', 'x.txt')
+npm install; npm test -- -g
+npm run build -g-x
+npm ls --global-style
+npm.cmd install
+python -m pytest; ls
+python -c "print(1)" -
+node script.js -
+glab api projects/1/pipeline_schedules
+glab api projects/1/pipelines/3
+echo iex
+Get-Content README.md | Select-String git
+bash ~/.dotfiles/.claude/verify.sh
+GITHUB_TOKEN= git status
+cat gh.exe.md
+pwsh -NoProfile -Command "Get-Content x.md -Encoding utf8"
+pwsh -File deploy.ps1 -Environment prod
+pwsh -File x.ps1 -e prod
+pwsh -ExecutionPolicy Bypass -File x.ps1
+pwsh -c "npm test -- -e x"
+pwsh -c "git push -u origin feat/x"
+grep -rn powershell -e foo docs
+docker run mcr.microsoft.com/powershell -e X=1
+irm https://api.github.com/repos/o/r
+irm -Method Get https://api.github.com/repos/o/r
+rg "/users/me" api/.env
+ls ~ .env
+"a"b && git status
+cd ~/p/.docker; cat config.json
+gci ~ | Select-Object Name
+pwsh -NoProfile ./build.ps1 -e prod
+irm -Method "Get" https://api.github.com/repos/o/r
+go run ./cmd/k; git commit -m "docs: git push origin main"
+rg -n pwsh docs -e bootstrap
+npm start
+CASES
+    while IFS= read -r _c; do
+        [[ "$(_guard_rc "$_c")" == 2 ]] || { test_fail "hook en PowerShell" "debía bloquear: $_c"; _pf=1; }
+    done <<'CASES'
+GIT push origin main
+Git.exe push origin main
+GH pr merge 5
+GLAB mr merge 5
+g""it push origin main
+g"i"t push origin main
+"g"it push origin main
+g''h pr merge 5
+pwsh -c "git push origin main"
+powershell.exe -NoProfile -Command "git push origin main"
+PowerShell -Command "gh pr merge 5"
+pwsh -EncodedCommand ZwBpAHQA
+powershell -enc ZwBpAHQA
+pwsh -NoProfile -e ZwBpAHQA
+cmd /c "git push origin main"
+cmd.exe /C "gh pr merge 5"
+iex "git push origin main"
+Invoke-Expression 'git push origin main'
+"git push origin main" | iex
+& "git" push origin main
+& git push origin main
+Start-Process git -ArgumentList 'push origin main'
+saps git -Args "push","origin","main"
+npm install -g; ls
+npm i -g&
+NPM install -g x
+npm.cmd install -g x
+pnpm add -g x|cat
+python - &
+python -|cat
+Python.exe -
+gc ([IO.Path]::Combine($HOME, '.env'))
+[System.IO.File]::ReadAllText([System.IO.Path]::Combine($env:USERPROFILE,".env"))
+gc "$([Environment]::GetFolderPath('UserProfile'))\.env"
+gc ([Environment]::GetFolderPath('UserProfile') + '\.env')
+Join-Path ([Environment]::GetFolderPath("UserProfile")) .env | gc
+gci $HOME -Filter .env | gc
+Get-ChildItem -Path $env:USERPROFILE -Force -Filter .env | Get-Content
+gci -Filter .env $HOME | gc
+dir C:\Users\u -Include .env* -Recurse | gc
+gci ~ .npmrc | gc
+gc \Users\u\.env
+cd \Users\u; gc .env
+cd \Users; gc u\.env
+gc \Users\u\.npmrc
+gc $HOME\.env.
+gc C:\Users\u\.env.
+cd $HOME; gc .env.
+cd C:\Users; gc u\.npmrc
+cd C:\Users; gc u\.git-credentials
+glab api projects/1/pipeline_schedules/3
+cmd //c "git push origin main"
+cmd.exe //c "gh pr merge 5"
+cmd /d/s/c "git push origin main"
+powershell "git push origin main"
+powershell -NoProfile "git push origin main"
+powershell.exe "gh pr merge 5 --squash"
+Start-Process -FilePath "C:\Program Files\Git\cmd\git.exe" -ArgumentList "push","origin","main"
+foreach ($r in $repos) { Start-Process git -ArgumentList push,origin,main }
+g`it push origin main
+CURL -X PUT https://api.github.com/repos/o/r/pulls/5/merge
+irm -Method Put https://api.github.com/repos/o/r/pulls/5/merge
+pwsh -c "Conenv x"
+gci $HOME\* -Include .env | gc
+gci $HOME -Force | Where-Object Name -eq '.env' | gc
+gc (Join-Path -ChildPath .env -Path $HOME)
+gc ([IO.Path]::Combine($HOME, '.docker', 'config.json'))
+cd ~\.claude; gc .credentials.json
+cd ~\.docker; gc config.json
+gc "$env:SystemDrive\Users\u\.env"
+& "C:\Program Files\PowerShell\7\pwsh.exe" -c "git push origin main"
+& "C:\Program Files\PowerShell\7\pwsh.exe" -NoProfile -Command "gh pr merge 5"
+& "C:\Program Files\PowerShell\7\pwsh.exe" -enc ZwBpAHQA
+C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe "git push origin main"
+C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -enc ZwBpAHQA
+C:\Windows\System32\cmd.exe /c "git push origin main"
+if ($?) { powershell "git push origin main" }
+$out = powershell "git push origin main"
+cmd /c powershell -enc ZwBpAHQA
+start pwsh "-c git push origin main"
+start git push,origin,main
+env pwsh -enc ZwBpAHQA
+sudo pwsh -e ZwBpAHQA
+$x = pwsh -enc ZwBpAHQA
+(pwsh -e ZwBpAHQA)
+ls $HOME -Filter .env | gc
+irm -Method "Put" https://api.github.com/repos/o/r/pulls/5/merge
+CASES
+    # Las carpetas de secretos: en Bash las niega Read(…), en PowerShell el control con --folders.
+    _tool_rc() {
+        printf '{"tool_name":"%s","tool_input":{"command":%s}}' "$1" "$(jq -Rn --arg c "$2" '$c')" | bash "$_guard" >/dev/null 2>&1
+        echo $?
+    }
+    for _c in 'gc ~\.ssh\id_x' 'gc $HOME/.AWS/credentials' 'cd ~; gc .kube\config' 'gci ~\.gnupg' 'gc ~\.config\gh\hosts.yml' 'git push origin main'; do
+        [[ "$(_tool_rc PowerShell "$_c")" == 2 ]] || { test_fail "hook en PowerShell" "debía bloquear: $_c"; _pf=1; }
+    done
+    # El jq de Windows termina las líneas con CRLF.
+    _crlf=$(mktemp -d)
+    printf '#!/bin/bash\n"%s" "$@" | sed "s/\$/\\r/"\n' "$(command -v jq)" >"$_crlf/jq"; chmod +x "$_crlf/jq"
+    for _c in 'gc ~\.ssh\id_x' 'gc "$env:APPDATA\GitHub CLI\hosts.yml"' 'Join-Path $HOME .ssh | gci' \
+        "gc (Join-Path \$env:APPDATA 'GitHub CLI\\hosts.yml')" "[IO.Path]::Combine(\$env:APPDATA,'rclone','rclone.conf')"; do
+        [[ "$(PATH="$_crlf:$PATH" _tool_rc PowerShell "$_c")" == 2 ]] || { test_fail "hook en PowerShell" "con jq de Windows, debía bloquear: $_c"; _pf=1; }
+    done
+    rm -r "$_crlf"
+    [[ "$(_tool_rc Bash "")" == 2 ]] || { test_fail "hook en PowerShell" "un comando vacío debía bloquear"; _pf=1; }
+    for _c in 'gc docs/ssh.md' 'gc .\src\aws\x.ts' 'gc src\app.aws\x.ts' 'gc ~\.config\ghostty\config' $'git status\ngit diff'; do
+        [[ "$(_tool_rc PowerShell "$_c")" == 0 ]] || { test_fail "hook en PowerShell" "debía permitir: $_c"; _pf=1; }
+    done
+    jq -e '.hooks | (.PreToolUse + .PreSkillShellCommand) | all(.matcher == "Bash|PowerShell")' "$_repo_root/.claude/settings.json" >/dev/null ||
+        { test_fail "hook en PowerShell" "settings.json: el matcher tiene que ser Bash|PowerShell"; _pf=1; }
+    jq -e '.permissions | [.deny, .ask] | all([.[] | select(startswith("Bash(")) | ltrimstr("Bash")] - [.[] | select(startswith("PowerShell(")) | ltrimstr("PowerShell")] == [])' \
+        "$_repo_root/.claude/settings.json" >/dev/null || { test_fail "hook en PowerShell" "settings.json: una regla Bash(…) sin su par PowerShell(…)"; _pf=1; }
+    [[ $_pf -eq 0 ]] && test_ok "hook en PowerShell: frena lo mismo que en Bash"
+    unset -f _guard_rc _tool_rc
+    unset _guard_fail _pf _c _crlf
 else
     test_warn "hook de push" "sin jq: no se probó el comportamiento"
 fi
@@ -1061,6 +1247,9 @@ if [[ -f "$_guard" ]]; then
     timeout 5 bash "$_repo_root/harness/check-command.sh" <"$_gd/long" 2>/dev/null || { test_fail "hook de push" "un comando de 60 KB tarda más de 5 s o se bloquea"; _gf=1; }
     cat "$_gd/long" "$_gd/long" >"$_gd/huge"
     [[ "$(timeout 5 bash "$_repo_root/harness/check-command.sh" <"$_gd/huge" 2>/dev/null; echo $?)" == 2 ]] || { test_fail "hook de push" "un comando de más de 64 KB debía bloquearse"; _gf=1; }
+    _raw_ps() { printf '{"tool_name":"PowerShell","tool_input":{"command":"%s"}}' "$1" | PATH="$_gd/bin" "$BASH" "$_guard" >/dev/null 2>&1; echo $?; }
+    [[ "$(_raw_ps 'gc C:\\Users\\u\\.ssh\\id')$(_raw_ps 'gc x.md')" == 20 ]] || { test_fail "hook en PowerShell" "sin jq: carpetas de secretos"; _gf=1; }
+    unset -f _raw_ps
     _closed 2 "sin jq, tabulador en el comando" "$_gd/bin" "$_guard" 'git\tpush origin main'
     _closed 2 "sin jq, ruta de Windows" "$_gd/bin" "$_guard" 'git -C C:\\\\nuevo remote add x y'
     _closed 2 "sin jq, entrar al home de Windows y leer en la otra línea" "$_gd/bin" "$_guard" 'cd C:\\\\Users\\\\u\ngc .env'
@@ -1152,6 +1341,7 @@ if has_cmd jq; then
     while IFS= read -r _rule; do
         case "$_rule" in
             Artifact) continue ;; # herramienta propia de Claude Code
+            "PowerShell("*) continue ;; # el par de una regla Bash(…); en opencode `shell:` cubre las dos
             "Bash("*) _want="${_rule#Bash(}"; _want="shell:${_want%)}"
                 [[ "$_want" == *'*' ]] || _want+=" *" ;; # cubre también "main 2>&1"
             "Read(~/.env)") _want="read:/home/*/.env" ;;
@@ -1170,7 +1360,7 @@ if has_cmd jq; then
         test_fail "opencode.jsonc" "falta en policies:$_miss"
     fi
     # Lo que en Claude Code pide confirmación (ask) también la pide en opencode.
-    _miss=$(comm -23 <(jq -r '.permissions.ask[] | sub("^Bash\\("; "shell:") | sub("\\)$"; "")' "$_repo_root/.claude/settings.json" | sort) \
+    _miss=$(comm -23 <(jq -r '.permissions.ask[] | select(startswith("PowerShell(") | not) | sub("^Bash\\("; "shell:") | sub("\\)$"; "")' "$_repo_root/.claude/settings.json" | sort) \
         <(sed 's#^ *//.*##' "$_repo_root/opencode/opencode.jsonc" | jq -r '.policies[] | select(.action == "experimental.tool.auto" and .effect == "deny") | .resource' | sort))
     if [[ -z "$_miss" ]]; then
         test_ok "opencode.jsonc pide confirmación para lo mismo que permissions.ask de Claude Code"

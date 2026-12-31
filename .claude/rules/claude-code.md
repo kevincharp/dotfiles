@@ -51,6 +51,10 @@ también llaman los otros adaptadores. Acá van solo las trampas.
   archivos se escriben con la herramienta de edición. La excepción es
   `"$(cat <<'EOF' … EOF)"`, que es solo texto. `conenv` y la ruta de `~/.env` se
   frenan aunque vayan entre comillas: buscarlos en los docs va con Grep.
+- Cubre las herramientas Bash y PowerShell (en Windows, Claude Code trae las dos con la cuenta
+  personal): el matcher es `Bash|PowerShell` y cada `Bash(…)` de `deny` y `ask` lleva su par
+  `PowerShell(…)`. Las carpetas de secretos, que en Bash niega `Read(…)`, en PowerShell las frena
+  `check-command.sh --folders`.
 - Va también en `PreSkillShellCommand`: los comandos que una skill corre al
   cargarse no pasan por `PreToolUse`.
 - Lleva `"onFailure": "block"`: si el hook, `jq` o Git Bash se rompen, se frena

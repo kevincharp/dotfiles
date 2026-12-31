@@ -1186,6 +1186,10 @@ $x = pwsh -enc ZwBpAHQA
 (pwsh -e ZwBpAHQA)
 ls $HOME -Filter .env | gc
 irm -Method "Put" https://api.github.com/repos/o/r/pulls/5/merge
+cmd.exe /c "git push origin main"
+CMD.EXE /C "git push origin main"
+cd x; cmd.exe /c "gh pr merge 5"
+C:\Windows\System32\cmd /c "git push origin main"
 CASES
     # Las carpetas de secretos: en Bash las niega Read(…), en PowerShell el control con --folders.
     _tool_rc() {

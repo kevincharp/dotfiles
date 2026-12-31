@@ -111,7 +111,7 @@ Requieren configurar el remote una vez con `rclone config` (pide Apple ID + 2FA)
 | `icloud-mount` / `icloud-umount` | Monta/desmonta iCloud Drive en `~/icloud` |
 | `icloud-ls [carpeta]` | Lista sin descargar |
 | `icloud-pull <origen> <destino>` | Descarga incremental en paralelo |
-| `icloud-move <origen> <destino>` | Como pull pero **borra de iCloud** lo copiado (dry-run + confirmación antes) |
+| `icloud-move <origen> <destino>` | Como pull pero **borra de iCloud** lo copiado (antes muestra la lista y el total por extensión, y pide confirmación) |
 
 ## Dotfiles / configuración *(Linux)*
 

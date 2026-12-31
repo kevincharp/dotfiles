@@ -1440,22 +1440,66 @@ icloud-pull() {
     rclone copy "${ICLOUD_REMOTE}:${src}" "$dst" -P --transfers 8
 }
 
+# --- [nube] _icloud_summary: (interna) lista limpia y totales por extension, de "bytes<tab>ruta" | uso: _icloud_summary ---
+_icloud_summary() {
+    LC_ALL=C sort -t $'\t' -k2 | awk -F '\t' '
+        function human(b) { return b >= 1073741824 ? sprintf("%.1f GB", b / 1073741824) : b >= 1048576 ? sprintf("%.1f MB", b / 1048576) : b >= 1024 ? sprintf("%.0f KB", b / 1024) : b " B" }
+        {
+            printf "  %9s  %s\n", human($1), $2
+            name = $2; sub(/.*\//, "", name)
+            ext = name ~ /.\.[^.]+$/ ? tolower(name) : "sin extension"; sub(/.*\./, "", ext)
+            files[ext]++; size[ext] += $1; total += $1
+        }
+        END {
+            printf "\nTotal: %d %s, %s\n", NR, NR == 1 ? "archivo" : "archivos", human(total)
+            fflush()
+            for (ext in files) printf "  %-14s %6d  %9s\n", ext, files[ext], human(size[ext]) | "sort -k1,1"
+        }'
+}
+
 # --- [nube] icloud-move: mueve una carpeta de iCloud al destino (libera espacio) | uso: icloud-move <carpeta-remota> <destino-local> ---
-# Borra de iCloud cada archivo copiado; muestra un dry-run y pide confirmacion.
+# Borra de iCloud cada archivo copiado; antes muestra que se mueve y pide confirmacion.
 icloud-move() {
     local src="${1:?Uso: icloud-move <carpeta-remota> <destino-local>}"
     local dst="${2:?Uso: icloud-move <carpeta-remota> <destino-local>}"
+    # Con iCloud montado, origen y destino serian lo mismo: rclone lo daria por copiado y lo borraria.
+    case "$(realpath -m -- "$dst")/" in
+        "$(realpath -m -- "$ICLOUD_MOUNT")"/*)
+            echo "El destino esta dentro de iCloud (${ICLOUD_MOUNT}): elegi una carpeta de otro disco." >&2
+            return 1 ;;
+    esac
     _icloud_check || return 1
-    echo "== Simulacion (dry-run): esto se moveria de iCloud '${src}' a '${dst}' =="
-    rclone move "${ICLOUD_REMOTE}:${src}" "$dst" --dry-run -P || return 1
-    echo
-    printf "Mover de verdad y BORRAR de iCloud '%s'? [s/N] " "${src}"
+    local files file existing=0
+    files="$(rclone lsf "${ICLOUD_REMOTE}:${src}" -R --files-only --format sp --separator $'\t')" || return 1
+    if [ -z "$files" ]; then
+        echo "No hay archivos para mover en '${src}'."
+        return 0
+    fi
+    printf '%s\n' "$files" | _icloud_summary
+    while IFS= read -r file; do
+        [ -e "$dst/${file#*$'\t'}" ] && existing=$((existing + 1))
+    done <<< "$files"
+    printf "\nDe iCloud '%s' a '%s'\n" "$src" "$dst"
+    [ "$existing" -gt 0 ] && echo "OJO: $existing ya existen en el destino con ese nombre; si son distintos, se reemplazan."
+    printf "Mover y BORRAR de iCloud? [s/N] "
     local reply; read -r reply
     case "$reply" in
-        [sSyY]) rclone move "${ICLOUD_REMOTE}:${src}" "$dst" -P --transfers 8 \
-                    --delete-empty-src-dirs ;;
-        *) echo "Cancelado. Nada se movio." ;;
+        [sSyY]) ;;
+        *) echo "Cancelado. Nada se movio."; return 0 ;;
     esac
+    # Sin terminal (el panel de Claude Code) la linea de -P no se reescribe: una cada 15 s.
+    local progress=(--stats 15s --stats-log-level NOTICE)
+    [ -t 1 ] && progress=(-P)
+    if rclone move "${ICLOUD_REMOTE}:${src}" "$dst" "${progress[@]}" --stats-one-line --transfers 8 \
+        --delete-empty-src-dirs; then
+        # rclone no espera a que el disco termine de escribir.
+        echo "Guardando en el disco..."
+        sync
+        echo "Listo: movido a '${dst}' y borrado de iCloud. Si es un disco externo, expulsalo antes de desenchufarlo."
+    else
+        echo "Termino con errores (arriba). Lo que no se copio sigue en iCloud." >&2
+        return 1
+    fi
 }
 
 # ==============================================================================
